@@ -207,7 +207,6 @@
       ['gqaudit', 'Site Audit', 'tool'],
       ['baudit', 'Before Audit', 'chart'],
       ['aivis', 'AI Visibility Tracking', 'spark', 'violet'],
-      ['dash', 'Dashboards', 'grid', 'blue'],
     ]],
     ['Work', [
       ['issues', 'Issues', 'check'],
@@ -220,16 +219,16 @@
     ]],
   ];
   const GROUPS = [
-    ['AI assistants', 'task', ['chat', 'aichat']],
-    ['Clients & reporting', 'team', ['master', 'reports', 'vroi', 'agency']],
-    ['Search & rankings', 'chart', ['perf', 'keywords', 'rktrack', 'kwi', 'rkresearch', 'traffic', 'competitors']],
-    ['On-page & content', 'pen', ['onpage', 'checklist', 'pages', 'content', 'hblog', 'studio90', 'contentqa', 'gqintel', 'creative', 'svefacts', 'svefiles']],
-    ['AI search (GEO)', 'spark', ['gqvis', 'vmatrix', 'aisearch', 'aeotools']],
-    ['Technical', 'tool', ['technical', 'vcwv', 'images', 'schema', 'vschema', 'rkindex', 'svetools', 'svemigration']],
-    ['Links', 'link', ['backlinks', 'linkintel', 'rklinks']],
+    ['AI assistants', 'task', ['aichat']],
+    ['Clients & reporting', 'team', ['master', 'reports', 'agency']],
+    ['Search & rankings', 'chart', ['perf', 'keywords', 'kwi', 'traffic', 'competitors']],
+    ['On-page & content', 'pen', ['onpage', 'pages', 'content', 'hblog', 'studio90', 'contentqa', 'gqintel', 'creative', 'svefacts', 'svefiles']],
+    ['AI search (GEO)', 'spark', ['aeotools']],
+    ['Technical', 'tool', ['technical', 'images', 'schema', 'svetools', 'svemigration']],
+    ['Links', 'link', ['backlinks', 'linkintel']],
     ['Marketing', 'social', ['social', 'sveleads']],
-    ['Automation & AI team', 'brain', ['team', 'skills', 'training', 'gqauto', 'svealerts', 'flowmap']],
-    ['Settings', 'plug', ['setup', 'apikeys', 'datahub', 'org', 'svegov', 'activity', 'platform', 'rkfeedback']],
+    ['Automation & AI team', 'brain', ['team', 'skills', 'training', 'gqauto', 'flowmap']],
+    ['Settings', 'plug', ['setup', 'datahub', 'activity', 'rkfeedback']],
   ];
   function teamGroups(){
     const all = new Map(); NAV.forEach(([, items]) => items.forEach(e => { if(!all.has(e[0])) all.set(e[0], e); }));
