@@ -10,6 +10,7 @@ from hashlib import sha256
 from pathlib import Path
 from urllib.parse import quote
 
+import accounts
 import db
 import httpx
 from cryptography.hazmat.primitives import hashes, serialization
@@ -105,7 +106,10 @@ STATE_FILE = HERE / "data" / "workspace_root.json"
 STATE_MAX = 50 * 1024 * 1024  # with DATABASE_URL each project is its own row; without it, one JSON file
 
 @app.get("/api/state")
-def state_get():
+def state_get(req: Request = None):
+    if req is not None:  # a client sees only their own projects
+        j = state_get()
+        return {**j, "root": accounts.scope_root(j["root"], accounts.current(req))}
     if db.enabled():
         root = db.load("root", STATE_FILE)
         return {"root": root, "savedAt": (root or {}).get("savedAt", 0)}
@@ -122,9 +126,14 @@ async def state_put(req: Request):
     root = json.loads(raw)
     if not isinstance(root, dict) or not isinstance(root.get("agencies"), list):
         raise HTTPException(422, "Not a workspace")
-    stored = (await run_in_threadpool(state_get)).get("savedAt") or 0
+    current = await run_in_threadpool(state_get)
+    stored = current.get("savedAt") or 0
     if root.get("savedAt") and root["savedAt"] < stored:  # a stale tab must not overwrite newer work saved elsewhere
         raise HTTPException(409, "This workspace was changed in another tab or by the server. Reload the page to get the latest copy.")
+    user = accounts.current(req)
+    if user["role"] == "client":  # only their own projects change; re-serialise the merged whole
+        root = accounts.merge_root(current.get("root"), root, user)
+        raw = json.dumps(root).encode()
     if db.enabled():
         await run_in_threadpool(db.save, "root", root)
         return {"ok": True, "savedAt": root.get("savedAt", 0), "bytes": len(raw)}
@@ -379,6 +388,8 @@ import onboard_routes  # noqa: E402  onboarding autofill: site + connected tools
 
 onboard_routes.srv = sys.modules[__name__]
 app.include_router(onboard_routes.router)
+accounts.srv = sys.modules[__name__]
+app.include_router(accounts.router)  # per-person logins, client scoping, invites
 import free_audit_routes  # noqa: E402  public pre-purchase health check at /audit
 
 app.include_router(free_audit_routes.router)
@@ -475,29 +486,35 @@ def google_disconnect(req: Request):
     return {"ok": True}
 ASSETS = ("xlsx.full.min.js", "fonts.css", "aeo_toolkit.js", "sve_features.js", "vantage_ui.js", "before_audit.js", "onboard_ai.js", "persist.js", "start.js", "growth_backend.js", "rank_ui.js", "blog_ui.js", "portal.js", "portal.css", "theme.css", "atelier.css", "icons.js", "topbar.js")
 PUBLIC_PATHS = {"/audit", "/directory", "/healthz", "/manifest.webmanifest", "/sw.js"} | {"/" + a for a in ASSETS}
-PUBLIC_PREFIXES = ("/b/", "/r/", "/live/", "/embed/", "/free-audit/", "/api/free-audit")  # blogs, token links, free audit
+PUBLIC_PREFIXES = ("/b/", "/r/", "/live/", "/embed/", "/free-audit/", "/api/free-audit", "/invite/")  # blogs, token links, free audit, set-password
 APP_PASSWORD = os.getenv("APP_PASSWORD") or env_keys().get("APP_PASSWORD", "")
 
 
 class LoginMiddleware:
-    """Every page and API needs APP_PASSWORD (any username) except the public ones above. HTTP Basic auth: the browser
-    shows its own sign-in box and resends it on every same-origin request, so the frontend needs no change.
-    No APP_PASSWORD = open, which only localhost allows (see __main__).
-    ponytail: one shared team password; add per-user accounts (Supabase Auth) when clients get their own logins."""
+    """Every page and API needs a login except the public ones above: a user's email + own password (accounts.py),
+    or APP_PASSWORD with any username (owner). HTTP Basic auth: the browser shows its own sign-in box and resends it
+    on every same-origin request. Clients only reach the portal APIs. No APP_PASSWORD and no users = open (localhost only)."""
 
     def __init__(self, app):
         self.app = app
 
     async def __call__(self, scope, receive, send):
         path = scope.get("path", "")
-        if scope["type"] != "http" or not APP_PASSWORD or path in PUBLIC_PATHS or path.startswith(PUBLIC_PREFIXES):
+        if scope["type"] != "http" or path in PUBLIC_PATHS or path.startswith(PUBLIC_PREFIXES):
+            return await self.app(scope, receive, send)
+        if not await run_in_threadpool(accounts.enabled, APP_PASSWORD):
             return await self.app(scope, receive, send)
         auth = next((v.decode("latin-1") for k, v in scope.get("headers") or [] if k == b"authorization"), "")
         try:
-            given = base64.b64decode(auth[6:]).decode().partition(":")[2] if auth.startswith("Basic ") else ""
+            name, _, given = base64.b64decode(auth[6:]).decode().partition(":") if auth.startswith("Basic ") else ("", "", "")
         except ValueError:
-            given = ""
-        if given and secrets.compare_digest(given.encode(), APP_PASSWORD.encode()):
+            name, given = "", ""
+        user = given and await run_in_threadpool(accounts.authenticate, name, given, APP_PASSWORD)
+        if user and not accounts.allowed(user, path):
+            await send({"type": "http.response.start", "status": 403, "headers": [(b"content-type", b"text/plain")]})
+            return await send({"type": "http.response.body", "body": b"Not available on a client login"})
+        if user:
+            scope.setdefault("state", {})["user"] = user
             return await self.app(scope, receive, send)
         await send({"type": "http.response.start", "status": 401, "headers": [
             (b"www-authenticate", b'Basic realm="Papermark", charset="UTF-8"'), (b"content-type", b"text/plain")]})
@@ -536,7 +553,7 @@ if __name__ == "__main__":
     import uvicorn
     growth_routes.start_scheduler()  # recurring audits, AI collection, reports and alerts (PAPERMARK_SCHEDULER=0 disables)
     host, port = os.getenv("HOST", "127.0.0.1"), int(os.getenv("PORT", "8787"))
-    if host not in ("127.0.0.1", "localhost") and not APP_PASSWORD:
+    if host not in ("127.0.0.1", "localhost") and not accounts.enabled(APP_PASSWORD):
         raise SystemExit("Set APP_PASSWORD before serving on a public address: without it anyone can read and change all data")
     # behind the host's HTTPS proxy: trust its X-Forwarded-* so links and redirects use https://
     uvicorn.run(app, host=host, port=port, proxy_headers=True, forwarded_allow_ips="*")

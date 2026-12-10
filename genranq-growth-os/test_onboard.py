@@ -78,3 +78,35 @@ def test_workspace_state(tmp_path, monkeypatch):
     c.post("/api/state", json={**root, "savedAt": 222})
     assert c.get("/api/state").json()["root"]["savedAt"] == 222
     assert json.loads((tmp_path / "root.bak.json").read_text())["savedAt"] == 111  # previous copy kept
+
+
+def test_before_audit(tmp_path, monkeypatch):
+    monkeypatch.setattr(server, "KEYS_FILE", tmp_path / "keys.json")
+    monkeypatch.setattr(server, "env_keys", lambda: {"ANTHROPIC_KEY": "k"})
+    monkeypatch.setattr(onboard_routes.aeo_routes, "page", lambda url: SimpleNamespace(body=HOME, url="https://orkay.com/", charset="utf-8"))
+    answer = {"score": "41", "grade": "d", "verdict": "Nobody finds you.", "summary": "S.",
+              "stakes": [{"label": "Pages", "value": "12", "note": "crawl"}, {"label": "no value"}],
+              "areas": [{"key": "tech", "grade": "F", "score": 140, "verdict": "Broken.", "evidence": "one,two"}, {"key": "nonsense", "grade": "A"}],
+              "killers": [{"title": "Fix titles", "prio": "P9", "effort": "S", "evidence": "e"}, {"prio": "P0"}],
+              "profile": {"industry": {"value": "Tiles", "source": "H1", "confidence": "high"}, "ymyl": {"value": 0},
+                          "dos": {"value": ["a", "b"]}, "secret": {"value": "x"}, "usp": {"value": ""}}}
+    sent = {}
+
+    def llm(k, provider, messages, model=None, **kw):
+        sent["prompt"] = messages[1]["content"]
+        return {"text": json.dumps(answer), "provider": provider, "model": "claude-test"}
+
+    monkeypatch.setattr(growth_routes, "llm_complete", llm)
+    r = TestClient(server.app).post("/api/before-audit", json={"website": "orkay.com", "app": {"crawl": {"pages": 12}}})
+    assert r.status_code == 200, r.text
+    j = r.json()
+    assert '"pages": 12' in sent["prompt"] and "Vitrified tiles made in Morbi" in sent["prompt"]
+    assert (j["score"], j["grade"]) == (41, "D")
+    assert j["areas"] == [{"key": "tech", "name": "Technical", "grade": "F", "score": 100, "verdict": "Broken.", "evidence": ["one", "two"]}]
+    assert [k["prio"] for k in j["killers"]] == ["P1"] and len(j["stakes"]) == 1
+    assert j["profile"]["dos"]["value"] == "a\nb" and j["profile"]["ymyl"]["value"] is False
+    assert "secret" not in j["profile"] and "usp" not in j["profile"]
+    assert "Search Console: not connected" in j["skipped"]
+
+    monkeypatch.setattr(growth_routes, "llm_complete", lambda *a, **kw: {"text": '{"score": 3}'})
+    assert TestClient(server.app).post("/api/before-audit", json={"website": "orkay.com"}).status_code == 502

@@ -297,3 +297,111 @@ def autofill(req: Request, body: dict = Body(...)):
     return {"fields": fields, "meta": meta, "detected": detected, "pages": [p["url"] for p in pages],
             "used": ["Website (" + str(len(pages)) + " pages)"] + used, "skipped": skipped,
             "provider": out.get("provider"), "model": out.get("model")}
+
+
+# ================================================================ Before Audit
+# Same evidence as autofill (site + Search Console / Semrush / Ahrefs) plus what the browser already holds (crawl
+# checks, open issues, AI-visibility runs). One LLM pass writes the blunt "before" audit and drafts the AI profile fields.
+BA_SYSTEM = """You are the lead auditor at an SEO and AI-search agency. Write the "before" audit of this client's site: what is wrong today, in plain words, with the evidence for each claim. It is the baseline every later result is measured against.
+
+RULES
+1. Every number, page count, speed figure, ranking, backlink count or AI-mention count must come from EVIDENCE. Never invent one. If you lack the data for an area, grade it from what you have, say what is missing in "blind", and keep the verdict modest.
+2. Write for the business owner: short sentences, no jargon without a plain explanation, no hype. Say what it costs them.
+3. killers: the 3-6 problems that hurt most, worst first. prio is P0 (blocks ranking or revenue now), P1 or P2. effort is S, M or L.
+4. areas: exactly these keys: tech, speed, onpage, content, authority, ai, local, conv. Grades A-F, score 0-100.
+5. score/grade: overall, consistent with the areas.
+6. stakes: 2-3 headline numbers taken from EVIDENCE (value as a short string, note says where it comes from). If there is no hard number, use fewer.
+7. profile: draft the onboarding fields below from evidence. Facts (industry, description, USP) only from the site. Judgement fields (audience, ICP, voice, rules, child keywords) may be inferred; say so in source and use confidence medium or low. Leave a field out if you cannot fill it responsibly.
+8. rights: 1-3 things that are genuinely good. Empty list if nothing.
+9. Respond with ONE JSON object only, exactly in the OUTPUT SCHEMA. No markdown, no commentary."""
+
+BA_SCHEMA = """{
+ "score": 0, "grade": "A|B|C|D|E|F", "verdict": "one sentence", "summary": "3-4 sentences",
+ "stakes": [{"label": "", "value": "", "note": ""}],
+ "areas": [{"key": "tech", "name": "Technical", "grade": "", "score": 0, "verdict": "", "evidence": [""]}],
+ "killers": [{"title": "", "area": "", "prio": "P0", "effort": "S", "evidence": "", "cost": "", "fix": ""}],
+ "profile": {
+  "industry": {"value": "", "source": "", "confidence": "high|medium|low"},
+  "desc": {}, "usp": {}, "audience": {}, "voice": {},
+  "icp": {"value": [{"name": "", "pains": "", "goals": "", "objections": "", "triggers": ""}]},
+  "ymyl": {"value": false},
+  "children": {"value": "parent keyword: child; child\\nparent keyword: child; child"},
+  "dos": {"value": "rule\\nrule"}, "donts": {"value": "rule\\nrule"}
+ },
+ "rights": [""], "blind": ["what we could not judge and why"]
+}"""
+
+BA_AREAS = {"tech": "Technical", "speed": "Speed", "onpage": "On-page", "content": "Content", "authority": "Authority",
+            "ai": "AI visibility", "local": "Local", "conv": "Conversion"}
+BA_TEXT = ("industry", "desc", "usp", "audience", "voice", "children", "dos", "donts")
+GRADES = ["A", "B", "C", "D", "E", "F"]
+
+
+def _score(v) -> int:
+    return int(_num(v, 0, 100) or 0)
+
+
+def clean_audit(raw: dict) -> dict:
+    """Coerce the model's answer to the shape before_audit.js renders; drop anything malformed."""
+    dicts = lambda v: [x for x in (v if isinstance(v, list) else []) if isinstance(x, dict)]  # noqa: E731
+    areas = {a.get("key"): a for a in dicts(raw.get("areas"))}
+    prof = {}
+    for k, f in (raw.get("profile") or {}).items():
+        if not isinstance(f, dict) or f.get("value") in (None, "", []):
+            continue
+        v = f["value"]
+        if k in BA_TEXT:
+            v = "\n".join(_lst(v, 12)) if isinstance(v, list) else _s(v, 1200)
+        elif k == "icp":
+            v = [{x: _s(c.get(x), 300) for x in ("name", "pains", "goals", "objections", "triggers")} for c in dicts(v) if c.get("name")][:4]
+        elif k == "ymyl":
+            v = bool(v)
+        else:
+            continue
+        if v in ("", []):
+            continue
+        prof[k] = {"value": v, "source": _s(f.get("source"), 160), "confidence": _pick(f.get("confidence"), ["high", "medium", "low"]) or "low"}
+    return {
+        "score": _score(raw.get("score")), "grade": _pick(raw.get("grade"), GRADES) or "F",
+        "verdict": _s(raw.get("verdict"), 300), "summary": _s(raw.get("summary"), 1500),
+        "stakes": [{x: _s(s.get(x), 120) for x in ("label", "value", "note")} for s in dicts(raw.get("stakes")) if s.get("value")][:3],
+        "areas": [{"key": k, "name": n, "grade": _pick(a.get("grade"), GRADES) or "F", "score": _score(a.get("score")),
+                   "verdict": _s(a.get("verdict"), 400), "evidence": _lst(a.get("evidence"), 5)}
+                  for k, n in BA_AREAS.items() if (a := areas.get(k))],
+        "killers": [{"title": _s(x.get("title"), 140), "area": _s(x.get("area"), 40), "prio": _pick(x.get("prio"), ["P0", "P1", "P2"]) or "P1",
+                     "effort": _pick(x.get("effort"), ["S", "M", "L"]) or "M", **{f: _s(x.get(f), 500) for f in ("evidence", "cost", "fix")}}
+                    for x in dicts(raw.get("killers")) if x.get("title")][:6],
+        "profile": prof, "rights": _lst(raw.get("rights"), 3), "blind": _lst(raw.get("blind"), 8),
+    }
+
+
+@router.post("/api/before-audit")
+def before_audit(req: Request, body: dict = Body(...)):
+    """{website, profile, app:{crawl, issues, ai_visibility}, model?} -> the report before_audit.js renders."""
+    site = str(body.get("website") or "").strip()
+    if not site:
+        raise HTTPException(422, "Set the project's website first")
+    if not re.match(r"https?://", site):
+        site = "https://" + site
+    k = srv.keys_for(req)
+    provider, model = pick_llm(k, body.get("model"))
+    try:
+        home, links, raw = read_page(site, 5000)
+        pages, detected, own = [home], detect(raw, links, home), _domain(home["url"])
+    except HTTPException as ex:  # a site we cannot fetch is itself a finding, not a reason to stop
+        pages, detected, own = [], {}, _domain(site)
+        home = {"error": f"Homepage could not be fetched: {ex.detail}"}
+    profile = {kk: v for kk, v in (body.get("profile") or {}).items() if v not in ("", None, [], {})}
+    tools, used, skipped = gather_tools(k, own, str(profile.get("country") or ""))
+    user = (f"WEBSITE (homepage as fetched now):\n{json.dumps(pages or [home], ensure_ascii=False)}\n\n"
+            f"DETECTED:\n{json.dumps(detected, ensure_ascii=False)}\n\n"
+            f"CLIENT_PROFILE (typed by the client):\n{json.dumps(profile, ensure_ascii=False)[:6000]}\n\n"
+            f"APP_DATA (crawl checks, open issues, AI-answer tracking from this app; empty = not run):\n{json.dumps(body.get('app') or {}, ensure_ascii=False)[:30000]}\n\n"
+            f"TOOLS (connected data sources; empty = not connected):\n{json.dumps(tools, ensure_ascii=False)}\n\n"
+            f"NOT CONNECTED:\n{json.dumps(skipped, ensure_ascii=False)}\n\n"
+            f"OUTPUT SCHEMA:\n{BA_SCHEMA}")
+    out = growth_routes.llm_complete(k, provider, [{"role": "system", "content": BA_SYSTEM}, {"role": "user", "content": user}], model, max_tokens=8000)
+    report = clean_audit(parse_json(out["text"]))
+    if not report["areas"] or not report["verdict"]:
+        raise HTTPException(502, "The AI's audit came back incomplete. Run it again, or pick another model.")
+    return {**report, "used": (["Website"] if pages else []) + used, "skipped": skipped, "provider": out.get("provider"), "model": out.get("model")}

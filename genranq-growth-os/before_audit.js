@@ -2,7 +2,7 @@
 // The client connects their tools, we pull the data, and the LLM does two things in one pass:
 //  1) fills every onboarding field marked "AI" (OB_AUTO[k]==='ai') from that evidence,
 //  2) writes a blunt "before" audit of the site, the baseline every later result is measured against.
-// BA_SAMPLE is the exact JSON shape the audit prompt must return. Until the prompt is wired, "Run" shows it.
+// "Run" posts to /api/before-audit (onboard_routes.py). BA_SAMPLE shows the layout only when there is no backend.
 (function(){
   const B = () => (S.ba = S.ba || {});
 
@@ -116,9 +116,42 @@
 
   function setField(k){ const v = B().report?.profile?.[k]?.value; if(v === undefined) return; const t = profTarget(); t[k] = k === 'icp' ? JSON.parse(JSON.stringify(v)) : v; }
 
+  const be = () => (typeof gqBackend === 'function' && gqBackend() || (/^https?:$/.test(location.protocol) ? location.origin : '')).replace(/\/+$/, '');
+
+  // What the browser already knows: crawl check results, open issues, the latest AI-answer run. Counts, not raw pages.
+  function appData(){
+    const pages = S.pages || [], fails = {};
+    pages.forEach(p => { try{ runChecks(p).forEach(c => { if(c.st === 'fail') (fails[c.n] = fails[c.n] || []).push(p.url); }); }catch(_){} });
+    const run = (S.aiv?.runs || [])[0];
+    return {
+      crawl: pages.length ? {pages: pages.length, health: typeof projectHealth === 'function' ? projectHealth() : null,
+        noindex: pages.filter(p => p.noindex).length, errors: pages.filter(p => +p.code >= 400).length, redirects: pages.filter(p => +p.code >= 300 && +p.code < 400).length,
+        failing_checks: Object.entries(fails).sort((a, b) => b[1].length - a[1].length).slice(0, 20).map(([n, u]) => ({check: n, pages: u.length, examples: u.slice(0, 3)}))} : null,
+      open_issues: (S.issues || []).filter(i => ['new', 'open', 'solving', 'tasks'].includes(i.status)).slice(0, 30).map(i => ({sev: i.sev, title: i.title})),
+      ai_visibility: run ? {at: run.at, answers: run.stats?.answers, visibility_pct: run.stats?.visibility, share_of_voice_pct: run.stats?.sov, cited: run.stats?.cited,
+        prompts_lost: typeof aivMissing === 'function' ? aivMissing(run).slice(0, 10).map(x => ({q: x.q, competitors_named: x.comps})) : []} : null,
+    };
+  }
+
+  async function runAudit(){
+    const site = S.profile?.website || S.onboard?.d?.website || S.project?.domain;
+    if(!be()){ B().report = BA_SAMPLE(); save(); toast('No backend here, so this is the sample layout. Start server.py for a real audit.'); return; }
+    if(!site){ toast('Set the website in onboarding first'); return; }
+    B().busy = true; render();
+    try{
+      const r = await fetch(be() + '/api/before-audit', {method: 'POST', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({website: site, profile: S.onboard?.d || S.profile || {}, app: appData(), model: S.onboard?.d?.llm})});
+      const j = await r.json().catch(() => ({}));
+      if(!r.ok) throw new Error(typeof j.detail === 'string' ? j.detail : 'HTTP ' + r.status);
+      B().report = {...j, at: nowIso()};
+      log(`Before audit: ${j.grade} (${j.score}/100) from ${(j.used || []).join(', ') || 'site only'} · ${j.model}`, 'A9');
+      toast('Audit ready');
+    }catch(e){ toast('Audit stopped: ' + e.message); }
+    B().busy = false; save(); render();
+  }
+
   Object.assign(ACT, {
-    // ponytail: shows BA_SAMPLE until the audit prompt + LLM call are wired (next step).
-    baRun: () => { B().report = BA_SAMPLE(); save(); toast('Sample audit loaded. The live prompt comes next.'); },
+    baRun: runAudit,
     baAccept: d => { setField(d.k); save(); },
     baAcceptAll: () => { BA_FIELDS.forEach(([k]) => setField(k)); save(); toast('All AI fields copied into the profile'); },
     baTasks: () => { const ks = B().report?.killers || []; ks.forEach(x => createItem({mod: 'general', kind: 'task', title: x.title, prio: x.prio, evidence: x.evidence, after: x.fix, by: 'A9', dedupe: 'ba:' + x.title})); save(); toast(`${ks.length} tasks created from the audit`); },

@@ -290,7 +290,7 @@
       st().brandFacts = j.facts || [];
       st().prohibitedClaims = j.prohibited || [];
       st().factsLoaded = true;
-    }catch(_){}
+    }catch(_){ ui().sveFactsLoading = false; return; } // no re-render on failure: render→load→fail→render looped until the tab crashed
     ui().sveFactsLoading = false;
     render();
   }
@@ -360,7 +360,7 @@
       st().deliveries = j.deliveries || [];
       st().channelEvents = j.events || [];
       st().channelsLoaded = true;
-    }catch(_){}
+    }catch(_){ ui().sveChLoading = false; return; } // no re-render on failure: render→load→fail→render looped until the tab crashed
     ui().sveChLoading = false;
     render();
   }
@@ -405,7 +405,7 @@
       st().dirMine = d.mine || {};
       st().socialFeeds = f.feeds || [];
       st().leadsLoaded = true;
-    }catch(_){}
+    }catch(_){ ui().sveLeadsLoading = false; return; } // no re-render on failure: render→load→fail→render looped until the tab crashed
     ui().sveLeadsLoading = false;
     render();
   }
@@ -430,6 +430,11 @@
       </div>
       <div class="tbl"><table><thead><tr><th>Lead</th><th>Website</th><th>Score</th><th>Consent</th><th>CRM status</th><th></th></tr></thead><tbody>${leads.map(l => `<tr><td><b>${esc(l.name)}</b><div class="faint" style="font-size:11.5px">${esc(l.email)}</div></td><td class="mono">${esc(l.website)}</td><td><b>${l.score}</b></td><td class="mono" style="font-size:11px">${fmtT(l.consent_at)}</td><td>${l.suppressed ? pill('Suppressed', 'bad') : pill(l.crm_status, l.crm_status === 'queued_for_crm' ? 'ok' : '')}</td><td class="row" style="gap:4px">${!l.suppressed && l.crm_status !== 'queued_for_crm' ? busyBtn('sveLeadRoute', 'Route to CRM', 'pri', `data-x="${esc(l.id)}"`) : ''}${!l.suppressed ? busyBtn('sveLeadSuppress', 'Suppress', 'ghost', `data-x="${esc(l.id)}"`) : ''}</td></tr>`).join('') || '<tr><td colspan="6" class="faint">No leads captured yet. Share the Free Audit page above.</td></tr>'}</tbody></table></div>
     </div>` : ''}
+    ${tab === 'leads' ? `<div class="card col" style="gap:8px"><b>Lead policy</b>
+      <label class="row" style="gap:6px;align-items:center"><input type="checkbox" id="lp_cap" ${st().leadPolicy?.capture_enabled !== false ? 'checked' : ''}> Capture leads from the public free-audit page</label>
+      <label class="row" style="gap:6px;align-items:center"><input type="checkbox" id="lp_con" ${st().leadPolicy?.require_consent !== false ? 'checked' : ''}> Require consent before storing a lead</label>
+      <label class="col" style="gap:3px;font-size:12.5px">CRM webhook URL (leads are sent here when routed)<input type="url" id="lp_hook" value="${esc(st().leadPolicy?.webhook_url || '')}" placeholder="https://hooks.example.com/…"></label>
+      <div>${busyBtn('sveLeadPolicy', 'Save lead policy', '')}</div></div>` : ''}
     ${tab === 'dir' ? `<div class="card col" style="gap:10px">
       <div class="row" style="justify-content:space-between"><b>Opt-in Public Partner Directory</b><a class="btn sm" href="${esc(dirUrl)}" target="_blank" rel="noopener">View public directory ↗</a></div>
       <div class="fields">
@@ -481,7 +486,7 @@
       st().auditLog = al;
       st().mfaStatus = mf;
       st().govLoaded = true;
-    }catch(_){}
+    }catch(_){ ui().sveGovLoading = false; return; } // no re-render on failure: render→load→fail→render looped until the tab crashed
     ui().sveGovLoading = false;
     render();
   }
@@ -610,7 +615,11 @@
       const h = st().analyticsHealth;
       const panel = `<div class="card col" style="gap:8px;margin-top:12px">
         <div class="row" style="justify-content:space-between"><b>Analytics Connector Health & GA4 Attribution</b>${busyBtn('sveAnalyticsHealth', 'Check connectors', '')}</div>
-        ${h ? `<div class="grid g4">${h.connectors.map(c => `<div class="card flat col" style="gap:4px;padding:10px"><b>${esc(c.name)}</b>${c.configured ? pill('Configured', 'ok') : pill('Not set', '')}<span class="faint" style="font-size:11px">${esc(c.lag_note)}</span></div>`).join('')}</div>` : ''}
+        ${h ? `<div class="grid g4">${h.connectors.map(c => `<div class="card flat col" style="gap:4px;padding:10px"><b>${esc(c.name)}</b>${c.configured ? pill('Configured', 'ok') : pill('Not set', '')}<span class="faint" style="font-size:11px">${esc(c.lag_note)}</span></div>`).join('')}</div>
+        <div class="fields"><label class="f">Attribution model<select id="ga_attr_model">${[['data_driven', 'Data-driven'], ['last_click', 'Last click'], ['first_click', 'First click'], ['linear', 'Linear']].map(([v, l]) => `<option value="${v}" ${h.ga4_attribution?.model === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+          <label class="f">Lookback (days, 7–90)<input id="ga_attr_days" type="number" min="7" max="90" value="${esc(h.ga4_attribution?.lookback_days ?? 90)}"></label>
+          <label class="f" style="flex:1">Key events (comma separated)<input id="ga_attr_ev" type="text" value="${esc((h.ga4_attribution?.key_events || []).join(', '))}"></label></div>
+        <div>${busyBtn('sveAttrSave', 'Save attribution settings', '')}</div>` : ''}
       </div>`;
       return _ok.apply(this, arguments) + panel;
     };
@@ -844,6 +853,8 @@
       return runBusy('sveBrandVerify', async () => { st().brandDomVer = await sveApi('/api/sve/branding/verify-domain', {body: {domain}}); });
     },
     sveGscDecay: () => runBusy('sveGscDecay', async () => { st().gscDecay = await sveApi('/api/sve/gsc/decay'); }),
+    sveAttrSave: () => runBusy('sveAttrSave', async () => { const a = await sveApi('/api/sve/analytics-health/attribution', {method: 'POST', body: {model: val('ga_attr_model'), lookback_days: +val('ga_attr_days') || 90, key_events: val('ga_attr_ev').split(',').map(x => x.trim()).filter(Boolean)}}); if(st().analyticsHealth) st().analyticsHealth.ga4_attribution = a; toast('Attribution settings saved'); }),
+    sveLeadPolicy: () => runBusy('sveLeadPolicy', async () => { st().leadPolicy = await sveApi('/api/sve/lead-policy', {method: 'POST', body: {capture_enabled: !!document.getElementById('lp_cap')?.checked, require_consent: !!document.getElementById('lp_con')?.checked, webhook_url: val('lp_hook')}}); toast('Lead policy saved'); }),
     sveAnalyticsHealth: () => runBusy('sveAnalyticsHealth', async () => { st().analyticsHealth = await sveApi('/api/sve/analytics-health'); }),
     sveSearchRun: () => {
       const mode = val('sd_mode') || 'keywords';

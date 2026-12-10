@@ -143,7 +143,7 @@
       ['Indexable', card.indexability.indexable, `${card.indexability.noindex} noindex · ${card.indexability.canonicalised_elsewhere} canonicalised`, 'layers'],
       ['This run', `${run.stats?.findings?.new ?? 0} new`, `${run.stats?.findings?.resolved ?? 0} resolved · ${run.stats?.findings?.regressed ?? 0} regressed`, 'repeat'],
     ] : [];
-    const tabs = [['audit-overview','Overview'], ['audit-findings','Findings'], ['audit-websites','Websites'], ['audit-history','History']];
+    const tabs = [['audit-overview','Overview'], ['audit-findings','Findings'], ['audit-websites','Websites'], ['audit-history','History'], ['audit-rules','Rules']];
     return `<div class="visibility-workspace audit-workspace">
       <header class="hd insight-page"><div><h1>Site Audit</h1><p class="muted">Check crawlability, indexability and page quality. Review the evidence behind each finding and verify your fixes.</p></div>
         <div class="row">${base() ? btn('gqAudReload', '↻ Refresh', 'ghost') : ''}${card ? btn('gqAudPdf', 'PDF report') : ''}</div></header>
@@ -194,6 +194,10 @@
       <section class="card insight-panel" id="audit-history" tabindex="-1">
         <header class="insight-heading"><h2>Audit history</h2>${domain ? `<span>${esc(domain)}</span>` : ''}</header>
         ${tbl(['Started', 'State', 'Pages', 'Health', 'New', 'Resolved', 'Regressed'], runs.map(r => `<tr><td>${fmtT(r.created_at)}</td><td>${auditStatus(r.state)}${r.error ? `<small>${esc(r.error)}</small>` : ''}</td><td>${r.pages ?? '—'}</td><td>${r.health == null ? '—' : r.health + '%'}</td><td>${r.stats?.findings?.new ?? '—'}</td><td>${r.stats?.findings?.resolved ?? '—'}</td><td>${r.stats?.findings?.regressed ?? '—'}</td></tr>`), 'No audit runs yet.')}
+      </section>
+      <section class="card insight-panel" id="audit-rules" tabindex="-1">
+        <header class="insight-heading"><h2>Audit rules${G.aud.rules ? ` (${G.aud.rules.rules.length} · v${esc(G.aud.rules.version)})` : ''}</h2>${G.aud.rules ? '' : btn('gqAudRules', 'Show the rules')}</header>
+        ${G.aud.rules ? tbl(['Rule', 'Category', 'Severity', 'Fix risk', 'What to do', 'False positives'], G.aud.rules.rules.map(r => `<tr><td><strong>${esc(r.title)}</strong><br><small class="faint">${esc(r.id)}</small></td><td>${esc(r.category)}</td><td>${pill(r.severity)}</td><td>${esc(r.fix_risk)}</td><td style="font-size:11.5px">${esc(r.recommendation)}</td><td style="font-size:11.5px">${esc(r.false_positives)}</td></tr>`), '') : '<p class="faint">Every check the audit runs, with its severity, the fix and known false positives.</p>'}
       </section>
     </div>`;
   }
@@ -257,6 +261,8 @@
     ${noBackend()}
     <div class="card col" style="gap:8px"><b>Answer readiness of a page</b><div class="row" style="gap:6px"><input id="gq_rd_url" type="url" style="flex:1" placeholder="https://example.com/page" value="${esc(I.rdUrl || '')}">${btn('gqReady', 'Check page')}</div>
       ${res('ready', r => tbl(['Question', 'State', 'Evidence found'], Object.values(r.criteria).map(c => `<tr><td>${esc(c.question)}</td><td>${pill(c.state.replace(/_/g, ' '), c.state === 'observed_candidates' ? 'ok' : 'warn')}</td><td style="font-size:11.5px">${c.evidence.slice(0, 3).map(e => esc(String(e.value).slice(0, 140))).join('<br>')}</td></tr>`), '') + `<div class="faint" style="font-size:11px">${esc(r.limitations)}</div>`)}</div>
+    <div class="card col" style="gap:8px"><b>Answer readiness of a draft</b><textarea id="gq_rd_draft" rows="5" placeholder="Paste the draft (Markdown headings work) before it is published">${esc(I.rdDraft || '')}</textarea><div>${btn('gqReadyDraft', 'Check draft')}</div>
+      ${res('readyDraft', r => tbl(['Question', 'State', 'Evidence found'], Object.values(r.criteria).map(c => `<tr><td>${esc(c.question)}</td><td>${pill(c.state.replace(/_/g, ' '), c.state === 'observed_candidates' ? 'ok' : 'warn')}</td><td style="font-size:11.5px">${c.evidence.slice(0, 3).map(e => esc(String(e.value).slice(0, 140))).join('<br>')}</td></tr>`), '') + `<div class="faint" style="font-size:11px">${esc(r.limitations)}</div>`)}</div>
     <div class="card col" style="gap:8px"><b>Search intent</b><textarea id="gq_int_q" rows="3" placeholder="One query per line">${esc(I.intQ || '')}</textarea><div>${btn('gqIntent', 'Classify')}</div>
       ${res('intent', r => tbl(['Query', 'Intent', 'Confidence', 'Why'], r.rows.map(x => `<tr><td>${esc(x.query)}</td><td>${pill(x.intent)}</td><td>${x.confidence}</td><td style="font-size:11.5px">${esc(x.reason)}</td></tr>`), ''))}</div>
     <div class="card col" style="gap:8px"><b>Content brief</b><div class="fields"><label class="f" style="flex:1">Main question<input id="gq_br_q" type="text"></label><label class="f">Goal<input id="gq_br_goal" type="text" placeholder="Book a consultation"></label></div>
@@ -310,7 +316,7 @@
       ${tbl(['Rule', 'Threshold', 'Website', ''], (A.alerts?.rules || []).map(r => `<tr><td>${esc(metrics[r.metric] || r.metric)}</td><td>${r.threshold}</td><td>${esc(r.domain || 'all')}</td><td><button class="btn sm ghost" data-a="gqAlertDel" data-x="${r.id}">✕</button></td></tr>`), 'No rules yet.')}
       <b>Recent alerts</b>${tbl(['When', 'Alert', 'Delivered to'], (A.alerts?.alerts || []).slice(0, 20).map(a => `<tr><td>${fmtT(a.at)}</td><td>${esc(a.message)}</td><td style="font-size:11.5px">${a.deliveries.map(d => pill(`${d.kind}: ${d.state}`, d.state === 'delivered' || d.state === 'accepted' ? 'ok' : d.state === 'failed' ? 'bad' : '')).join(' ') || '<span class="faint">no channel connected</span>'}</td></tr>`), 'No alerts fired.')}
       <div class="faint" style="font-size:11.5px">Channels (Slack, Teams, email, webhook…) are managed in Alert Channels.</div></div>
-    <div class="card col" style="gap:8px"><b>Alerts in this browser</b><div class="row" style="gap:6px">${btn('gqPushOn', 'Enable browser alerts')}${btn('gqPushTest', 'Send a test', 'ghost')}<span class="faint" style="font-size:12px">${A.push ? A.push.subscriptions + ' browser(s) subscribed' : ''}</span></div></div>
+    <div class="card col" style="gap:8px"><b>Alerts in this browser</b><div class="row" style="gap:6px">${btn('gqPushOn', 'Enable browser alerts')}${btn('gqPushTest', 'Send a test', 'ghost')}${btn('gqPushOff', 'Turn off in this browser', 'ghost')}<span class="faint" style="font-size:12px">${A.push ? A.push.subscriptions + ' browser(s) subscribed' : ''}</span></div></div>
     <div class="card col" style="gap:8px"><b>Reports</b><div class="row" style="gap:6px"><input id="gq_rp_dom" type="text" value="${esc(projDomain())}">${btn('gqReport', 'Create PDF report')}</div>
       ${tbl(['Created', 'Website', 'Period', 'Health', ''], (A.reports || []).slice(0, 15).map(r => `<tr><td>${fmtT(r.at)}</td><td>${esc(r.domain)}</td><td>${esc(r.period.start)} → ${esc(r.period.end)}</td><td>${r.health ?? '—'}</td><td><button class="btn sm" data-a="gqReportGet" data-x="${r.id}" data-k="${esc(r.domain)}">Download</button></td></tr>`), 'No reports yet.')}</div>
     <div class="card col" style="gap:8px"><b>Workspace backup</b><div style="font-size:12.5px">Tasks, approvals, settings and history for <b>${esc(S?.project?.name || 'this project')}</b> are kept in this browser. Back them up to the server to restore on another device.</div>
@@ -367,6 +373,7 @@
     gqAudDel: d => { if(!confirm(`Delete all audit history for ${d.x}?`)) return 'norender'; return busy('gqAudDel', async () => { const aud = G.aud; await api('/api/audit/sites/' + encodeURIComponent(d.x), {method: 'DELETE'}); if(aud.context !== audContext()) return; Object.assign(aud, {domain:null, findings:null, run:null, runs:[], sel:null}); await reAud(); }); },
     gqAudStatus: d => busy('gqAudStatus', async () => { G.aud.status = d.x; G.aud.sel = null; await audOpen(G.aud.domain); }),
     gqAudClearSearch: () => auditSearch(''),
+    gqAudRules: () => busy('gqAudRules', async () => { G.aud.rules = await api('/api/audit/rules'); }),
     gqAudJump: d => { G.aud.section = d.x; requestAnimationFrame(()=>focusAudit(d.x)); },
     gqAudSel: d => { G.aud.sel = d.x; requestAnimationFrame(()=>focusAudit('audit-evidence')); },
     gqAudTriage: d => busy('gqAudTriage', async () => {
@@ -405,6 +412,7 @@
       G.vis.sel = r.benchmark; G.vis.loaded = false; await visLoad(true); }),
     gqVisImport: () => busy('gqVisImport', async () => { await api(`/api/visibility/benchmarks/${G.vis.sel}/observations`, {body: {engine: val('gq_vo_eng') || 'manual', query: val('gq_vo_q'), answer: val('gq_vo_a'), citations: lines('gq_vo_c')}}); toast('Answer saved'); await visOpen(G.vis.sel); }),
 
+    gqReadyDraft: () => busy('gqReadyDraft', async () => { G.intel.rdDraft = val('gq_rd_draft'); if(!G.intel.rdDraft.trim()) throw new Error('Paste a draft first'); G.intel.readyDraft = await api('/api/aeo/readiness/draft', {body: {body: G.intel.rdDraft, claims: []}}); }),
     gqReady: () => busy('gqReady', async () => { G.intel.rdUrl = val('gq_rd_url'); G.intel.ready = await api('/api/aeo/readiness', {body: {url: G.intel.rdUrl}}); }),
     gqIntent: () => busy('gqIntent', async () => { G.intel.intQ = val('gq_int_q'); G.intel.intent = await api('/api/intel/intent', {body: {queries: lines('gq_int_q')}}); }),
     gqBrief: () => busy('gqBrief', async () => { G.intel.brief = await api('/api/intel/brief', {body: {primary_question: val('gq_br_q'), subquestions: lines('gq_br_sub'), conversion_goal: val('gq_br_goal'), facts: Object.entries(kv('gq_br_facts')).map(([key, value]) => ({key, value}))}}); }),
@@ -435,6 +443,12 @@
       const raw = Uint8Array.from(atob(key.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - key.length % 4) % 4)), c => c.charCodeAt(0));
       const sub = (await reg.pushManager.getSubscription()) || await reg.pushManager.subscribe({userVisibleOnly: true, applicationServerKey: raw});
       await api('/api/push/subscribe', {body: sub.toJSON()}); toast('Browser alerts enabled'); G.auto.loaded = false; await autoLoad(true);
+    }),
+    gqPushOff: () => busy('gqPushOff', async () => {
+      const reg = 'serviceWorker' in navigator ? await navigator.serviceWorker.getRegistration('/sw.js') : null;
+      const sub = reg && await reg.pushManager.getSubscription();
+      if(!sub){ toast('This browser is not subscribed'); return; }
+      await api('/api/push/unsubscribe', {body: {endpoint: sub.endpoint}}); await sub.unsubscribe(); toast('Browser alerts turned off'); G.auto.loaded = false; await autoLoad(true);
     }),
     gqPushTest: () => busy('gqPushTest', async () => { const r = await api('/api/push/test', {body: {}}); toast(r.results.map(x => x.state).join(', ')); }),
     gqReport: () => busy('gqReport', async () => { const d = val('gq_rp_dom'); const r = await api('/api/reports/generate', {body: {domain: d, branding: {brand: S?.project?.name}}}); await download(`/api/reports/${r.id}/file`, `${d}-report.pdf`); G.auto.loaded = false; await autoLoad(true); }),
