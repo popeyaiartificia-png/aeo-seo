@@ -151,3 +151,17 @@ def test_blog_engine_draft_gate_and_publish(c, monkeypatch):
     assert ev["event"] == "post.publish" and ev["faq"] and "<table>" in ev["html"] and w == {"destination": "webhook", "remote_id": "77", "url": "https://acme.ai/blog/x", "status": "published"}
     dests = c.get("/api/blog-engine/destinations", headers=H).json()
     assert dests["webhook"]["ready"] and dests["webhook"]["signed"] and not dests["wordpress"]["ready"] and dests["hosted"][0]["name"] == "Acme Insights"
+
+
+def test_focus_keyword_checks_and_score():
+    kw = "ceramic floor tiles"
+    md = (f"Ceramic floor tiles suit busy rooms because they resist wear. Here is how to pick them.\n\n"
+          f"## How do you choose ceramic floor tiles?\n\n" + "Check the grade and finish. " * 60)
+    d = {"title": "How to choose ceramic floor tiles for export", "slug": br.slugify("ceramic floor tiles guide"), "meta_title": "Ceramic floor tiles buying guide",
+         "meta_description": "Ceramic floor tiles: " + "x" * 110, "primary_keyword": kw, "markdown": md, "faq": []}
+    ck = {c["check"]: c for c in br.quality_gate(d, "acme.com", [], [], 300, "Acme")}
+    for name in ("Focus keyword in title", "Focus keyword in meta title", "Focus keyword in meta description", "Focus keyword in URL slug",
+                 "Focus keyword in the opening paragraph", "Focus keyword in a ## heading", "Focus keyword density 0.5-2.5%"):
+        assert ck[name]["ok"], name
+    assert not br.quality_gate(d | {"primary_keyword": "porcelain slabs"}, "acme.com", [], [], 300, "Acme")[-1]["ok"]
+    assert 0 < br.seo_score(list(ck.values())) < 100
