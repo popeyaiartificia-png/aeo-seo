@@ -315,3 +315,10 @@ def test_stale_tab_cannot_overwrite_state(tmp_path, monkeypatch):
     assert c.post("/api/state", json={"agencies": [{"old": 1}], "savedAt": 100}).status_code == 409
     assert c.post("/api/state", json={"agencies": [], "savedAt": 300}).status_code == 200
     assert c.get("/api/state").json()["savedAt"] == 300
+
+
+def test_every_local_script_is_served():
+    import re
+    html = (server.HERE / "index.html").read_text(encoding="utf-8")
+    local = set(re.findall(r'<(?:script|link)[^>]+(?:src|href)="\./([\w.-]+\.(?:js|css))"', html))
+    assert local and local <= set(server.ASSETS), local - set(server.ASSETS)

@@ -434,7 +434,7 @@
       <label class="row" style="gap:6px;align-items:center"><input type="checkbox" id="lp_cap" ${st().leadPolicy?.capture_enabled !== false ? 'checked' : ''}> Capture leads from the public free-audit page</label>
       <label class="row" style="gap:6px;align-items:center"><input type="checkbox" id="lp_con" ${st().leadPolicy?.require_consent !== false ? 'checked' : ''}> Require consent before storing a lead</label>
       <label class="col" style="gap:3px;font-size:12.5px">CRM webhook URL (leads are sent here when routed)<input type="url" id="lp_hook" value="${esc(st().leadPolicy?.webhook_url || '')}" placeholder="https://hooks.example.com/…"></label>
-      <div>${busyBtn('sveLeadPolicy', 'Save lead policy', '')}</div></div>` : ''}
+      <div>${st().leadsLoaded ? busyBtn('sveLeadPolicy', 'Save lead policy', '') : '<span class="faint" style="font-size:12px">Loading the saved policy…</span>'}</div></div>` : ''}
     ${tab === 'dir' ? `<div class="card col" style="gap:10px">
       <div class="row" style="justify-content:space-between"><b>Opt-in Public Partner Directory</b><a class="btn sm" href="${esc(dirUrl)}" target="_blank" rel="noopener">View public directory ↗</a></div>
       <div class="fields">
@@ -863,7 +863,7 @@
     },
     sveGscDecay: () => runBusy('sveGscDecay', async () => { st().gscDecay = await sveApi('/api/sve/gsc/decay'); }),
     sveAttrSave: () => runBusy('sveAttrSave', async () => { const a = await sveApi('/api/sve/analytics-health/attribution', {method: 'POST', body: {model: val('ga_attr_model'), lookback_days: +val('ga_attr_days') || 90, key_events: val('ga_attr_ev').split(',').map(x => x.trim()).filter(Boolean)}}); if(st().analyticsHealth) st().analyticsHealth.ga4_attribution = a; toast('Attribution settings saved'); }),
-    sveLeadPolicy: () => runBusy('sveLeadPolicy', async () => { st().leadPolicy = await sveApi('/api/sve/lead-policy', {method: 'POST', body: {capture_enabled: !!document.getElementById('lp_cap')?.checked, require_consent: !!document.getElementById('lp_con')?.checked, webhook_url: val('lp_hook')}}); toast('Lead policy saved'); }),
+    sveLeadPolicy: () => runBusy('sveLeadPolicy', async () => { if(!st().leadsLoaded) throw new Error('The saved policy has not loaded yet'); st().leadPolicy = await sveApi('/api/sve/lead-policy', {method: 'POST', body: {capture_enabled: !!document.getElementById('lp_cap')?.checked, require_consent: !!document.getElementById('lp_con')?.checked, webhook_url: val('lp_hook')}}); toast('Lead policy saved'); }),
     sveAnalyticsHealth: () => runBusy('sveAnalyticsHealth', async () => { st().analyticsHealth = await sveApi('/api/sve/analytics-health'); }),
     sveSearchRun: () => {
       const mode = val('sd_mode') || 'keywords';
