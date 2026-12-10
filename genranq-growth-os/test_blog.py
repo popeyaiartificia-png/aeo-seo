@@ -165,3 +165,32 @@ def test_focus_keyword_checks_and_score():
         assert ck[name]["ok"], name
     assert not br.quality_gate(d | {"primary_keyword": "porcelain slabs"}, "acme.com", [], [], 300, "Acme")[-1]["ok"]
     assert 0 < br.seo_score(list(ck.values())) < 100
+
+
+def test_blog_engine_live_research(c, monkeypatch):
+    import rank_routes
+    sent = []
+
+    def llm(k, provider, messages, model=None, **kw):
+        sent.append((provider, kw, messages[-1]["content"]))
+        if "Research this" in messages[-1]["content"]:  # perplexity has no key here; Claude web search answers
+            if provider == "perplexity":
+                raise server.HTTPException(400, "no key")
+            return {"text": "- Tiles ship as FOB (source: https://iccwbo.org/incoterms, 2020)", "provider": provider, "model": "m",
+                    "citations": ["https://iccwbo.org/incoterms", "https://rival.ai/x", "https://acme.ai/about"]}
+        return {"text": json.dumps(DRAFT | {"markdown": DRAFT["markdown"] + " See [ICC](https://iccwbo.org/incoterms) and [stats](https://made.up/x)."}),
+                "provider": provider, "model": "m"}
+
+    monkeypatch.setattr(server, "env_keys", lambda: dict(KEYS, ANTHROPIC_KEY="k", DATAFORSEO_LOGIN="l", DATAFORSEO_PASSWORD="p"))
+    monkeypatch.setattr(g, "llm_complete", llm)
+    monkeypatch.setattr(rank_routes, "fetch_serp", lambda k, q, cc, lang, dev, loc: sent.append(("serp", cc, loc)) or {"organic": [{"url": "https://acme.ai/own"}, {"url": "https://top.com/guide"}]})
+    monkeypatch.setattr(br, "_outline", lambda u: {"url": u, "title": "Top guide", "words": 2100, "headings": ["H2: What is FOB?"]})
+    ident = {"name": "Acme", "domain": "acme.ai", "services": "Tiles", "country": "India"}
+    j = c.post("/api/blog-engine/draft", headers=H, json={"question": "FOB vs CIF for tile imports?", "identity": ident, "competitors": ["rival.ai"]}).json()
+    rs, draft_prompt = j["research"], sent[-1][2]
+    assert rs["serp"] == [{"url": "https://top.com/guide", "title": "Top guide", "words": 2100, "headings": ["H2: What is FOB?"]}]  # own page skipped
+    assert rs["sources"] == ["https://iccwbo.org/incoterms"] and "web search (claude)" in rs["via"]  # competitor + own dropped
+    assert ("serp", "IN", 2356) in sent and any(x[0] == "claude" and x[1].get("web_search") for x in sent)
+    assert "H2: What is FOB?" in draft_prompt and "iccwbo.org/incoterms" in draft_prompt
+    ext = {x["check"]: x for x in j["checks"]}["External links only to researched sources"]
+    assert not ext["ok"] and "made.up" in ext["detail"] and "iccwbo" not in ext["detail"]

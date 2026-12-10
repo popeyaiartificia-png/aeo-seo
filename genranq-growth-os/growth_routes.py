@@ -223,6 +223,7 @@ def llm_complete(
     effort: str | None = None,
     images: list[str] | None = None,
     max_tokens: int = 4096,
+    web_search: bool = False,
 ) -> dict:
     p = ALIASES.get((provider or "").lower(), (provider or "").lower())
     msgs = [
@@ -282,14 +283,18 @@ def llm_complete(
         body = {"model": model, "max_tokens": max_tokens, "messages": merged}
         if system and convo[0]["content"] != system:
             body["system"] = system
+        if web_search:  # Anthropic server-side web search; cited URLs come back on the text blocks
+            body["tools"] = [{"type": "web_search_20250305", "name": "web_search", "max_uses": 6}]
         j = _call(
             "POST",
             "https://api.anthropic.com/v1/messages",
             headers={"x-api-key": _anthropic_key(k), "anthropic-version": "2023-06-01"},
             json=body,
         ).json()
-        text = "".join(b.get("text", "") for b in j.get("content", []) if b.get("type") == "text")
-        return {"text": text, "citations": [], "model": j.get("model", model), "provider": p, "usage": j.get("usage")}
+        blocks = [b for b in j.get("content", []) if b.get("type") == "text"]
+        text = "".join(b.get("text", "") for b in blocks)
+        cites = list(dict.fromkeys(c["url"] for b in blocks for c in b.get("citations") or [] if c.get("url")))
+        return {"text": text, "citations": cites, "model": j.get("model", model), "provider": p, "usage": j.get("usage")}
     raise HTTPException(422, f"Unknown AI provider '{provider}'. Use one of: {', '.join(LLM_PROVIDERS)}")
 
 

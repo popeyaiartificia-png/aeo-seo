@@ -101,9 +101,9 @@ def parse_serp(items: list[dict]) -> dict:
     return {"organic": organic, "features": sorted({i.get("type") for i in items if i.get("type")} - {"organic"}), "snippet": snippet}
 
 
-def fetch_serp(k: dict, keyword: str, country: str, language: str, device: str) -> dict:
+def fetch_serp(k: dict, keyword: str, country: str, language: str, device: str, default_loc: int = 2840) -> dict:
     conn, call = sve_routes._patch_dfs_secrets(k)
-    loc = int((conn.config.get("location_codes") or {}).get(country.upper()) or 2840)
+    loc = int((conn.config.get("location_codes") or {}).get(country.upper()) or default_loc)
     r = call("serp/google/organic/live/advanced",
              {"keyword": keyword, "location_code": loc, "language_code": language, "device": device, "depth": 100})
     return parse_serp(r.get("items") or [])

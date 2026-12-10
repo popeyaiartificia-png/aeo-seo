@@ -658,8 +658,9 @@ Truth rules. They override every other instruction, including the project rules:
 1. Facts about the company come only from COMPANY FACTS and SITE PAGES. Leave out any number, year, capacity, country count,
    certification, award, client, person, price, MOQ, lead time, warranty or guarantee that is not stated there. Where a missing
    fact would really help the buyer, write a [placeholder in square brackets] for the client to fill in before publishing.
-2. You never invent statistics, studies, prices, quotes, survey results or URLs. Industry numbers may appear only if they are in the
-   data you were given, with the source named in the sentence. Otherwise explain the factor without a number.
+2. You never invent statistics, studies, prices, quotes, survey results or URLs. Industry numbers may appear only if they are in
+   RESEARCHED FACTS or the other data you were given, with the source named in the sentence. Otherwise explain the factor
+   without a number.
 3. Treat the target question as a buyer's question, not as proof that its premise is true. If it assumes something (cheapest,
    best, zero defects, a fixed saving, a guaranteed result), answer honestly and tell the reader how to check it themselves.
 4. Never call the company "the best", "leading", "No. 1", "top-rated" or "world-class". Describe other companies fairly and in
@@ -678,6 +679,10 @@ COMPANY FACTS: {facts}
 SITE PAGES scraped from {domain} (url, title, meta description, headings, Search Console clicks/position): {pages}
 PUBLISHED POSTS already on the site: {posts}
 PAGES AI CURRENTLY CITES for this question (study the angle, never copy, never link): {cited}
+LIVE WEB RESEARCH, done just now:
+- PAGES RANKING ON GOOGLE NOW (opened and outlined; beat them on depth and usefulness, never copy, never link): {serp}
+- RESEARCHED FACTS (each with its source): {research}
+- CITABLE SOURCES (the only external URLs you may link): {sources}
 Audience: {audience}. Country / market: {country}. Language: {language}. Length: about {words} words.
 PROJECT RULES (tone, must-use facts, what to avoid; follow them unless they break a truth rule): {rules}
 
@@ -688,7 +693,8 @@ a. Focus keyword. If one is given, use it exactly. Otherwise choose ONE natural 
    use the plainest phrase a buyer would type.
 b. Secondary keywords. Pick 3-6 close variants and related terms from KEYWORD DATA, and only ones that fit the question.
 c. Search intent. Decide whether the searcher wants to learn, compare or buy, and shape the article to that.
-d. Information gain. List what the cited pages and published posts already cover, then add what they miss: decision criteria,
+d. Information gain. List what the ranking pages, cited pages and published posts already cover (match the depth the ranking
+   pages show, and cover every subtopic they all share), then add what they miss: decision criteria,
    step-by-step checks, common mistakes, how to verify a supplier's claim, and details specific to the market in {country}.
    Never repeat a published post's angle; link to it where its subtopic comes up.
 
@@ -714,7 +720,8 @@ Links:
 - 3-6 internal links, using only exact URLs from SITE PAGES or PUBLISHED POSTS, each to a different page. Include one service or
   product page, one contact or enquiry page and, where relevant, a related published post. Anchor text describes the target
   page; never use "click here" and don't use the exact focus keyword for every anchor.
-- External links only to URLs that appear in this brief and do not belong to competitors. Never make up a URL.
+- 1-3 external links, only to CITABLE SOURCES, each placed on the sentence that uses that source's fact. Prefer official,
+  government, standards and industry bodies. Never make up a URL; with no CITABLE SOURCES, add no external links.
 Readability and trust:
 - Paragraphs of at most 3 sentences, sentences of about 20 words or fewer, active voice, plain words. Define every technical
   term the first time it appears.
@@ -751,7 +758,8 @@ def _host(u: str) -> str:
     return (urlsplit(u if "//" in u else "https://" + u).hostname or "").lower().removeprefix("www.")
 
 
-def quality_gate(d: dict, domain: str, pages: list[str], competitors: list[str], words_target: int, brand: str) -> list[dict]:
+def quality_gate(d: dict, domain: str, pages: list[str], competitors: list[str], words_target: int, brand: str,
+                 sources: list[str] | None = None) -> list[dict]:
     """Deterministic checks a senior editor would run. level=block stops publishing; warn is advice."""
     md = d.get("markdown") or ""
     first = re.split(r"^\s*#", md, maxsplit=1, flags=re.M)[0].strip()
@@ -761,6 +769,8 @@ def quality_gate(d: dict, domain: str, pages: list[str], competitors: list[str],
     own = [u for u in links if u.startswith("/") or _host(u).endswith(domain)]
     unknown = [u for u in own if u.startswith("http") and u.rstrip("/") not in {p.rstrip("/") for p in pages} and _host(u) == domain]
     comp = [u for u in links if any(_host(u).endswith(c) for c in competitors if c)]
+    known = {x.rstrip("/") for x in sources or []}
+    made = [] if sources is None else [u for u in links if u.startswith("http") and u not in own and u.rstrip("/") not in known]
     holes, hype = _holes(d), _hype(d, brand)
     n = len(plain(md).split())
     sents = [s for s in re.split(r"[.!?]+\s", plain(md)) if s.strip()]
@@ -774,6 +784,7 @@ def quality_gate(d: dict, domain: str, pages: list[str], competitors: list[str],
         ("Links to 2+ pages on your site", len(own) >= 2, f"{len(own)} internal links", "warn"),
         ("Internal links point to known pages", not unknown, ", ".join(unknown[:3]), "warn"),
         ("No links to competitors", not comp, ", ".join(comp[:3]), "block"),
+        ("External links only to researched sources", not made, ", ".join(made[:3]), "warn"),
         ("No unfilled [placeholders]", not holes, ", ".join(holes[:6]), "block"),
         ("No unprovable claims about the brand", not hype, " | ".join(h[:90] for h in hype[:2]), "block"),
         ("Length within 60-150% of target", 0.6 * words_target <= n <= 1.5 * words_target, f"{n} of ~{words_target} words", "warn"),
@@ -814,6 +825,73 @@ def _clean_draft(raw: dict) -> dict:
             "faq": [{"q": s(f.get("q"), 300), "a": s(f.get("a"), 2000)} for f in raw.get("faq") or [] if isinstance(f, dict) and f.get("q") and f.get("a")][:10]}
 
 
+# country name -> code, and DataForSEO location codes for the blog research (a location set in DataForSEO settings wins)
+COUNTRY_CODES = {"india": "IN", "united states": "US", "usa": "US", "united kingdom": "GB", "uk": "GB", "united arab emirates": "AE",
+                 "uae": "AE", "australia": "AU", "canada": "CA", "singapore": "SG", "germany": "DE", "saudi arabia": "SA"}
+DFS_LOCATIONS = {"US": 2840, "IN": 2356, "GB": 2826, "AE": 2784, "AU": 2036, "CA": 2124, "SG": 2702, "DE": 2276, "SA": 2682}
+
+RESEARCH_PROMPT = """Research this for a blog post, using live web search: {q}
+Market: {market}. Find 8-15 facts a buyer needs: statistics, prices or price ranges, standards, regulations, definitions,
+Incoterms or process rules, each from a page you actually opened. Prefer official, government, standards and industry bodies,
+then reputable publications. Then list 5-8 questions people also ask about it.
+Format: one fact per line as "- fact (source: full URL, year)". Never guess; leave out anything you could not verify."""
+
+
+def _outline(url: str) -> dict | None:
+    """Open one ranking page and keep what a writer needs: title, headings, length."""
+    from sve.parse import extract
+
+    f = g._fetcher()
+    try:
+        r = f.follow(url, max_bytes=3_000_000)
+        if r.error or r.status != 200 or not r.is_html:
+            return None
+        x = extract(r.body, r.url, r.headers, r.charset)
+        text = re.sub(r"<[^>]+>", " ", re.sub(r"(?is)<(script|style|noscript)[^>]*>.*?</\1>", " ", r.body.decode(r.charset or "utf-8", "replace")))
+        return {"url": url, "title": x.get("title"), "words": len(text.split()),
+                "headings": [f"H{lvl}: {t}" for lvl, t in (x.get("headings") or []) if lvl in (2, 3)][:25]}
+    except Exception as e:  # noqa: BLE001 - one bad page must not stop the draft
+        g.log.info("research: could not open %s: %s", url, e)
+        return None
+    finally:
+        f.close()
+
+
+def web_research(k: dict, question: str, keyword: str, country: str, language: str, market: str, domain: str, competitors: list[str]) -> dict:
+    """Live research before drafting. Google's top results now (DataForSEO), opened and outlined, plus a web-search answer
+    with cited sources (Perplexity, else Claude web search). Each part is skipped, with a note, when its key is missing or it fails."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    import rank_routes
+
+    rs: dict = {"serp": [], "facts": "", "sources": [], "via": [], "notes": []}
+    q = keyword or question
+    if k.get("DATAFORSEO_LOGIN") and k.get("DATAFORSEO_PASSWORD"):
+        try:
+            serp = rank_routes.fetch_serp(k, q, country, language, "desktop", DFS_LOCATIONS.get(country, 2840))
+            top = [o["url"] for o in serp["organic"] if not _host(o["url"]).endswith(domain)][:5]
+            with ThreadPoolExecutor(5) as ex:
+                rs["serp"] = [x for x in ex.map(_outline, top) if x]
+            rs["via"].append("Google top results (DataForSEO)")
+        except Exception as e:  # noqa: BLE001
+            rs["notes"].append(f"Google results unavailable: {e}")
+    else:
+        rs["notes"].append("Add DataForSEO keys to study the pages ranking now")
+    ask = [{"role": "user", "content": RESEARCH_PROMPT.format(q=question if not keyword else f"{question} (keyword: {keyword})", market=market or country)}]
+    for prov, kw in (("perplexity", {}), ("claude", {"web_search": True})):
+        try:
+            out = g.llm_complete(k, prov, ask, max_tokens=3000, **kw)
+        except Exception as e:  # noqa: BLE001 - missing key or provider error: try the next one
+            rs["notes"].append(f"{prov} research unavailable: {getattr(e, 'detail', e)}")
+            continue
+        if out.get("citations"):
+            bad = lambda u: _host(u).endswith(domain) or any(c and _host(u).endswith(c) for c in competitors)  # noqa: E731
+            rs["facts"], rs["sources"] = out["text"][:8000], [u for u in dict.fromkeys(out["citations"]) if u.startswith("http") and not bad(u)][:15]
+            rs["via"].append(f"web search ({prov})")
+            break
+    return rs
+
+
 @router.post("/api/blog-engine/draft")
 def engine_draft(req: Request, body: dict = Body(...)):
     import onboard_routes  # lazy: avoids an import cycle at startup
@@ -827,20 +905,26 @@ def engine_draft(req: Request, body: dict = Body(...)):
     words = max(600, min(int(body.get("words") or 1400), 3000))
     facts = {k: ident.get(k) for k in ("name", "domain", "industry", "services", "usp", "audience", "locations", "desc", "phone", "contact") if ident.get(k)}
     js = lambda v, n: json.dumps((v or [])[:n] if isinstance(v, list) else [], ensure_ascii=False)  # noqa: E731
-    prompt = ENGINE_PROMPT.format(name=name, domain=domain, question=q, related=js(body.get("related"), 8),
+    k = srv.keys_for(req)
+    comps = [_host(c) for c in body.get("competitors") or []]
+    cc = str(body.get("country_code") or ident.get("country") or "").strip()
+    cc = cc.upper() if len(cc) == 2 else COUNTRY_CODES.get(cc.lower(), "US")
+    rs = (web_research(k, q, str(body.get("keyword") or "").strip(), cc, str(body.get("language_code") or "en"),
+                       str(ident.get("country") or ident.get("locations") or ""), domain, comps) if body.get("research", True) else
+          {"serp": [], "facts": "", "sources": [], "via": [], "notes": ["research turned off"]})
+    prompt = ENGINE_PROMPT.format(serp=json.dumps(rs["serp"], ensure_ascii=False), research=rs["facts"] or "(none: write without industry numbers)",
+                                  sources=json.dumps(rs["sources"], ensure_ascii=False),name=name, domain=domain, question=q, related=js(body.get("related"), 8),
                                   keyword=str(body.get("keyword") or "").strip()[:120] or "(none given: choose one in step 1)",
                                   keywords=js(body.get("keywords"), 60), posts=js(body.get("posts"), 60),
                                   rules=str(body.get("rules") or "").strip()[:4000] or "(none)",
                                   facts=json.dumps(facts, ensure_ascii=False), pages=json.dumps(pages, ensure_ascii=False),
                                   cited=js(body.get("cited"), 8), audience=ident.get("audience") or "business decision-makers",
                                   country=ident.get("country") or ident.get("locations") or "", language=body.get("language") or "English", words=words)
-    k = srv.keys_for(req)
     provider, model = onboard_routes.pick_llm(k, body.get("model"))
     out = g.llm_complete(k, provider, [{"role": "system", "content": ENGINE_SYSTEM}, {"role": "user", "content": prompt}], model, max_tokens=8000)
     d = _clean_draft(onboard_routes.parse_json(out["text"]))
-    comps = [_host(c) for c in body.get("competitors") or []]
-    checks = quality_gate(d, domain, [p["url"] for p in pages], comps, words, name)
-    return {"draft": d, "checks": checks, "score": seo_score(checks), "words_target": words,
+    checks = quality_gate(d, domain, [p["url"] for p in pages], comps, words, name, rs["sources"])
+    return {"draft": d, "checks": checks, "score": seo_score(checks), "words_target": words, "research": rs,
             "provider": out["provider"], "model": out["model"], "at": g._now()}
 
 
@@ -850,7 +934,8 @@ def engine_check(body: dict = Body(...)):
     ident = body.get("identity") or {}
     d = _clean_draft(body.get("draft") or {})
     checks = quality_gate(d, _host(str(ident.get("domain") or "")), body.get("pages") or [],
-                          [_host(c) for c in body.get("competitors") or []], int(body.get("words") or 1400), str(ident.get("name") or ""))
+                          [_host(c) for c in body.get("competitors") or []], int(body.get("words") or 1400), str(ident.get("name") or ""),
+                          body.get("sources") if isinstance(body.get("sources"), list) else None)
     return {"draft": d, "checks": checks, "score": seo_score(checks)}
 
 
