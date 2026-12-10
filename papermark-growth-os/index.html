@@ -7080,7 +7080,7 @@ function mfWork(mod,inner){ const [id,name,ic,desc,fn,unit]=MF_BY[mod]; const c=
    ${inner?`<button class="btn ghost" data-a="mfToolsToggle" style="align-self:flex-start">🧰 ${tools?'Hide':'Show'} all tools for ${esc(name)} ${tools?'▴':'▾'}</button>${tools?`<div>${inner}</div>`:''}`:''}</div>`; }
 // ---------- Find keywords (per module, per project) ----------
 function mfKw(mod){ const c=mfCfg(mod); c.kws=c.kws||[]; const K=S.keywords||[]; const F=(S.ui.mfKwF||{})[mod]; const q=(S.ui.mfKwQ||'').toLowerCase(); const L=K.filter(k=>!q||String(k.kw||'').toLowerCase().includes(q));
-  return `<div class="col" style="gap:12px"><div class="card col" style="gap:8px"><div class="row" style="justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px"><b>Keywords for ${MF_BY[mod][1]} · ${c.kws.length} selected</b><div class="row" style="gap:6px"><button class="btn sm" data-a="mfKwGsc" title="Real positions for your keywords, plus the queries you already get impressions for">📈 Positions from Search Console</button><button class="btn pri sm" data-a="mfKwFind" ${F?.busy?'disabled':''}>${F?.busy?'⏳ Finding…':'✨ Find keywords with AI'}</button></div></div>
+  return `<div class="col" style="gap:12px"><div class="card col" style="gap:8px"><div class="row" style="justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px"><b>Keywords for ${MF_BY[mod][1]} · ${c.kws.length} selected</b><div class="row" style="gap:6px"><button class="btn sm" data-a="mfKwPlan" title="Existing page → on-page task · new page → brief · questions → FAQ + AI-search tracking">🧩 Turn keywords into tasks${(S.keywords||[]).filter(k=>!k.planned).length?` (${(S.keywords||[]).filter(k=>!k.planned).length})`:''}</button><button class="btn sm" data-a="mfKwGsc" title="Real positions for your keywords, plus the queries you already get impressions for">📈 Positions from Search Console</button><button class="btn pri sm" data-a="mfKwFind" ${F?.busy?'disabled':''}>${F?.busy?'⏳ Finding…':'✨ Find keywords with AI'}</button></div></div>
     <div class="row" style="gap:6px"><input type="text" id="mf_kw_new" placeholder="Add a keyword…" style="flex:1"><button class="btn sm" data-a="mfKwAdd">＋ Add</button></div>
     ${F?.list?.length?`<div class="card flat col" style="gap:4px;padding:8px"><div class="row" style="justify-content:space-between"><b style="font-size:13px">Found by ${esc(F.model||'AI')} · ${F.list.length}${F.src?` <span class="faint" style="font-weight:400">· ${esc(F.src)}</span>`:''}</b><button class="btn sm ok" data-a="mfKwAddAll">Add all</button></div>${F.list.map((k,i)=>`<div class="row" style="justify-content:space-between;gap:6px;font-size:12.5px;flex-wrap:nowrap"><span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(k.kw)} ${k.google?'<span class="pill ok" style="font-size:10px" title="Real Google search suggestion">Google ✓</span> ':''}${k.volume!=null?`<b style="font-size:11.5px">${esc(k.volume)}/mo</b> `:''}<span class="faint">${k.cluster?esc(k.cluster)+' · ':''}${esc(k.intent||'')}${k.priority?' · '+esc(k.priority):''}${k.page?' → '+esc(k.page):''}</span></span><button class="btn sm ghost" data-a="mfKwAddOne" data-x="${i}">＋</button></div>`).join('')}</div>`:F?.err?`<span style="color:var(--bad,#dc2626);font-size:12.5px">${esc(F.err)}</span>`:''}</div>
    <div class="card col" style="gap:6px"><div class="row" style="gap:6px;align-items:center"><input type="text" placeholder="Search ${K.length} project keywords…" value="${esc(S.ui.mfKwQ||'')}" data-ch="mfKwQ" style="flex:1"></div>
@@ -7106,8 +7106,9 @@ const MF_ACT={
   mfSkillUse: d=>{ mfCfg(S.view).skill=d.x; toast(d.x?'Skill set for '+MF_BY[S.view][1]:'No skill'); },
   mfSkillNew: ()=>{ const n=(document.getElementById('mf_sk_name')?.value||'').trim(), t=(document.getElementById('mf_sk_text')?.value||'').trim(); const id=aiNewLib('skill',n,t); if(id){ const sk=S.skills.find(x=>x.id===id); if(sk) sk.module=S.view; mfCfg(S.view).skill=id; S.ui.mfSkNew=false; toast('Custom skill saved and in use'); } },
   mfKwAdd: ()=>{ const v=(document.getElementById('mf_kw_new')?.value||'').trim().toLowerCase(); if(!v){ toast('Type a keyword'); return; } mfKwPush([{kw:v}]); },
-  mfKwAddAll: ()=>{ const F=S.ui.mfKwF?.[S.view]; if(F?.list) mfKwPush(F.list); },
-  mfKwAddOne: d=>{ const F=S.ui.mfKwF?.[S.view]; const k=F?.list?.[+d.x]; if(k){ mfKwPush([k]); F.list.splice(+d.x,1); } },
+  mfKwAddAll: ()=>{ const F=S.ui.mfKwF?.[S.view]; if(F?.list){ mfKwPush(F.list,true); F.list=[]; } },
+  mfKwPlan: async ()=>{ const L=(S.keywords||[]).filter(k=>!k.planned); if(!L.length){ toast('Every keyword already has its task'); return; } toast(kwPlanMsg(await kwPlan(L))); },
+  mfKwAddOne: d=>{ const F=S.ui.mfKwF?.[S.view]; const k=F?.list?.[+d.x]; if(k){ mfKwPush([k],true); F.list.splice(+d.x,1); } },
   mfKwFind: async ()=>{ const v=S.view; const c=mfCfg(v); S.ui.mfKwF=S.ui.mfKwF||{}; S.ui.mfKwF[v]={busy:true}; render();
     try{ const R=await kwResearch(); const r=await aiCallOne(mfProv(c),[{role:'user',content:kwGenPrompt(v,R)}],[]); let list=[]; try{ const m=String(r.text).match(/\{[\s\S]*\}/); list=(JSON.parse(m?m[0]:r.text).keywords||[]).filter(k=>k.kw); }catch(x){ list=String(r.text).split('\n').map(l=>l.replace(/^\s*[-*\d.)]+\s*/,'').replace(/[*"]/g,'').split(/ — | - |:|\|/)[0].trim().toLowerCase()).filter(l=>l.length>2&&l.length<70).slice(0,25).map(kw=>({kw})); } list.forEach(k=>{ const x=R.map.get(String(k.kw).toLowerCase().trim()); if(x){ k.google=true; if(x.volume!=null) k.volume=x.volume; } }); list.sort((a,b)=>(b.google-a.google)||((b.volume||0)-(a.volume||0))); S.ui.mfKwF[v]={list,model:r.model,src:R.note}; }catch(e){ S.ui.mfKwF[v]={err:e.message||String(e)}; } render(); },
   mfKwGsc: async ()=>{ if(!csHasBackend()){ toast('Connect the backend first (Setup → Connections)'); return; } try{ const j=await bget('/api/gsc/compare?dimension=query&days=28'); const n=kwFromGsc(j.rows,true); toast(`Search Console: ${n.upd} position(s) updated, ${n.add} quer${n.add===1?'y':'ies'} added`); }catch(e){ toast('Search Console: '+(e.message||e)); } },
@@ -7160,6 +7161,53 @@ function kwFromGsc(rows,add){ S.keywords=S.keywords||[]; const by=new Map(S.keyw
     if(!k){ if(!add||added>=50||(r.impressions||0)<10) return; k={id:'KW-'+(++S.seq),kw:q,url:'',pos:null,vol:null,hist:[],src:'Search Console'}; S.keywords.push(k); by.set(q,k); added++; }
     const pos=Math.round(r.position); if(k.pos!==pos||!k.hist?.length){ k.hist=[...(k.hist||[]),pos].slice(-12); if(k.hist.length===1&&r.position_prev!=null) k.hist.unshift(Math.round(r.position_prev)); } k.pos=pos; k.impr=r.impressions; k.clicks=r.clicks; k.gscAt=nowIso(); upd++; });
   save(); return {upd:upd-added,add:added}; }
+// ===== Approved keywords → work =====
+// Existing page → one on-page task per page (all its keywords). New page → one content brief per cluster.
+// Question keywords → AI-search questions (local list + the backend benchmark that really runs them) and an FAQ task per page.
+const KW_Q=/^(how|what|why|which|when|where|who|is|are|can|does|do|should|will)\b|\?|\b(vs|versus)\b/i;
+const KW_PRIO={high:'P1',medium:'P2',low:'P3'};
+function kwPath(u){ u=String(u||'').trim(); if(!u||/^new page$/i.test(u)) return ''; try{ if(/^https?:/i.test(u)) u=new URL(u).pathname; }catch(e){} u=u.split(/[?#]/)[0]; if(!u.startsWith('/')) u='/'+u; return u.length>1?u.replace(/\/+$/,''):u; }
+async function kwPlan(list){ const L=(list||[]).filter(k=>k&&k.kw&&!k.planned); if(!L.length) return {onpage:0,briefs:0,faq:0,questions:0,bench:''};
+  const P=S.profile||{}, aud=String(P.audience||'').slice(0,80), loc=String(P.locations||P.country||'').slice(0,60);
+  const pri=a=>a.slice().sort((x,y)=>(KW_PRIO[x.prio]||'P2').localeCompare(KW_PRIO[y.prio]||'P2'));
+  const prioOf=a=>pri(a).map(k=>KW_PRIO[k.prio]||'P2')[0]||'P2';
+  const line=k=>`${k.kw}${k.intent?' ('+k.intent+')':''}${k.vol!=null?' · '+k.vol+'/mo':''}${k.pos!=null?' · now #'+k.pos:''}${k.why?' — '+k.why:''}`;
+  const byPage=new Map(), byCluster=new Map(), qs=[];
+  const ckey=k=>String(k.parent||k.kw).toLowerCase(); const cpage=new Map(); [...L,...(S.keywords||[])].forEach(k=>{ const u=kwPath(k.url); if(u&&pageBy(u)&&!cpage.has(ckey(k))) cpage.set(ckey(k),u); });
+  L.forEach(k=>{ const path=kwPath(k.url)||cpage.get(ckey(k))||''; const pg=path&&pageBy(path); if(pg){ k.url=path; (byPage.get(path)||byPage.set(path,[]).get(path)).push(k); } else { const c=ckey(k); (byCluster.get(c)||byCluster.set(c,[]).get(c)).push(k); } if(KW_Q.test(k.kw)) qs.push(k); });
+  const out={onpage:0,briefs:0,faq:0,questions:0,bench:''};
+  const open=d=>S.items.find(x=>x.dedupe===d&&x.flowState!=='done');
+  const merge=(it,ks)=>{ const have=new Set([it.kw,...String(it.kw2||'').split(',').map(x=>x.trim())]); const add=ks.filter(k=>!have.has(k.kw)); if(add.length){ it.kw2=[it.kw2,...add.map(k=>k.kw)].filter(Boolean).join(', '); it.evidence+=`\nMore approved keywords: ${add.map(line).join('; ')}`; } };
+  // existing pages: one on-page optimisation task per page
+  byPage.forEach((ks,path)=>{ const p=pageBy(path); const main=ks.filter(k=>!KW_Q.test(k.kw)); const use=pri(main.length?main:ks); const [first,...rest]=use;
+    const old=open(`kwopt|${path}`);
+    const it=old||createItem({mod:'onpage',kind:'headings',prefix:'KW',title:`Optimise ${path} for “${first.kw}”${rest.length?` (+${rest.length} more)`:''}`,url:path,pageId:p.id,prio:prioOf(use),kw:first.kw,kw2:rest.map(k=>k.kw).join(', '),aud,loc,
+      before:beforeValue('headings',p),evidence:`Approved keywords mapped to this page:\n${use.map(line).join('\n')}\nUpdate the title, meta description, H1/H2s and opening copy so the primary keyword and its variants are covered naturally. Do not stuff keywords.`,dedupe:`kwopt|${path}`,by:'A7'});
+    if(old) merge(it,use); else out.onpage++;
+    ks.forEach(k=>{ k.planned=true; k.taskId=it.id; }); });
+  // new pages: one brief per cluster
+  byCluster.forEach((ks,c)=>{ const use=pri(ks); const first=use[0]; const q=use.filter(k=>KW_Q.test(k.kw)); const old=open('content|kwbrief|'+c);
+    const it=old||createContent({title:`New page brief: “${first.kw}”`,kw:first.kw,prio:prioOf(use),from:'kwbrief|'+c,by:'A7',
+      evidence:`Cluster “${c}” has no page yet. One page should target all of these:\n${use.map(line).join('\n')}${q.length?`\nAnswer these as an FAQ section with FAQ schema:\n${q.map(k=>'- '+k.kw).join('\n')}`:''}`});
+    if(old) merge(it,use); else { it.kw2=use.slice(1).map(k=>k.kw).join(', '); it.aud=aud; it.loc=loc; out.briefs++; }
+    ks.forEach(k=>{ k.planned=true; k.taskId=it.id; }); });
+  // FAQ tasks for questions that belong to an existing page
+  const faqBy=new Map(); qs.filter(k=>pageBy(kwPath(k.url))).forEach(k=>{ const u=kwPath(k.url); (faqBy.get(u)||faqBy.set(u,[]).get(u)).push(k); });
+  faqBy.forEach((ks,path)=>{ const p=pageBy(path); const old=open(`kwfaq|${path}`); if(old){ merge(old,ks); return; } createItem({mod:'onpage',kind:'content',prefix:'FAQ',title:`Add FAQ + FAQ schema on ${path} (${ks.length} question${ks.length>1?'s':''})`,url:path,pageId:p.id,prio:'P2',kw:ks[0].kw,kw2:ks.slice(1).map(k=>k.kw).join(', '),aud,loc,
+    evidence:`Questions people ask (from approved keywords). Answer each in 40–60 words, first sentence = the direct answer, then add FAQPage schema:\n${ks.map(k=>'- '+k.kw).join('\n')}`,dedupe:`kwfaq|${path}`,by:'A7'}); out.faq++; });
+  // AI-search questions: local tracking list + the backend benchmark
+  if(qs.length){ ensureV8(); const A=S.ais; qs.forEach(k=>{ if(!A.prompts.some(x=>x.q===k.kw)){ A.prompts.push({id:'AQ'+(++S.seq),q:k.kw,intent:kwIntent(k.kw),url:kwPath(k.url),src:'Approved keyword',res:Object.fromEntries((A.engines||[]).map(e=>[e,{mentioned:false,cited:null,comps:[],compCited:[],sources:[],at:null}])),status:'Tracked (awaiting first run)'}); out.questions++; } });
+    out.bench=await kwBench(qs.map(k=>k.kw)); }
+  save(); return out; }
+// Put questions into this project's AI-answer benchmark (create one for the brand if none exists). Returns a status line.
+async function kwBench(queries){ if(!csHasBackend()) return 'AI-answer benchmark needs the backend';
+  const be=gqBackend().replace(/\/+$/,''); const dom=hostOf(S.project?.domain||'');
+  const call=async(path,body)=>{ const r=await fetch(be+path,body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{}); const j=await r.json().catch(()=>({})); if(!r.ok) throw new Error(typeof j.detail==='string'?j.detail:'HTTP '+r.status); return j; };
+  try{ const {benchmarks=[]}=await call('/api/visibility/benchmarks'); let bm=benchmarks.find(b=>(b.brand?.domains||[]).some(d=>hostOf(d)===dom))||benchmarks[0];
+    if(!bm){ const cc=String(S.profile?.country||'').trim(); bm=await call('/api/visibility/benchmarks',{name:`${S.project.name} — keyword questions`,brand:{name:S.project.name,domains:dom?[dom]:[]},competitors:(S.competitors||[]).slice(0,8).map(c=>({name:hostOf(c.domain),domains:[c.domain]})),queries,country:/^[A-Za-z]{2}$/.test(cc)?cc:(KW_CC[cc.toLowerCase()]||'US')}); return `new AI-answer benchmark with ${queries.length} question(s)`; }
+    const r=await call(`/api/visibility/benchmarks/${encodeURIComponent(bm.id)}/queries`,{queries}); return `${r.added} added to AI-answer benchmark “${bm.name}”`; }
+  catch(e){ return 'AI-answer benchmark: '+(e.message||e); } }
+function kwPlanMsg(r){ const p=[r.onpage&&`${r.onpage} on-page task(s)`,r.briefs&&`${r.briefs} new-page brief(s)`,r.faq&&`${r.faq} FAQ task(s)`,r.questions&&`${r.questions} AI-search question(s)`].filter(Boolean); return (p.join(', ')||'No new tasks')+(r.bench?` · ${r.bench}`:''); }
 function kwGenPrompt(mod,R){ R=R||{ideas:[],facts:[],never:[]}; const c=mfCfg(mod), P=S.profile||{}, pr=S.project||{};
   const icp=(P.icp||[]).filter(x=>x.name).map(x=>`- ${x.name}: pains ${x.pains||'—'}; goals ${x.goals||'—'}; triggers ${x.triggers||'—'}`).join('\n')||'—';
   const seeds=(S.s90?.parents||[]).map(p=>p.kw+((p.children||[]).length?` (${p.children.map(x=>x.kw).join(', ')})`:'')).join('; ')||P.seeds||'—';
@@ -7200,7 +7248,8 @@ RULES
 
 Return ONLY JSON:
 {"keywords":[{"kw":"lowercase phrase","cluster":"parent keyword","intent":"informational|commercial|transactional|local","stage":"awareness|consideration|decision","page":"/path or new page","priority":"high|medium|low","why":"max 12 words"}]}`; }
-function mfKwPush(L){ const v=S.view; const c=mfCfg(v); c.kws=c.kws||[]; S.keywords=S.keywords||[]; let n=0; L.forEach(k=>{ const kw=String(k.kw||'').trim().toLowerCase(); if(!kw) return; if(!S.keywords.some(x=>String(x.kw).toLowerCase()===kw)){ S.keywords.push({id:'KW-'+(++S.seq),kw,url:k.page&&k.page!=='new page'?k.page:'',pos:null,vol:k.volume??null,hist:[],src:'AI · '+MF_BY[v][1],parent:k.cluster||'',intent:k.intent||'',stage:k.stage||'',prio:k.priority||'',why:k.why||''}); n++; } if(!c.kws.includes(kw)) c.kws.push(kw); }); toast(n+' keyword(s) added to '+S.project.name); }
+function mfKwPush(L,plan){ const v=S.view; const c=mfCfg(v); c.kws=c.kws||[]; S.keywords=S.keywords||[]; let n=0; const touched=[]; L.forEach(k=>{ const kw=String(k.kw||'').trim().toLowerCase(); if(!kw) return; const ex=S.keywords.find(x=>String(x.kw).toLowerCase()===kw); if(ex) touched.push(ex); if(!ex){ S.keywords.push({id:'KW-'+(++S.seq),kw,url:k.page&&k.page!=='new page'?k.page:'',pos:null,vol:k.volume??null,hist:[],src:'AI · '+MF_BY[v][1],parent:k.cluster||'',intent:k.intent||'',stage:k.stage||'',prio:k.priority||'',why:k.why||''}); touched.push(S.keywords[S.keywords.length-1]); n++; } if(!c.kws.includes(kw)) c.kws.push(kw); }); toast(n+' keyword(s) added to '+S.project.name);
+  if(plan) kwPlan(touched).then(r=>{ toast(kwPlanMsg(r)); render(); }).catch(e=>toast('Tasks: '+(e.message||e))); }
 const MF_CH={ mfKwQ: e=>{ S.ui.mfKwQ=e.target.value; }, mfSkQ: e=>{ S.ui.mfSkQ=e.target.value; }, mfKwPick: e=>{ const c=mfCfg(S.view); c.kws=c.kws||[]; const k=e.target.dataset.x; c.kws=e.target.checked?[...new Set([...c.kws,k])]:c.kws.filter(x=>x!==k); }, mfProj: e=>{ const v=S.view; openProject(ROOT.cur.a,e.target.value); S.view=v; }, mfPer: e=>{ S.ui.mfPer=e.target.value; }, mfQ: e=>{ S.ui.mfQ=e.target.value; },
   mfSkill: e=>{ const v=e.target.value; if(v==='__newskill'){ S.view='aichat'; S.ui.aiSheet='skills'; return; } mfCfg(S.view).skill=v; }, mfPromptTxt: e=>{ mfCfg(S.view).prompt=e.target.value; } };
 // ---------- install: wrap every module view, add module pages + dashboard ----------

@@ -315,6 +315,9 @@ def test_visibility_benchmarks(c, monkeypatch):
         headers=H,
     )
     assert c.get(f"/api/visibility/benchmarks/{bm['id']}/observations", headers=H).json()["total"] == 3
+    add = c.post(f"/api/visibility/benchmarks/{bm['id']}/queries",
+                 json={"queries": ["Best dentist Sydney?", "how much does a crown cost", "how much does a crown cost", " "]}, headers=H).json()
+    assert add == {"added": 1, "total": 2}  # existing question (case/punctuation) and in-batch duplicates are skipped
     c.post("/api/alerts/rules", json={"metric": "mention_rate_below", "threshold": 60}, headers=H)
     c.post(f"/api/visibility/benchmarks/{bm['id']}/run", json={}, headers=H)
     assert any("AI answers" in a["message"] for a in c.get("/api/alerts", headers=H).json()["alerts"])

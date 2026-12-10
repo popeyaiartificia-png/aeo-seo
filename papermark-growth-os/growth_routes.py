@@ -1775,6 +1775,21 @@ def vis_create(req: Request, body: dict = Body(...)):
     return bm
 
 
+@router.post("/api/visibility/benchmarks/{bid}/queries")
+def vis_add_queries(req: Request, bid: str, queries: list[str] = Body(..., embed=True)):
+    """Append questions (e.g. question keywords) to a benchmark, skipping ones it already tracks."""
+    with _ws(_key(req)) as ws:
+        bm = _bm(ws, bid)
+        have = {_qnorm(q) for q in bm["queries"]}
+        new = []
+        for q in (str(x).strip()[:300] for x in queries):
+            if q and _qnorm(q) not in have:
+                have.add(_qnorm(q))
+                new.append(q)
+        bm["queries"] = (bm["queries"] + new)[:200]
+        return {"added": len(new), "total": len(bm["queries"])}
+
+
 @router.delete("/api/visibility/benchmarks/{bid}")
 def vis_delete(req: Request, bid: str):
     with _ws(_key(req)) as ws:
