@@ -1,9 +1,9 @@
-# Render blueprint for GENRANQ (Dashboard → New → Blueprint → pick this repo). Database: Supabase (DATABASE_URL).
+# Render blueprint for Papermark (Dashboard → New → Blueprint → pick this repo). Database: Supabase (DATABASE_URL).
 services:
   - type: web
-    name: genranq
+    name: papermark
     runtime: docker
-    dockerfilePath: ./genranq-growth-os/Dockerfile
+    dockerfilePath: ./papermark-growth-os/Dockerfile
     dockerContext: .
     region: singapore          # nearest Render region to the Supabase database (ap-northeast-2, Seoul)
     plan: starter              # not free: a free instance sleeps when idle, which stops scheduled audits and alerts

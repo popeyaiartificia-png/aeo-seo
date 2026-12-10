@@ -12,6 +12,6 @@ tests
 output
 **/.env
 **/__pycache__
-genranq-growth-os/data
-genranq-growth-os/test_*.py
-genranq-growth-os/conftest.py
+papermark-growth-os/data
+papermark-growth-os/test_*.py
+papermark-growth-os/conftest.py

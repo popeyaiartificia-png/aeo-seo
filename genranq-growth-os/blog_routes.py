@@ -912,7 +912,7 @@ def engine_publish(req: Request, body: dict = Body(...)):
         base = srv.need(k, "WP_URL").rstrip("/")
         auth = (srv.need(k, "WP_USER"), srv.need(k, "WP_APP_PASSWORD"))
         ld = json.dumps(_article_ld(d, "", brand)[1:], ensure_ascii=False).replace("</", "<\\/")  # FAQPage; WP themes/SEO plugins add BlogPosting
-        content = md_to_html(d["markdown"]) + (f'\n<!-- wp:html --><script type="application/ld+json" data-genranq="faq">{ld}</script><!-- /wp:html -->' if d["faq"] else "")
+        content = md_to_html(d["markdown"]) + (f'\n<!-- wp:html --><script type="application/ld+json" data-papermark="faq">{ld}</script><!-- /wp:html -->' if d["faq"] else "")
         payload = {"title": d["title"], "slug": d["slug"], "content": content, "excerpt": d["meta_description"] or d["excerpt"],
                    "status": {"draft": "draft", "publish": "publish", "schedule": "future"}[mode], **({"date_gmt": at[:19]} if mode == "schedule" else {})}
         j = g._call("POST", f"{base}/wp-json/wp/v2/posts" + (f"/{remote}" if remote else ""), auth=auth, json=payload, timeout=60).json()
@@ -924,9 +924,9 @@ def engine_publish(req: Request, body: dict = Body(...)):
              "publish_at": at or None, "site": (body.get("identity") or {}).get("domain"), **d, "html": md_to_html(d["markdown"]),
              "jsonld": _article_ld(d, "", brand)}
     raw = json.dumps(event, ensure_ascii=False).encode()
-    headers = {"Content-Type": "application/json", "X-Genranq-Event": event["event"]}
+    headers = {"Content-Type": "application/json", "X-Papermark-Event": event["event"]}
     if k.get("BLOG_WEBHOOK_SECRET"):
-        headers["X-Genranq-Signature"] = "sha256=" + hmac.new(k["BLOG_WEBHOOK_SECRET"].encode(), raw, hashlib.sha256).hexdigest()
+        headers["X-Papermark-Signature"] = "sha256=" + hmac.new(k["BLOG_WEBHOOK_SECRET"].encode(), raw, hashlib.sha256).hexdigest()
     r = g._call("POST", url, headers=headers, content=raw, timeout=60)
     try:
         j = r.json()

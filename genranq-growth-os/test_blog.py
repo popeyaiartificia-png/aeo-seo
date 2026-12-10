@@ -146,7 +146,7 @@ def test_blog_engine_draft_gate_and_publish(c, monkeypatch):
     body = kw["content"]
     import hashlib
     import hmac
-    assert url == "https://acme.ai/hook" and kw["headers"]["X-Genranq-Signature"] == "sha256=" + hmac.new(b"s3", body, hashlib.sha256).hexdigest()
+    assert url == "https://acme.ai/hook" and kw["headers"]["X-Papermark-Signature"] == "sha256=" + hmac.new(b"s3", body, hashlib.sha256).hexdigest()
     ev = json.loads(body)
     assert ev["event"] == "post.publish" and ev["faq"] and "<table>" in ev["html"] and w == {"destination": "webhook", "remote_id": "77", "url": "https://acme.ai/blog/x", "status": "published"}
     dests = c.get("/api/blog-engine/destinations", headers=H).json()

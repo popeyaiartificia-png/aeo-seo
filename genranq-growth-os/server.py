@@ -500,7 +500,7 @@ class LoginMiddleware:
         if given and secrets.compare_digest(given.encode(), APP_PASSWORD.encode()):
             return await self.app(scope, receive, send)
         await send({"type": "http.response.start", "status": 401, "headers": [
-            (b"www-authenticate", b'Basic realm="GENRANQ", charset="UTF-8"'), (b"content-type", b"text/plain")]})
+            (b"www-authenticate", b'Basic realm="Papermark", charset="UTF-8"'), (b"content-type", b"text/plain")]})
         await send({"type": "http.response.body", "body": b"Sign in required"})
 
 
@@ -534,7 +534,7 @@ def asset(name: str):
 
 if __name__ == "__main__":
     import uvicorn
-    growth_routes.start_scheduler()  # recurring audits, AI collection, reports and alerts (GENRANQ_SCHEDULER=0 disables)
+    growth_routes.start_scheduler()  # recurring audits, AI collection, reports and alerts (PAPERMARK_SCHEDULER=0 disables)
     host, port = os.getenv("HOST", "127.0.0.1"), int(os.getenv("PORT", "8787"))
     if host not in ("127.0.0.1", "localhost") and not APP_PASSWORD:
         raise SystemExit("Set APP_PASSWORD before serving on a public address: without it anyone can read and change all data")

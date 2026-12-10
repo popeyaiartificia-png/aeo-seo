@@ -237,7 +237,7 @@ let _seed = 7; const rnd = () => (_seed = (_seed * 16807) % 2147483647) / 214748
 const pick = a => a[Math.floor(rnd()*a.length)];
 const daysAgo = d => new Date(Date.now() - d*864e5).toISOString();
 const daysAhead = d => new Date(Date.now() + d*864e5).toISOString().slice(0,10);
-const STORE_KEY = 'genranq_demo_v4';
+const STORE_KEY = 'papermark_demo_v4';
 
 const PROJECT = { name:'BrightDental Clinic', domain:'brightdental.example.com', industry:'Dental / Local Services', city:'Mumbai', phone:'+91 22 4000 1234', address:'12 Hill Road, Bandra West, Mumbai 400050' };
 const COMPS = ['smilecare.example','dentalhub.example','perfectteeth.example','mumbaidentalcare.example','toothworks.example','clove-dental.example','sabka-dentist.example','dentzz.example','apollo-white.example','floss-clinic.example'];
@@ -1418,7 +1418,9 @@ function compReportDocx(ci){ const r=compReport(ci); const c=r.c; return makeDoc
   {h:'7. Strategy and tasks'},{table:[['When','Area','Action','Why','Priority','Task']].concat(r.strategy.map(a=>[a.when,a.area,a.act,a.why,a.prio,a.item||'not created']))}]); }
 function contentDocx(it){ const body=(it.cs?.body||it.cs?.brief||'').split('\n'); const blocks=[{p:`${it.id} · ${statusOf(it)} · keyword: ${it.cs?.briefMeta?.kw||it.kw||''} · target ~${it.cs?.briefMeta?.rec||''} words`}]; body.forEach(l=>{ const m=l.match(/^(#{1,6})\s+(.+)/)||l.match(/^H([1-6]):\s*(.+)/); if(m) blocks.push({h:m[2],lvl:(m[1].length||+m[1])>1?2:1}); else if(l.trim()) blocks.push({p:l.replace(/\[([^\]]+)\]\(([^)]+)\)/g,'$1 ($2)')}); }); if(it.cs?.jsonld) { blocks.push({h:'Schema (JSON-LD)'}); it.cs.jsonld.split('\n').forEach(l=>blocks.push({p:l})); } return makeDocx(it.title, blocks); }
 // ===================== SAAS: agencies → projects → users, plans; skills/strategies; GBP; 30-day calendar; creative; dashboards =====================
-const ROOT_KEY = 'genranq_root_v7';
+const ROOT_KEY = 'papermark_root_v7';
+// carry browser data saved under the old GENRANQ keys
+try{ for(const [o,n] of [['genranq_root_v7',ROOT_KEY],['genranq_demo_v4',STORE_KEY]]){ const v=localStorage.getItem(o); if(v!==null && localStorage.getItem(n)===null){ localStorage.setItem(n,v); localStorage.removeItem(o); } } }catch(e){}
 const APP_NAME = 'Papermark';
 const DEMO_AGENCY = APP_NAME + ' Demo Agency';
 const PLANS = [
@@ -3926,7 +3928,7 @@ const EMPTY_ACT = {
   loadDemo: ()=>{ ROOT=buildRoot(); S=curProjectRec().state; openProject(ROOT.cur.a, ROOT.cur.p); S.view='home'; save(); toast('Demo projects loaded'); },
 };
 // ===================== PROJECT ADD / REMOVE WITH BACKUP + RECYCLE BIN + RESTORE =====================
-function projBlob(ag, p){ return {type:'genranq-project', v:1, at:nowIso(), company:ag.name, project:{id:p.id,name:p.name,domain:p.domain,industry:p.industry,state:(p.id===ROOT.cur.p?S:p.state)}}; }
+function projBlob(ag, p){ return {type:'papermark-project', v:1, at:nowIso(), company:ag.name, project:{id:p.id,name:p.name,domain:p.domain,industry:p.industry,state:(p.id===ROOT.cur.p?S:p.state)}}; }
 async function downloadJson(name, obj){ const bytes=new TextEncoder().encode(JSON.stringify(obj)); await saveFile(name, bytes); }
 const safeName=t=>String(t||'project').replace(/[^a-z0-9]+/gi,'-').replace(/^-|-$/g,'').toLowerCase();
 function ensureTrash(){ ROOT.trash=ROOT.trash||[]; return ROOT.trash; }
@@ -3938,26 +3940,26 @@ async function removeProject(pid, withFile){ const ag=curAgency(); const p=ag.pr
   if(!ag.projects.length){ const st=blankProject('No project yet','example.com','—'); st.projectId='P0'; st.placeholder=true; ag.projects=[{id:'P0',name:'No project yet',domain:'',industry:'',placeholder:true,state:st}]; }
   if(wasOpen || !ag.projects.find(x=>x.id===ROOT.cur.p)){ ROOT.cur.p=null; S=null; ROOT.cur={a:ag.id,p:ag.projects[0].id}; S=curProjectRec().state; openProject(ag.id, ag.projects[0].id); }
   S.ui.delProj=null; return p; }
-function restoreBlob(blob){ if(!blob || blob.type!=='genranq-project' || !blob.project?.state) throw new Error('Not a Papermark project backup'); const ag=curAgency(); const pr=blob.project; let id=pr.id; if(ag.projects.some(x=>x.id===id)) id='P'+Date.now().toString(36); const st=clone(pr.state); st.projectId=id; ag.projects=ag.projects.filter(x=>!x.placeholder); ag.projects.push({id,name:pr.name,domain:pr.domain,industry:pr.industry,state:st}); openProject(ag.id,id); return id; }
+function restoreBlob(blob){ if(!blob || !['papermark-project','genranq-project'].includes(blob.type) || !blob.project?.state) throw new Error('Not a Papermark project backup'); const ag=curAgency(); const pr=blob.project; let id=pr.id; if(ag.projects.some(x=>x.id===id)) id='P'+Date.now().toString(36); const st=clone(pr.state); st.projectId=id; ag.projects=ag.projects.filter(x=>!x.placeholder); ag.projects.push({id,name:pr.name,domain:pr.domain,industry:pr.industry,state:st}); openProject(ag.id,id); return id; }
 const BK_ACT = {
   delProj: d=>{ S.ui.delProj=d.x; },
   delProjCancel: ()=>{ S.ui.delProj=null; },
   delProjGo: async d=>{ const p=await removeProject(d.x, d.k==='backup'); toast(`${p.name} deleted${d.k==='backup'?' — backup file downloaded':''} · restore it anytime from the Recycle bin`); },
   projBackup: async d=>{ const ag=curAgency(); const p=ag.projects.find(x=>x.id===d.x); await downloadJson(`backup-${safeName(p.name)}-${new Date().toISOString().slice(0,10)}.json`, projBlob(ag,p)); },
-  backupAll: async ()=>{ curProjectRec().state=S; await downloadJson(`papermark-full-backup-${new Date().toISOString().slice(0,10)}.json`, {type:'genranq-root', v:1, at:nowIso(), root:ROOT}); },
+  backupAll: async ()=>{ curProjectRec().state=S; await downloadJson(`papermark-full-backup-${new Date().toISOString().slice(0,10)}.json`, {type:'papermark-root', v:1, at:nowIso(), root:ROOT}); },
   trashRestore: d=>{ const t=ensureTrash().find(x=>x.id===d.x); const id=restoreBlob(t.blob); ROOT.trash=ROOT.trash.filter(x=>x!==t); S.view='hub'; toast(`${t.name} restored`); },
   trashPurge: d=>{ if(S.ui.purge!==d.x){ S.ui.purge=d.x; toast('Click again to delete forever'); return; } ROOT.trash=ensureTrash().filter(x=>x.id!==d.x); S.ui.purge=null; toast('Deleted forever'); },
   addProjQuick: ()=>{ S.view='agency'; S.ui.agTab='projects'; S.ui.npFocus=true; },
 };
 // reset-all now downloads a full backup first
-{ const _re=EMPTY_ACT.resetEmpty; EMPTY_ACT.resetEmpty=async d=>{ if(S.ui.resetConfirm){ try{ curProjectRec().state=S; await downloadJson(`papermark-full-backup-${new Date().toISOString().slice(0,10)}.json`, {type:'genranq-root', v:1, at:nowIso(), root:ROOT}); }catch(e){} } return _re(d); }; }
+{ const _re=EMPTY_ACT.resetEmpty; EMPTY_ACT.resetEmpty=async d=>{ if(S.ui.resetConfirm){ try{ curProjectRec().state=S; await downloadJson(`papermark-full-backup-${new Date().toISOString().slice(0,10)}.json`, {type:'papermark-root', v:1, at:nowIso(), root:ROOT}); }catch(e){} } return _re(d); }; }
 // Projects Hub: add / backup / remove on every card + recycle bin + restore from file
 { const _vh=vHub; vHub=function(){ let h=_vh(); const ag=curAgency(); ag.projects.forEach(p=>{ h=h.replace(`<button class="btn sm" data-a="hubGo" data-x="${p.id}" data-k="onboard">🧭 Profile & ICP</button>`, `<button class="btn sm" data-a="hubGo" data-x="${p.id}" data-k="onboard">🧭 Profile & ICP</button><button class="btn sm" data-a="projBackup" data-x="${p.id}">💾 Backup</button>${projDelUI(p)}`); });
   const tr=ensureTrash().filter(t=>t.agId===ag.id);
   const extra=`<div class="row" style="gap:8px"><button class="btn pri" data-a="addProjQuick">+ Add project</button><label class="btn">⤴ Restore from backup file<input type="file" accept=".json,application/json" data-restore="1" hidden></label><button class="btn ghost" data-a="backupAll">💾 Backup everything</button></div>
    <details class="card" ${tr.length?'':''}><summary><b>🗑 Recycle bin</b> <span class="faint">(${tr.length})</span></summary>${tr.length?`<div class="tbl" style="margin-top:8px"><table><thead><tr><th>Project</th><th>Domain</th><th>Deleted</th><th></th></tr></thead><tbody>${tr.map(t=>`<tr><td><b>${esc(t.name)}</b></td><td class="mono">${esc(t.domain||'')}</td><td class="mono">${fmtT(t.at)}</td><td class="row" style="flex-wrap:nowrap"><button class="btn sm ok" data-a="trashRestore" data-x="${t.id}">Restore</button><button class="btn sm ghost" data-a="trashPurge" data-x="${t.id}">${S.ui.purge===t.id?'Confirm':'Delete forever'}</button></td></tr>`).join('')}</tbody></table></div>`:'<p class="faint" style="margin:6px 0 0">Empty. Deleted projects stay here so you can restore them.</p>'}</details>`;
   return h.replace(/<button class="btn pri" data-a="go" data-x="agency">\+ Add project<\/button>/,'').replace('<div class="grid g2">', extra+'<div class="grid g2">'); }; }
-document.addEventListener('change', e=>{ const f=e.target; if(!f.dataset?.restore || !f.files?.[0]) return; const rd=new FileReader(); rd.onload=()=>{ try{ const o=JSON.parse(String(rd.result)); if(o.type==='genranq-root'){ ROOT=refreshDemoBrand(o.root); S=curProjectRec().state; openProject(ROOT.cur.a, ROOT.cur.p); toast('Full backup restored'); } else { restoreBlob(o); toast(`${o.project.name} restored from file`); } S.view='hub'; save(); render(); }catch(err){ toast('Could not restore: '+err.message); } }; rd.readAsText(f.files[0]); }, true);
+document.addEventListener('change', e=>{ const f=e.target; if(!f.dataset?.restore || !f.files?.[0]) return; const rd=new FileReader(); rd.onload=()=>{ try{ const o=JSON.parse(String(rd.result)); if(['papermark-root','genranq-root'].includes(o.type)){ ROOT=refreshDemoBrand(o.root); S=curProjectRec().state; openProject(ROOT.cur.a, ROOT.cur.p); toast('Full backup restored'); } else { restoreBlob(o); toast(`${o.project.name} restored from file`); } S.view='hub'; save(); render(); }catch(err){ toast('Could not restore: '+err.message); } }; rd.readAsText(f.files[0]); }, true);
 // ===================== QUICK "NEW COMPANY / NEW PROJECT" MODAL WITH PROJECT TEAM + APPROVALS ADAPT TO THE TEAM =====================
 const ROLE_OPTS=[['specialist','Does the work'],['manager','SEO Manager (approves)'],['client','Client (approves YMYL)'],['finance','Finance (approves paid)'],['owner','Owner (approves all)']];
 function newPersonRows(){ const rows=S.ui.mNew||(S.ui.mNew=[]); return rows.map((r,i)=>`<div class="row" style="flex-wrap:nowrap;gap:6px"><input type="text" data-ch="mNew" data-i="${i}" data-k="name" value="${esc(r.name||'')}" placeholder="Name" style="flex:1"><input type="text" data-ch="mNew" data-i="${i}" data-k="title" value="${esc(r.title||'')}" placeholder="Job title (e.g. Content Writer)" style="flex:1"><select data-ch="mNew" data-i="${i}" data-k="role">${ROLE_OPTS.map(o=>opt(o[0],o[1],r.role||'specialist')).join('')}</select><input type="text" data-ch="mNew" data-i="${i}" data-k="email" value="${esc(r.email||'')}" placeholder="Email (optional)" style="flex:1"><button class="btn sm ghost" data-a="mDelRow" data-x="${i}">✕</button></div>`).join(''); }
@@ -6865,7 +6867,7 @@ function gqBackend(){ return S?.setup?.backendOwn ? S.setup.backend : (curAgency
 function gqSyncBackend(){ if(!S||!ROOT) return; S.setup=S.setup||{}; if(!S.setup.backendOwn){ const b=curAgency()?.backend||(/^https?:$/.test(location.protocol)?location.origin:''); if(b && S.setup.backend!==b){ S.setup.backend=b; KS.stat=null; } } }
 { const _r=render; render=function(){ try{ gqSyncBackend(); }catch(e){} return _r.apply(this,arguments); }; }
 // every call to the backend says which company + project it is for, so the right keys are used
-{ const _f=window.fetch.bind(window); window.fetch=function(input,init){ try{ const url=typeof input==='string'?input:input?.url||''; const be=gqBackend(); if(be && url.startsWith(be.replace(/\/+$/,''))){ init=Object.assign({},init); const h=new Headers(init.headers||(typeof input!=='string'?input.headers:undefined)||{}); h.set('X-Company',String(ROOT?.cur?.a||'')); h.set('X-Project',String(ROOT?.cur?.p||'')); const tok=curAgency()?.apiToken; if(tok) h.set('X-Genranq-Token',tok); init.headers=h; } }catch(e){} return _f(input,init); }; }
+{ const _f=window.fetch.bind(window); window.fetch=function(input,init){ try{ const url=typeof input==='string'?input:input?.url||''; const be=gqBackend(); if(be && url.startsWith(be.replace(/\/+$/,''))){ init=Object.assign({},init); const h=new Headers(init.headers||(typeof input!=='string'?input.headers:undefined)||{}); h.set('X-Company',String(ROOT?.cur?.a||'')); h.set('X-Project',String(ROOT?.cur?.p||'')); const tok=curAgency()?.apiToken; if(tok) h.set('X-Papermark-Token',tok); init.headers=h; } }catch(e){} return _f(input,init); }; }
 async function ksLoad(force){ const be=gqBackend(); if(!be){ KS.stat=null; KS.err='no-backend'; return; } if(!force && KS.stat && Date.now()-KS.at<60000 && KS.for===ROOT.cur.p) return; KS.busy=true;
   try{ const r=await fetch(be.replace(/\/+$/,'')+'/api/keys/status'); if(r.status===401){ KS.err='token'; KS.stat=null; } else if(!r.ok){ KS.err='HTTP '+r.status; } else { KS.stat=await r.json(); KS.err=''; KS.at=Date.now(); KS.for=ROOT.cur.p; } }catch(e){ KS.err='unreachable'; KS.stat=null; } KS.busy=false; bgRender(); }
 const ksLevel=k=>{ const s=KS.stat; if(!s) return null; return s.project?.[k]?['Project',s.project[k]]:s.company?.[k]?['Company',s.company[k]]:(s.server||[]).includes(k)?['Server','✓']:null; };

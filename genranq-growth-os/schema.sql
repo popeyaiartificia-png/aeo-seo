@@ -1,4 +1,4 @@
--- GENRANQ database (Postgres / Supabase). db.py runs this on start; every statement is idempotent.
+-- Papermark database (Postgres / Supabase). db.py runs this on start; every statement is idempotent.
 -- Everything lives in schema "app", which Supabase's public REST API does not expose: only the server's
 -- DATABASE_URL connection can read it. RLS is on with no policies as a second lock.
 --

@@ -16,8 +16,8 @@ from sve.net import Fetcher, normalize_url
 
 router = APIRouter()
 srv = None  # set by server.py: keys_for, need, country, gpost, windows, store, save_store, ids
-UA = "GenranqBot/1.0 (+SEO audit run by the site owner)"
-TOKEN = "genranqbot"
+UA = "PapermarkBot/1.0 (+SEO audit run by the site owner)"
+TOKEN = "papermarkbot"
 _tl = threading.local()
 _robots: dict = {}
 

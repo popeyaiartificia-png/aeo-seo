@@ -57,7 +57,7 @@ from sve.politeness import PoliteFetcher
 
 router = APIRouter()
 srv = None  # set by server.py
-log = logging.getLogger("genranq.growth")
+log = logging.getLogger("papermark.growth")
 
 HERE = Path(__file__).parent
 STATE_FILE = HERE / "data" / "growth_state.json"
@@ -545,7 +545,7 @@ def avatar_file(req: Request, id: str):
 # ================================================================ 2. WordPress JSON-LD publishing (snapshot + rollback)
 
 _SCHEMA_BLOCK = re.compile(
-    r'\n?<!-- wp:html --><script type="application/ld\+json" data-genranq="schema">.*?</script><!-- /wp:html -->', re.S
+    r'\n?<!-- wp:html --><script type="application/ld\+json" data-(?:papermark|genranq)="schema">.*?</script><!-- /wp:html -->', re.S
 )
 
 
@@ -595,7 +595,7 @@ def wp_schema(req: Request, url: str = Body(...), jsonld: dict | list | str = Bo
     if raw is None:
         raise HTTPException(403, "The WordPress user cannot edit this content (needs edit rights and context=edit)")
     payload = json.dumps(obj, ensure_ascii=False).replace("</", "<\\/")
-    block = f'<!-- wp:html --><script type="application/ld+json" data-genranq="schema">{payload}</script><!-- /wp:html -->'
+    block = f'<!-- wp:html --><script type="application/ld+json" data-papermark="schema">{payload}</script><!-- /wp:html -->'
     endpoint = f"{base}/wp-json/wp/v2/{rt}/{item['id']}"
     _call("POST", endpoint, auth=auth, json={"content": _SCHEMA_BLOCK.sub("", raw).rstrip() + "\n" + block}, timeout=60)
     after = _call("GET", endpoint, auth=auth, params={"context": "edit"}, timeout=30).json()
@@ -2251,7 +2251,7 @@ def _deliver_alerts(key: str, alerts: list[dict]) -> None:
                             {"secret": ch.get("secret")},
                             "measurement_alert",
                             a["message"],
-                            {"source": "genranq"},
+                            {"source": "papermark"},
                             "Papermark",
                             http=http,
                         )
@@ -2407,8 +2407,8 @@ def _scheduler_loop() -> None:
 
 def start_scheduler() -> None:
     """Called by server.py when run as the app server (not under tests)."""
-    if os.environ.get("GENRANQ_SCHEDULER", "1") != "0":
-        threading.Thread(target=_scheduler_loop, daemon=True, name="genranq-scheduler").start()
+    if os.environ.get("PAPERMARK_SCHEDULER", os.environ.get("GENRANQ_SCHEDULER", "1")) != "0":
+        threading.Thread(target=_scheduler_loop, daemon=True, name="papermark-scheduler").start()
 
 
 @router.get("/api/schedules")

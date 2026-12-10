@@ -38,7 +38,7 @@ from fastapi.responses import HTMLResponse, Response
 from sve import crawler as sve_crawler
 from sve.politeness import PoliteFetcher
 
-log = logging.getLogger("genranq.rank")
+log = logging.getLogger("papermark.rank")
 router = APIRouter()
 srv = None  # server module, set by server.py
 

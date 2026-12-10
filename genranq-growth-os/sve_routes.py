@@ -272,7 +272,7 @@ def render_diff(url: str):
     p = urlsplit(u)
     origin = f"{p.scheme}://{p.netloc}"
     rb, _ = sve_crawler.load_robots(_fx(), origin)
-    if not rb.can_fetch("genranqbot", u):
+    if not rb.can_fetch("papermarkbot", u):
         raise HTTPException(403, "robots.txt disallows this URL")
     r = _fx().follow(u)
     if r.blocked:
@@ -786,7 +786,7 @@ def search_listings(urls: list[str] = Body(...), canonical: dict = Body(...)):
         if not u:
             results.append({"url": raw, "state": "invalid_url"})
             continue
-        results.append(sve_sd.check_listing(u, canonical, _fx(), "genranqbot"))
+        results.append(sve_sd.check_listing(u, canonical, _fx(), "papermarkbot"))
     checked = [r for r in results if r.get("state") == "checked"]
     return {"checked": len(checked), "consistent": sum(1 for r in checked if r.get("consistent")), "results": results}
 
