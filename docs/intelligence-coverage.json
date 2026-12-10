@@ -1,0 +1,662 @@
+{
+  "module": "intelligence",
+  "local_test_result": "39 passed with isolated PostgreSQL across tests/test_intelligence.py and tests/test_studio.py; provider traffic mocked",
+  "status_note": "Local implementation is distinct from live setup, domain/client acceptance and measured semantic quality.",
+  "items": [
+    {
+      "id": "KW-001",
+      "status": "implemented_local",
+      "implementation": [
+        "sve/intelligence.py:create_research",
+        "sve/intelligence_api.py:Intake"
+      ],
+      "tests": [
+        "tests/test_studio.py:test_studio_research_mapping_and_local_tracking_forms"
+      ],
+      "remaining": "Supply approved client products, audience, locations and goals; example queries are not business acceptance."
+    },
+    {
+      "id": "KW-002",
+      "status": "implemented_local",
+      "implementation": [
+        "sve/intelligence.py:validate_source",
+        "sve/intelligence.py:analyse_research"
+      ],
+      "tests": [
+        "tests/test_intelligence.py:test_source_requires_provenance",
+        "tests/test_intelligence.py:test_unlicensed_keyword_metrics_are_rejected"
+      ],
+      "remaining": "Import actual licensed source data and geography; no search-volume subscription is activated."
+    },
+    {
+      "id": "KW-003",
+      "status": "implemented_local",
+      "implementation": [
+        "sve/intelligence.py:classify_intent"
+      ],
+      "tests": [
+        "tests/test_intelligence.py:test_research_does_not_invent_demand_or_infer_cannibalisation_from_keywords"
+      ],
+      "remaining": "Default lexical confidence is uncalibrated; specialists must review niche/language examples."
+    },
+    {
+      "id": "KW-004",
+      "status": "implemented_local",
+      "implementation": [
+        "sve/intelligence.py:analyse_research",
+        "sve/studio.py:studio_action"
+      ],
+      "tests": [
+        "tests/test_intelligence.py:test_manual_clusters_split_and_preserve_entities",
+        "tests/test_studio.py:test_studio_research_mapping_and_local_tracking_forms"
+      ],
+      "remaining": "Semantic clustering quality needs a representative client dataset; grouping explanations and manual splits are implemented."
+    },
+    {
+      "id": "KW-005",
+      "status": "implemented_local",
+      "implementation": [
+        "sve/intelligence.py:analyse_research"
+      ],
+      "tests": [
+        "tests/test_intelligence.py:test_research_requires_content_evidence_for_overlap",
+        "tests/test_intelligence.py:test_research_does_not_invent_demand_or_infer_cannibalisation_from_keywords"
+      ],
+      "remaining": "Candidates require analyst review of real query, URL and content evidence."
+    },
+    {
+      "id": "KW-006",
+      "status": "implemented_local",
+      "implementation": [
+        "sve/intelligence.py:create_research",
+        "sve/intelligence_api.py:Competitor"
+      ],
+      "tests": [
+        "tests/test_studio.py:test_studio_research_mapping_and_local_tracking_forms"
+      ],
+      "remaining": "Confirmed direct/SERP competitor sets are supported; automated competitor discovery requires a permitted provider source."
+    },
+    {
+      "id": "KW-007",
+      "status": "implemented_local",
+      "implementation": [
+        "sve/intelligence.py:analyse_research"
+      ],
+      "tests": [
+        "tests/test_intelligence.py:test_research_does_not_invent_demand_or_infer_cannibalisation_from_keywords"
+      ],
+      "remaining": "Exposed heuristic weights require domain acceptance; actual attainable ranking is not claimed."
+    },
+    {
+      "id": "KW-008",
+      "status": "implemented_local",
+      "implementation": [
+        "sve/intelligence.py:analyse_research"
+      ],
+      "tests": [
+        "tests/test_intelligence.py:test_gap_and_refresh_carry_sample_and_window_limits"
+      ],
+      "remaining": "Coverage is limited to supplied competitor URLs/page types and chosen source set."
+    },
+    {
+      "id": "KW-009",
+      "status": "implemented_local",
+      "implementation": [
+        "sve/intelligence.py:analyse_research"
+      ],
+      "tests": [
+        "tests/test_intelligence.py:test_gap_and_refresh_carry_sample_and_window_limits"
+      ],
+      "remaining": "Real, comparable time windows and analyst review of seasonality are required."
+    },
+    {
+      "id": "CNT-001",
+      "status": "implemented_local",
+      "implementation": [
+        "sve/intelligence.py:save_brand",
+        "sve/intelligence.py:approve_brand",
+        "sve/intelligence_models.py:BrandKnowledge"
+      ],
+      "tests": [
+        "tests/test_studio.py:test_studio_named_forms_and_csrf",
+        "tests/test_intelligence.py:test_editorial_workflow_immutable_versions_and_approval"
+      ],
+      "remaining": "Client facts, source reliability and voice examples require actual human approval."
+    },
+    {
+      "id": "CNT-002",
+      "status": "implemented_local",
+      "implementation": [
+        "sve/intelligence.py:build_brief",
+        "sve/intelligence.py:create_brief"
+      ],
+      "tests": [
+        "tests/test_intelligence.py:test_editorial_workflow_immutable_versions_and_approval"
+      ],
+      "remaining": "Domain lead reviews usefulness, audience fit and brief coverage on actual client work."
+    },
+    {
+      "id": "CNT-003",
+      "status": "implemented_local",
+      "implementation": [
+        "sve/intelligence.py:validate_content",
+        "sve/intelligence.py:validate_model_output",
+        "sve/intelligence.py:revise_content"
+      ],
+      "tests": [
+        "tests/test_intelligence.py:test_content_detects_unsupported_claims_and_brand_violations",
+        "tests/test_intelligence.py:test_model_unknown_claim_goes_to_review"
+      ],
+      "remaining": "Exact annotated claim matching supplements mandatory source review; it is not a complete semantic fact checker."
+    },
+    {
+      "id": "CNT-004",
+      "status": "implemented_local",
+      "implementation": [
+        "sve/intelligence.py:validate_content",
+        "sve/intelligence.py:review_asset"
+      ],
+      "tests": [
+        "tests/test_intelligence.py:test_content_duplicate_check_requires_editorial_action",
+        "tests/test_intelligence.py:test_content_voice_and_filler_remain_explainable_review_signals"
+      ],
+      "remaining": "First-hand value and query satisfaction require editorial review; no licensed external plagiarism search is activated."
+    },
+    {
+      "id": "CNT-005",
+      "status": "implemented_local",
+      "implementation": [
+        "sve/intelligence.py:metadata",
+        "sve/templates/studio.html"
+      ],
+      "tests": [
+        "tests/test_intelligence.py:test_editorial_workflow_immutable_versions_and_approval",
+        "tests/test_studio.py:test_studio_sections_render_and_escape_evidence"
+      ],
+      "remaining": "Metadata is an editable draft with length guidance; no search display outcome is promised."
+    },
+    {
+      "id": "CNT-006",
+      "status": "implemented_local",
+      "implementation": [
+        "sve/intelligence.py:validate_content",
+        "sve/intelligence.py:review_asset"
+      ],
+      "tests": [
+        "tests/test_intelligence.py:test_content_detects_unsupported_claims_and_brand_violations",
+        "tests/test_intelligence.py:test_editorial_workflow_immutable_versions_and_approval"
+      ],
+      "remaining": "Question satisfaction and audience needs remain explicit reviewer judgments alongside deterministic entity/link/CTA checks."
+    },
+    {
+      "id": "CNT-007",
+      "status": "implemented_local",
+      "implementation": [
+        "sve/intelligence.py:validate_content",
+        "sve/intelligence.py:review_asset"
+      ],
+      "tests": [
+        "tests/test_intelligence.py:test_content_voice_and_filler_remain_explainable_review_signals"
+      ],
+      "remaining": "Term checks and supplied voice guidance are implemented; tone/style agreement needs client review."
+    },
+    {
+      "id": "CNT-008",
+      "status": "implemented_local",
+      "implementation": [
+        "sve/intelligence.py:validate_content",
+        "sve/intelligence.py:validate_source",
+        "sve/intelligence.py:review_asset"
+      ],
+      "tests": [
+        "tests/test_intelligence.py:test_content_detects_unsupported_claims_and_brand_violations",
+        "tests/test_intelligence.py:test_source_requires_provenance"
+      ],
+      "remaining": "Sensitive dates/prices/specifications require actual approved source values and qualified specialist review."
+    },
+    {
+      "id": "CNT-009",
+      "status": "implemented_local",
+      "implementation": [
+        "sve/intelligence.py:create_brief",
+        "sve/intelligence.py:validate_content"
+      ],
+      "tests": [
+        "tests/test_intelligence.py:test_content_duplicate_check_requires_editorial_action",
+        "tests/test_intelligence.py:test_editorial_workflow_immutable_versions_and_approval"
+      ],
+      "remaining": "Crawl title screening is limited evidence, never a conclusive cannibalisation claim; approve the update/merge/new decision."
+    },
+    {
+      "id": "CNT-010",
+      "status": "implemented_local",
+      "implementation": [
+        "sve/intelligence.py:revise_content",
+        "sve/intelligence.py:content_diff"
+      ],
+      "tests": [
+        "tests/test_intelligence.py:test_editorial_workflow_immutable_versions_and_approval"
+      ],
+      "remaining": "Actual public rollback and outcome measurements belong to linked execution/measurement workflows."
+    },
+    {
+      "id": "CNT-011",
+      "status": "implemented_local",
+      "implementation": [
+        "sve/intelligence.py:review_asset",
+        "sve/intelligence_api.py:content_schedule",
+        "sve/intelligence_models.py:ContentAsset"
+      ],
+      "tests": [
+        "tests/test_intelligence.py:test_editorial_workflow_immutable_versions_and_approval"
+      ],
+      "remaining": "Local editorial states are implemented; deployed/published/monitored states require the separate approved execution and verification workflow."
+    },
+    {
+      "id": "CNT-012",
+      "status": "implemented_local",
+      "implementation": [
+        "sve/intelligence.py:validate_content",
+        "sve/intelligence.py:review_asset"
+      ],
+      "tests": [
+        "tests/test_intelligence.py:test_content_success_still_requires_human_review",
+        "tests/test_intelligence.py:test_content_voice_and_filler_remain_explainable_review_signals"
+      ],
+      "remaining": "Heading/link/alt/readability signals supplement human language and accessibility review."
+    },
+    {
+      "id": "CNT-013",
+      "status": "implemented_local",
+      "implementation": [
+        "sve/intelligence.py:review_asset",
+        "sve/intelligence.py:run_model",
+        "sve/intelligence.py:SYSTEM_POLICY"
+      ],
+      "tests": [
+        "tests/test_intelligence.py:test_editorial_workflow_immutable_versions_and_approval",
+        "tests/test_intelligence.py:test_provider_adapter_has_no_tools_and_parses_usage"
+      ],
+      "remaining": "Each real publication needs accountable evidence/helpfulness/policy review; no unattended scaled publication is enabled."
+    },
+    {
+      "id": "SCH-001",
+      "status": "implemented_local",
+      "implementation": [
+        "sve/intelligence.py:schema_candidates",
+        "sve/intelligence.py:generate_schema"
+      ],
+      "tests": [
+        "tests/test_intelligence.py:test_schema_uses_verified_mapping_and_visible_text"
+      ],
+      "remaining": "Supported page/type subset is explicit; current official rules and actual page purpose require release review."
+    },
+    {
+      "id": "SCH-002",
+      "status": "implemented_local",
+      "implementation": [
+        "sve/intelligence.py:generate_schema",
+        "sve/intelligence_api.py:schema_propose"
+      ],
+      "tests": [
+        "tests/test_intelligence.py:test_schema_replacement_preserves_other_nodes_and_roll_back_copy"
+      ],
+      "remaining": "Apply the full approved proposed graph through execution; this module itself does not alter live pages."
+    },
+    {
+      "id": "SCH-003",
+      "status": "implemented_local",
+      "implementation": [
+        "sve/intelligence.py:validate_schema_graph"
+      ],
+      "tests": [
+        "tests/test_intelligence.py:test_schema_graph_rejects_duplicates_and_unresolved_entities",
+        "tests/test_intelligence.py:test_schema_replacement_preserves_other_nodes_and_roll_back_copy"
+      ],
+      "remaining": "Graph checks are a defined supported subset; unfamiliar vocabulary and semantic relationships need review."
+    },
+    {
+      "id": "SCH-004",
+      "status": "implemented_local",
+      "implementation": [
+        "sve/intelligence.py:generate_schema",
+        "sve/intelligence.py:SCHEMA_RECOMMENDED",
+        "sve/rules.py:REQUIRED_PROPS"
+      ],
+      "tests": [
+        "tests/test_intelligence.py:test_schema_nested_facts_and_platform_checks_remain_separate",
+        "tests/test_intelligence.py:test_schema_uses_verified_mapping_and_visible_text"
+      ],
+      "remaining": "Versioned required and recommended property subsets are checked separately; full rich-result eligibility remains not_evaluated."
+    },
+    {
+      "id": "SCH-005",
+      "status": "implemented_local",
+      "implementation": [
+        "sve/intelligence.py:generate_schema",
+        "sve/intelligence.py:validate_asset"
+      ],
+      "tests": [
+        "tests/test_intelligence.py:test_schema_uses_verified_mapping_and_visible_text",
+        "tests/test_intelligence.py:test_schema_nested_facts_and_platform_checks_remain_separate"
+      ],
+      "remaining": "Visible text/source must be truthfully supplied; actual rendered page parity is also checked by execution before deployment."
+    },
+    {
+      "id": "LOC-001",
+      "status": "implemented_local",
+      "implementation": [
+        "sve/intelligence.py:save_entity",
+        "sve/intelligence_models.py:EntityProfile"
+      ],
+      "tests": [
+        "tests/test_intelligence.py:test_entity_comparison_retains_conflicting_source",
+        "tests/test_studio.py:test_studio_research_mapping_and_local_tracking_forms"
+      ],
+      "remaining": "Populate actual canonical location facts and verify source hierarchy."
+    },
+    {
+      "id": "LOC-002",
+      "status": "implemented_local",
+      "implementation": [
+        "sve/intelligence.py:compare_entity",
+        "sve/intelligence_api.py:entity_compare"
+      ],
+      "tests": [
+        "tests/test_intelligence.py:test_entity_comparison_retains_conflicting_source"
+      ],
+      "remaining": "Only authorized supplied observations are compared; live provider freshness and mismatch resolution require review."
+    },
+    {
+      "id": "LOC-003",
+      "status": "implemented_local",
+      "implementation": [
+        "sve/intelligence.py:build_brief",
+        "sve/intelligence.py:validate_content",
+        "sve/intelligence.py:review_asset"
+      ],
+      "tests": [
+        "tests/test_intelligence.py:test_location_brief_cannot_repeat_one_fact_as_unique_evidence",
+        "tests/test_intelligence.py:test_content_duplicate_check_requires_editorial_action"
+      ],
+      "remaining": "Two distinct fact keys alone cannot prove useful local value; the specialist must confirm location-specific meaning."
+    },
+    {
+      "id": "LOC-005",
+      "status": "implemented_local",
+      "implementation": [
+        "sve/intelligence.py:generate_schema",
+        "sve/intelligence.py:validate_asset"
+      ],
+      "tests": [
+        "tests/test_intelligence.py:test_schema_nested_facts_and_platform_checks_remain_separate",
+        "tests/test_intelligence.py:test_schema_uses_verified_mapping_and_visible_text"
+      ],
+      "remaining": "No local ranking impact is inferred from valid structured data."
+    },
+    {
+      "id": "LOC-006",
+      "status": "implemented_local",
+      "implementation": [
+        "sve/intelligence_api.py:local_rank",
+        "sve/intelligence_api.py:local_ranks"
+      ],
+      "tests": [
+        "tests/test_intelligence.py:test_local_rank_failure_and_observation_are_counted_separately",
+        "tests/test_studio.py:test_studio_research_mapping_and_local_tracking_forms"
+      ],
+      "remaining": "Live rank collection requires an authorized provider export/adapter; sampling and collection failures remain explicit."
+    },
+    {
+      "id": "LOC-007",
+      "status": "implemented_local",
+      "implementation": [
+        "sve/intelligence.py:review_response",
+        "sve/intelligence_api.py:entity_review"
+      ],
+      "tests": [
+        "tests/test_intelligence.py:test_review_response_never_publishes_or_repeats_sensitive_details"
+      ],
+      "remaining": "Authorized review ingestion and draft suggestions are local; automatic live polling and public response delivery depend on an approved source/channel."
+    },
+    {
+      "id": "AI-001",
+      "status": "implemented_local",
+      "implementation": [
+        "sve/intelligence.py:provider_call",
+        "sve/intelligence_api.py:model_capabilities",
+        "sve/intelligence_models.py:ModelPolicy"
+      ],
+      "tests": [
+        "tests/test_intelligence.py:test_provider_adapter_has_no_tools_and_parses_usage",
+        "tests/test_intelligence.py:test_local_provider_format_and_incomplete_detection"
+      ],
+      "remaining": "Provision and test a real provider or local model; configured credentials do not imply healthy network availability."
+    },
+    {
+      "id": "AI-002",
+      "status": "implemented_local",
+      "implementation": [
+        "sve/intelligence.py:run_model",
+        "sve/intelligence.py:validate_routes"
+      ],
+      "tests": [
+        "tests/test_intelligence.py:test_model_reservation_fallback_usage_and_budget"
+      ],
+      "remaining": "Choose models appropriate to the task using measured domain benchmarks; model names are never invented."
+    },
+    {
+      "id": "AI-003",
+      "status": "implemented_local",
+      "implementation": [
+        "sve/intelligence_api.py:model_benchmark",
+        "sve/intelligence_api.py:RouteIn"
+      ],
+      "tests": [
+        "tests/test_intelligence.py:test_evaluation_does_not_invent_live_benchmark_results",
+        "tests/test_intelligence.py:test_local_provider_format_and_incomplete_detection"
+      ],
+      "remaining": "Actual hardware/model/license/cost benchmarking is setup-dependent and has not been run."
+    },
+    {
+      "id": "AI-004",
+      "status": "implemented_local",
+      "implementation": [
+        "sve/intelligence_models.py:PromptVersion",
+        "sve/intelligence_api.py:prompt_create",
+        "sve/intelligence_api.py:prompt_activate",
+        "sve/intelligence.py:model_contract"
+      ],
+      "tests": [
+        "tests/test_intelligence.py:test_model_reservation_fallback_usage_and_budget"
+      ],
+      "remaining": "Versioned prompts, enforced system policy and schemas support rollback; domain playbooks/skill instructions require owner-approved content."
+    },
+    {
+      "id": "AI-005",
+      "status": "implemented_local",
+      "implementation": [
+        "sve/intelligence.py:ModelOutput",
+        "sve/intelligence.py:validate_model_output",
+        "sve/intelligence.py:provider_call"
+      ],
+      "tests": [
+        "tests/test_intelligence.py:test_model_schema_rejects_extra_fields_and_abstains_without_evidence",
+        "tests/test_intelligence.py:test_provider_adapter_has_no_tools_and_parses_usage"
+      ],
+      "remaining": "Validate model-specific structured-output compatibility once actual models are selected."
+    },
+    {
+      "id": "AI-006",
+      "status": "implemented_local",
+      "implementation": [
+        "sve/intelligence.py:validate_model_output",
+        "sve/intelligence.py:validate_content"
+      ],
+      "tests": [
+        "tests/test_intelligence.py:test_model_unknown_claim_goes_to_review",
+        "tests/test_intelligence.py:test_content_detects_unsupported_claims_and_brand_violations"
+      ],
+      "remaining": "Grounding validates explicit annotations against supplied facts; semantic citation accuracy needs human-labelled examples."
+    },
+    {
+      "id": "AI-007",
+      "status": "implemented_local",
+      "implementation": [
+        "sve/intelligence.py:SYSTEM_POLICY",
+        "sve/intelligence.py:provider_call",
+        "sve/intelligence.py:redact_input"
+      ],
+      "tests": [
+        "tests/test_intelligence.py:test_provider_adapter_has_no_tools_and_parses_usage",
+        "tests/test_intelligence.py:test_uncited_model_output_and_secret_query_parameters_are_guarded"
+      ],
+      "remaining": "No tools are exposed; adversarial behavior of selected live models still needs domain red-team evaluation."
+    },
+    {
+      "id": "AI-008",
+      "status": "implemented_local",
+      "implementation": [
+        "sve/intelligence.py:provider_call",
+        "sve/intelligence.py:run_model",
+        "sve/intelligence_api.py:model_policy"
+      ],
+      "tests": [
+        "tests/test_intelligence.py:test_provider_adapter_has_no_tools_and_parses_usage",
+        "tests/test_intelligence.py:test_no_hosted_or_sensitive_model_calls_without_opt_in"
+      ],
+      "remaining": "Model tool access is deliberately empty; any future actionable tool requires a separate scoped execution integration."
+    },
+    {
+      "id": "AI-009",
+      "status": "partial",
+      "implementation": [
+        "sve/intelligence.py:evaluate_outputs",
+        "sve/intelligence_api.py:model_evaluate",
+        "tests/test_intelligence.py"
+      ],
+      "tests": [
+        "tests/test_intelligence.py:test_evaluation_does_not_invent_live_benchmark_results",
+        "tests/test_intelligence.py:test_model_unknown_claim_goes_to_review"
+      ],
+      "remaining": "Evaluation framework and engineering examples exist; representative domain-approved gold examples across client niches are still a human input."
+    },
+    {
+      "id": "AI-010",
+      "status": "implemented_local",
+      "implementation": [
+        "sve/intelligence.py:evaluate_outputs",
+        "sve/intelligence.py:model_contract",
+        "sve/intelligence.py:run_model",
+        "sve/intelligence_api.py:prompt_activate",
+        "sve/intelligence_api.py:model_benchmark"
+      ],
+      "tests": [
+        "tests/test_intelligence.py:test_model_reservation_fallback_usage_and_budget",
+        "tests/test_intelligence.py:test_evaluation_does_not_invent_live_benchmark_results"
+      ],
+      "remaining": "Changed routes/system/schema require reevaluation; real semantic accuracy/hallucination/cost/latency acceptance needs captured live outputs and reviewer labels."
+    },
+    {
+      "id": "AI-011",
+      "status": "implemented_local",
+      "implementation": [
+        "sve/intelligence.py:validate_model_output",
+        "sve/intelligence.py:run_model"
+      ],
+      "tests": [
+        "tests/test_intelligence.py:test_model_schema_rejects_extra_fields_and_abstains_without_evidence",
+        "tests/test_intelligence.py:test_model_unknown_claim_goes_to_review"
+      ],
+      "remaining": "Threshold 0.8 is a conservative default, not an empirically calibrated probability; pilot calibration remains."
+    },
+    {
+      "id": "AI-012",
+      "status": "implemented_local",
+      "implementation": [
+        "sve/intelligence.py:run_model",
+        "sve/intelligence_models.py:ModelInvocation",
+        "sve/execution.py:meter_usage"
+      ],
+      "tests": [
+        "tests/test_intelligence.py:test_model_reservation_fallback_usage_and_budget",
+        "tests/test_intelligence.py:test_provider_adapter_has_no_tools_and_parses_usage"
+      ],
+      "remaining": "Usage counts come from providers when available; costs are dated rate-card estimates, not reconciled vendor invoices."
+    },
+    {
+      "id": "AI-013",
+      "status": "implemented_local",
+      "implementation": [
+        "sve/intelligence.py:redact_input",
+        "sve/intelligence.py:run_model",
+        "sve/intelligence.py:provider_call"
+      ],
+      "tests": [
+        "tests/test_intelligence.py:test_model_redaction_nested_secrets_and_identifiers",
+        "tests/test_intelligence.py:test_no_hosted_or_sensitive_model_calls_without_opt_in",
+        "tests/test_intelligence.py:test_uncited_model_output_and_secret_query_parameters_are_guarded"
+      ],
+      "remaining": "Review provider retention/training terms and tenant privacy/minimization decisions; fixed redaction patterns do not detect every personal datum."
+    },
+    {
+      "id": "AI-014",
+      "status": "implemented_local",
+      "implementation": [
+        "sve/intelligence.py:provider_call",
+        "sve/intelligence.py:run_model"
+      ],
+      "tests": [
+        "tests/test_intelligence.py:test_provider_outage_and_refusal_are_explicit",
+        "tests/test_intelligence.py:test_local_provider_format_and_incomplete_detection",
+        "tests/test_intelligence.py:test_model_reservation_fallback_usage_and_budget"
+      ],
+      "remaining": "Live timeout/outage drills require configured providers; remote processing after a timeout can remain uncertain."
+    }
+  ],
+  "roadmap_extensions": [
+    {
+      "feature": "Internal-link opportunities",
+      "implementation": [
+        "sve/intelligence.py:internal_link_opportunities"
+      ],
+      "remaining": "Title/link screening of at most 500 observed pages; semantic relevance requires editorial review."
+    },
+    {
+      "feature": "Authority and digital PR tracking",
+      "implementation": [
+        "sve/intelligence.py:save_authority",
+        "sve/intelligence_api.py:authority_status",
+        "sve/templates/studio.html"
+      ],
+      "tests": [
+        "tests/test_intelligence.py:test_authority_tracking_records_source_and_history",
+        "tests/test_studio.py:test_studio_research_mapping_and_local_tracking_forms"
+      ],
+      "remaining": "Local evidence-backed opportunities/status history; permitted backlink acquisition, live prospect research and separately authorized outreach channels require setup."
+    },
+    {
+      "feature": "Media/author/expert content briefs",
+      "implementation": [
+        "sve/intelligence.py:build_brief",
+        "sve/intelligence_api.py:BriefIn"
+      ],
+      "remaining": "Source-based brief formats exist; actual media, transcripts, authorship and credentials must be supplied and approved."
+    }
+  ],
+  "delegated": [
+    {
+      "ids": [
+        "SCH-006"
+      ],
+      "module": "execution_commercial"
+    },
+    {
+      "ids": [
+        "LOC-004",
+        "LOC-008"
+      ],
+      "module": "integrations_measurement"
+    }
+  ]
+}

@@ -1,0 +1,61 @@
+[project]
+name = "artificia-sve"
+version = "0.2.0"
+description = "Artificia Search Visibility Engine - evidence, planning, measurement and governed workflows"
+requires-python = ">=3.11"
+dependencies = [
+  "fastapi>=0.115",
+  "uvicorn>=0.30",
+  "sqlalchemy>=2.0.30",
+  "alembic>=1.13",
+  "psycopg[binary]>=3.2",
+  "httpx>=0.27",
+  "lxml>=5.2",
+  "defusedxml>=0.7",
+  "jinja2>=3.1",
+  "pydantic>=2.7",
+  "pydantic-settings>=2.3",
+  "python-multipart>=0.0.9",
+  "cryptography>=42",
+  "dnspython>=2.6",
+  "segno>=1.6",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "ruff>=0.5", "pgserver>=0.1.4", "pip-audit>=2.7"]
+render = ["playwright>=1.48"]
+reports = ["reportlab>=4.2"]
+
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["sve*"]
+
+[tool.setuptools.package-data]
+sve = ["templates/*.html", "static/*", "data/*.json"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+
+[tool.ruff]
+line-length = 140
+target-version = "py311"
+extend-exclude = ["tmp", ".local", "output", "build"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "S", "UP"]
+ignore = ["S101", "B008", "S311", "S105"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S", "E501"]
+"migrations/*" = ["E501", "W291"]
+"sve/rules.py" = ["E501"]
+"sve/tools.py" = ["E501"]
+"sve/search_data.py" = ["E501"]
+"sve/cms_automation.py" = ["E501"]
+"sve/features_web.py" = ["E501"]
+"sve/demo.py" = ["E501", "S311"]
+"scripts/extract_requirements.py" = ["S101"]

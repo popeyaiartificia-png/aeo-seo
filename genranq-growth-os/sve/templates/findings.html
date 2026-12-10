@@ -1,0 +1,73 @@
+{% extends "base.html" %}{% from "_macros.html" import sev, state %}{% block title %}Findings &middot; {{ site.name }}{% endblock %}
+{% block content %}
+{% set root = '/t/' ~ ctx.tenant.id %}
+{% set qs = 'status=' ~ (f.status|urlencode) ~ '&severity=' ~ (f.severity|urlencode) ~ '&category=' ~ (f.category|urlencode) ~ '&rule=' ~ (f.rule|urlencode) ~ '&q=' ~ (f.q|urlencode) %}
+<p class="crumbs"><a href="{{ root }}">{{ t('Overview') }}</a> / <a href="{{ root }}/sites/{{ site.id }}">{{ site.name }}</a> / {{ t('Findings') }}</p>
+<div class="page-header"><div><p class="eyebrow">{{ site.domain }} · Website audit</p><h1>{{ t('Findings') }} and evidence</h1>
+<p class="page-intro">Pick a finding to see what was observed, where, and how to verify the fix. Highest priority first.</p>
+<p class="sev-tally" aria-label="Open findings by severity">{% for s in SEVERITIES %}{% if counts.get(s) %}<a href="?status=active&amp;severity={{ s }}" class="sev sev-{{ s }}">{{ counts[s] }} {{ s }}</a>{% endif %}{% endfor %}{% if not counts %}<span class="muted">No open findings.</span>{% endif %}</p></div>
+<div class="actions"><a class="button secondary" href="{{ root }}/sites/{{ site.id }}/findings.csv?status={{ f.status|urlencode }}&amp;severity={{ f.severity|urlencode }}&amp;category={{ f.category|urlencode }}&amp;rule={{ f.rule|urlencode }}">Download CSV</a></div></div>
+
+{% set status_labels = {'active': 'Needs attention', 'open': 'Open', 'in_progress': 'In progress', 'accepted_risk': 'Accepted risk', 'false_positive': 'False positive', 'resolved': 'Resolved'} %}
+<form method="get" class="findings-bar" role="search" aria-label="Search and filter findings">
+  <label class="search">{{ t('Search') }} findings <input type="search" name="q" value="{{ f.q }}" placeholder="Title, page, observation or check (e.g. ONP-002)"></label>
+  <label>Status <select name="status">{% for s in statuses %}<option value="{{ s }}" {{ 'selected' if f.status == s }}>{{ status_labels.get(s, s) }}</option>{% endfor %}<option value="" {{ 'selected' if not f.status }}>All statuses</option></select></label>
+  <label>Severity <select name="severity"><option value="">All</option>{% for s in SEVERITIES %}<option value="{{ s }}" {{ 'selected' if f.severity == s }}>{{ s|capitalize }}</option>{% endfor %}</select></label>
+  <label>Category <select name="category"><option value="">All</option>{% for c in cats %}<option value="{{ c }}" {{ 'selected' if f.category == c }}>{{ c|replace('_', ' ')|capitalize }}</option>{% endfor %}</select></label>
+  {% if f.rule %}<input type="hidden" name="rule" value="{{ f.rule }}">{% endif %}
+  <button type="submit">Apply</button>{% if f.q or f.severity or f.category or f.rule or f.status != 'active' %}<a href="{{ root }}/sites/{{ site.id }}/findings">Reset</a>{% endif %}
+</form>
+
+{% if items %}
+<div class="split">
+  <ol class="f-list" aria-label="{{ items|length }} findings{% if items|length == 500 %} (first 500){% endif %}">
+  {% for x in items %}<li><a href="?{{ qs }}&amp;sel={{ x.id }}#evidence" {% if selected and x.id == selected.id %}aria-current="true"{% endif %}>
+    <span class="f-prio" title="Priority score">{{ x.priority }}</span>
+    <span class="f-title">{{ x.title }}</span>
+    <span class="f-tags">{{ sev(x.severity) }}{% if x.status != 'open' %} {{ state(x.status) }}{% endif %}{% if x.regressions %} <span class="sev sev-high" title="Found again after a verified fix">Returned</span>{% endif %}</span>
+    <span class="f-target">{{ x.rule_id }} · {{ x.target|path|truncate(70) }}{% if x.affected_urls|length > 1 %} · {{ x.affected_urls|length }} URLs{% endif %}</span>
+  </a></li>{% endfor %}
+  </ol>
+
+  {% if selected %}{% set s = selected %}
+  <article class="evidence" id="evidence" aria-labelledby="ev-title" tabindex="-1">
+    <p class="eyebrow">{{ t('Evidence') }} · {{ s.rule_id }} v{{ s.rule_version }}</p>
+    <p class="f-tags">{{ sev(s.severity) }} {{ state(s.status) }} <span class="risk risk-{{ s.fix_risk }}">{{ {'red': 'Specialist fix', 'amber': 'Careful fix', 'green': 'Lower-risk fix'}.get(s.fix_risk, s.fix_risk) }}</span></p>
+    <h2 id="ev-title">{{ s.title }}</h2>
+    <p class="lede">{{ s.observation }}</p>
+    <dl class="ev-facts"><div><dt>Priority</dt><dd>{{ s.priority }}</dd></div><div><dt>Confidence</dt><dd>{{ (s.confidence * 100)|round|int }}%</dd></div><div><dt>Seen in audits</dt><dd>{{ s.occurrences }}</dd></div></dl>
+
+    <h3>What was observed</h3>
+    {% if s.evidence %}<dl class="ev-rows">{% for e in s.evidence[:12] %}<div><dt>{{ e.source }} · {{ e.field }} · {{ e.observed_at }}<br>{{ e.url }}</dt><dd>{{ e.value }}</dd><dt>{{ e.test }}</dt></div>{% endfor %}</dl>
+      {% if s.evidence|length > 12 %}<p class="field-help">{{ s.evidence|length - 12 }} more entries on the <a href="{{ root }}/findings/{{ s.id }}">full finding page</a>.</p>{% endif %}
+    {% else %}<p class="muted">This check records a site-wide observation; there are no per-page entries.</p>{% endif %}
+
+    <h3>Affected pages ({{ s.affected_urls|length or 1 }})</h3>
+    {% if s.affected_urls %}<ul class="urls">{% for u in s.affected_urls[:8] %}<li><code class="wrap">{{ u }}</code></li>{% endfor %}</ul>{% if s.affected_urls|length > 8 %}<p class="field-help"><a href="{{ root }}/findings/{{ s.id }}">All {{ s.affected_urls|length }} URLs</a></p>{% endif %}
+    {% else %}<p><code class="wrap">{{ s.target }}</code></p>{% endif %}
+
+    <h3>Recommended fix</h3><p>{{ s.recommendation }}</p>
+    {% if rule_meta and rule_meta.false_positives %}<details><summary>When this might not apply</summary><p>{{ rule_meta.false_positives }}</p></details>{% endif %}
+
+    <h3>How the fix is verified</h3><p>{{ s.validation_method }}</p>
+    {% if ctx.can('crawl.run') and s.status in ('open', 'in_progress') %}
+    <div class="verify-box"><p>Made the change? Re-audit {{ site.name }}. This finding is marked resolved only if every affected URL passes.</p>
+      <form method="post" action="{{ root }}/sites/{{ site.id }}/crawl"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="verify">{{ t('Verify fix') }}: re-audit now</button></form></div>{% endif %}
+
+    {% if ctx.can('finding.triage') %}
+    <h3>Decision</h3>
+    <form method="post" action="{{ root }}/findings/{{ s.id }}/status"><input type="hidden" name="csrf" value="{{ csrf }}">
+      <label>Work status <select name="status">{% for st in triage %}<option value="{{ st }}" {{ 'selected' if s.status == st }}>{{ status_labels.get(st, st) }}</option>{% endfor %}</select></label>
+      <label>Reason or notes <textarea name="reason" rows="2" maxlength="2000" placeholder="Required for accepted risk and false positive">{{ s.status_reason or '' }}</textarea></label>
+      <div class="actions"><button class="secondary">Save decision</button><a href="{{ root }}/workflows">Change approvals</a></div></form>{% endif %}
+
+    {% if history %}<h3>History</h3><ul class="history">{% for h in history %}<li>{{ h.created_at|dt }} · {{ h.action|replace('_', ' ') }}{% if h.detail.before %} · {{ h.detail.before }} &rarr; {{ h.detail.after }}{% endif %}{% if h.detail.reason %} · “{{ h.detail.reason }}”{% endif %}</li>{% endfor %}</ul>{% endif %}
+    <p class="field-help"><a href="{{ root }}/findings/{{ s.id }}">Open the full finding page</a> for the priority calculation and every evidence entry.</p>
+  </article>{% endif %}
+</div>
+<details class="card"><summary>How priority and fix risk work</summary><p>{{ PRIORITY_NOTE }}</p><p>Lower-risk fixes still need checking. Careful fixes need a preview, approval and verification. Specialist fixes need specialist approval and a rollback plan.</p></details>
+{% else %}
+<div class="card empty-state"><h2>No findings match</h2><p>{% if f.q %}Nothing matches “{{ f.q }}”. {% endif %}Try another status or remove a filter. If this website has not been audited yet, start an audit from its overview.</p>
+<div class="actions"><a class="button secondary" href="{{ root }}/sites/{{ site.id }}/findings?status=">Show all statuses</a><a href="{{ root }}/sites/{{ site.id }}">Website overview</a></div></div>
+{% endif %}
+{% endblock %}

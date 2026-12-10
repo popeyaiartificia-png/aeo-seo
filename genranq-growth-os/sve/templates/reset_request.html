@@ -1,0 +1,7 @@
+{% extends "base.html" %}{% block title %}Reset password{% endblock %}
+{% block content %}
+<section class="narrow card auth-card"><p class="eyebrow">Account recovery</p><h1>Reset password</h1>
+<p class="page-intro">Enter the email you use to sign in. A reset link can be sent when email delivery is configured.</p>
+<form method="post" action="/reset"><input type="hidden" name="csrf" value="{{ form_csrf }}">
+<label>Email <input type="email" name="email" required autocomplete="username"></label><button>Send reset link</button></form><p><a href="/login">Back to sign in</a></p></section>
+{% endblock %}

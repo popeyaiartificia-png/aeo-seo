@@ -1,0 +1,64 @@
+{% extends "base.html" %}{% block title %}{{ feature.title if feature else 'Feature hub' }}{% endblock %}
+{% macro icon(name, cls='fx-icon') %}<svg class="{{ cls }}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ icons.get(name, icons['spark']) }}"/></svg>{% endmacro %}
+{% macro label(k) %}{{ k|replace('_', ' ')|capitalize }}{% endmacro %}
+{% macro value(v) %}{% if v is mapping %}<dl class="fx-kv">{% for k, x in v.items() %}<dt>{{ label(k) }}</dt><dd>{{ value(x) }}</dd>{% endfor %}</dl>{% elif v is string and ('\n' in v or v|length > 160) %}<pre class="fx-pre">{{ v }}</pre>{% elif v is string and v.startswith('http') %}<a class="url" href="{{ v }}" rel="noopener noreferrer" target="_blank">{{ v }}</a>{% elif v is sameas true %}<span class="fx-yes">Yes</span>{% elif v is sameas false %}<span class="fx-no">No</span>{% elif v is none %}<span class="muted">—</span>{% elif v is iterable and v is not string %}{% if v|length == 0 %}<span class="muted">None</span>{% elif v[0] is mapping %}{{ table(v) }}{% else %}<ul class="fx-chips">{% for x in v %}<li>{{ value(x) }}</li>{% endfor %}</ul>{% endif %}{% else %}{{ v }}{% endif %}{% endmacro %}
+{% macro table(rows) %}{% set cols = rows[0].keys()|list %}<div class="table fx-table" role="region" tabindex="0" aria-label="Results table"><table><thead><tr>{% for c in cols %}<th scope="col">{{ label(c) }}</th>{% endfor %}</tr></thead><tbody>{% for r in rows[:500] %}<tr>{% for c in cols %}<td>{{ value(r.get(c)) }}</td>{% endfor %}</tr>{% endfor %}</tbody></table></div>{% if rows|length > 500 %}<p class="field-help">Showing the first 500 of {{ rows|length }} rows.</p>{% endif %}{% endmacro %}
+{% block content %}
+{% set base = '/t/' ~ ctx.tenant.id ~ '/features' %}
+{% if not feature %}
+<header class="fx-hero">
+  <div><p class="eyebrow">Feature hub</p><h1>Everything you can do to be found — on Google and in AI answers</h1>
+  <p class="page-intro">Pick a task. Each one explains what it does, why it matters and what it needs, in plain words. Green means ready to use; amber means a quick setup step first.</p></div>
+  {% if sites|length > 1 %}<form method="get" class="fx-site"><label>Website <select name="site_id">{% for s in sites %}<option value="{{ s.id }}" {% if site and s.id == site.id %}selected{% endif %}>{{ s.name }}</option>{% endfor %}</select></label><button class="secondary">Switch</button></form>{% endif %}
+</header>
+{% if not site %}<section class="card empty-state"><h2>Add your website to begin</h2><p>Features work on a website you own. It takes a minute.</p><a class="button" href="/t/{{ ctx.tenant.id }}/sites/new">Add website</a></section>{% endif %}
+<ol class="fx-steps" aria-label="Recommended order">
+  <li><strong>1 · Audit</strong><span>Run a website audit to find technical issues.</span></li>
+  <li><strong>2 · Connect</strong><span>Link Search Console, GA4 and an AI engine.</span></li>
+  <li><strong>3 · Measure</strong><span>Ask AI engines your customers' questions.</span></li>
+  <li><strong>4 · Improve</strong><span>Fix issues and publish with approval.</span></li>
+</ol>
+{% for group, items in groups.items() if items %}
+<section class="fx-group" aria-labelledby="g-{{ loop.index }}"><h2 id="g-{{ loop.index }}">{{ group }}</h2>
+<div class="fx-grid">{% for f in items %}
+  <a class="fx-card" href="{{ base }}/{{ f.key }}{% if site %}?site_id={{ site.id }}{% endif %}">
+    <span class="fx-card-top">{{ icon(f.icon) }}<span class="fx-status {{ f.status }}">{{ 'Ready' if f.status == 'ready' else 'Setup needed' }}</span></span>
+    <strong>{{ f.title }}</strong><span class="fx-what">{{ f.what }}</span><span class="fx-needs">Needs: {{ f.needs }}</span>
+  </a>{% endfor %}</div></section>
+{% endfor %}
+{% else %}
+<p class="crumbs"><a href="{{ base }}{% if site %}?site_id={{ site.id }}{% endif %}">Feature hub</a> / {{ feature.group }}</p>
+<header class="fx-head">{{ icon(feature.icon, 'fx-head-icon') }}<div><p class="eyebrow">{{ feature.group }}</p><h1>{{ feature.title }}</h1><p class="page-intro">{{ feature.what }}</p></div></header>
+<div class="fx-layout">
+  <aside class="fx-explain card">
+    <h2>Why it matters</h2><p>{{ feature.why }}</p>
+    <h2>What you need</h2><p>{{ feature.needs }}</p>
+    {% if site %}<h2>Website</h2><p class="url">{{ site.name }}<br><small class="muted">{{ site.domain }}</small></p>{% endif %}
+    <p class="fx-trust">Read-only unless the step says otherwise. Website changes always wait for an independent approval and can be rolled back.</p>
+  </aside>
+  <section class="card fx-form">
+    {% if not site %}<p>Add a website first. <a href="/t/{{ ctx.tenant.id }}/sites/new">Add website</a></p>{% else %}
+    <form method="post" action="{{ base }}/{{ feature.key }}" enctype="multipart/form-data"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="site_id" value="{{ site.id }}">
+    {% for f in feature.fields %}<label class="fx-field">{{ f.label }}
+      {% if f.kind == 'textarea' %}<textarea name="{{ f.name }}" rows="5">{{ values.get(f.name, '') }}</textarea>
+      {% elif f.kind == 'file' %}<input type="file" name="{{ f.name }}" accept="image/png,image/jpeg">
+      {% elif f.kind.startswith('file:') %}<input type="file" name="{{ f.name }}" {% if f.kind[5:] != '*' %}accept="{{ f.kind[5:] }}"{% endif %}>
+      {% elif f.kind.startswith('select:') %}<select name="{{ f.name }}">{% for o in f.kind[7:].split(',') %}<option value="{{ o }}" {% if values.get(f.name) == o %}selected{% endif %}>{{ o|replace('_', ' ') }}</option>{% endfor %}</select>
+      {% elif f.kind.startswith('choice:') %}{% if f.options %}<select name="{{ f.name }}">{% if 'optional' in f.label|lower %}<option value="">All</option>{% endif %}{% for v, l in f.options %}<option value="{{ v }}" {% if values.get(f.name) == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select>{% else %}<span class="fx-missing">Nothing set up yet{% if 'connection' in f.kind %} · <a href="{{ base }}/connect?site_id={{ site.id }}">Connect a service</a>{% endif %}</span><input type="hidden" name="{{ f.name }}" value="">{% endif %}
+      {% else %}<input name="{{ f.name }}" value="{{ values.get(f.name, '') }}" {% if f.name in ('api_key', 'password', 'secret') %}type="password" autocomplete="off"{% endif %}>{% endif %}
+      {% if f.help %}<small class="field-help">{{ f.help }}</small>{% endif %}</label>{% endfor %}
+    <button>{{ feature.run }}</button></form>{% endif %}
+  </section>
+</div>
+{% if run_error %}<p class="error" role="alert">{{ run_error }}</p>{% endif %}
+{% if result is defined and result is not none %}
+<section class="card fx-result" aria-live="polite"><h2>Result</h2>
+  {% if result.message %}<p class="notice" role="status">{{ result.message }}</p>{% endif %}
+  {% if result.summary is mapping %}<div class="fx-stats">{% for k, n in result.summary.items() %}<div><span>{{ n }}</span>{{ label(k) }}</div>{% endfor %}</div>{% endif %}
+  {% if result.download %}<p class="fx-download"><a class="button" href="{{ result.download }}" download="{{ result.download_name or 'download' }}">Download {{ result.download_name or 'file' }}</a></p>{% endif %}
+  {% for k, v in result.items() if k not in ('message', 'summary', 'apply', 'preview_digest', 'rule', 'download', 'download_name') %}<h3>{{ label(k) }}</h3>{{ value(v) }}{% endfor %}
+  {% if result.apply %}<form method="post" action="{{ base }}/{{ feature.key }}" class="fx-apply"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="site_id" value="{{ site.id }}"><input type="hidden" name="preview_digest" value="{{ result.apply.preview_digest }}"><input type="hidden" name="connection_id" value="{{ values.get('connection_id', '') }}">{% for k in ('resource', 'field', 'template', 'language', 'name') %}<input type="hidden" name="{{ k }}" value="{{ result.apply.rule.get(k) or '' }}">{% endfor %}<input type="hidden" name="preserve_existing" value="{{ 'yes' if result.apply.rule.preserve_existing else 'no' }}">
+    <label>What did you review? <textarea name="reviewed_note" rows="2" required placeholder="e.g. Checked 20 rows; wording and lengths are correct"></textarea></label><button>Create change proposals</button><p class="field-help">Each change still needs an independent approval and runs on a small test batch first.</p></form>{% endif %}
+</section>{% endif %}
+{% endif %}
+{% endblock %}

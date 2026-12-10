@@ -1,0 +1,62 @@
+name: Verify platform
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: sve_test
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      SVE_TEST_DATABASE_URL: postgresql+psycopg://sve:sve@localhost:5432/sve_test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: '0.11.25'
+      - run: uv sync --locked --extra dev --extra reports --extra render
+      - run: uv run playwright install --with-deps chromium firefox webkit
+      - name: Create restricted application role
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d sve_test -c "CREATE ROLE sve LOGIN PASSWORD 'sve' NOSUPERUSER NOBYPASSRLS; ALTER DATABASE sve_test OWNER TO sve; GRANT ALL ON SCHEMA public TO sve;"
+      - run: uv run ruff check sve tests migrations scripts
+      - run: uv run pytest --junitxml=output/test-results.xml
+      - run: uv run python scripts/check_requirements.py
+      - run: uv run pip-audit --local --skip-editable --output output/dependency-audit.json --format json
+      - name: Build deployable image
+        run: docker build -t artificia-sve:ci .
+      - name: Scan image vulnerabilities
+        uses: aquasecurity/trivy-action@57a97c7e7821a5776cebc9bb87c984fa69cba8f1 # v0.35.0
+        with:
+          version: v0.69.3
+          image-ref: artificia-sve:ci
+          severity: CRITICAL,HIGH
+          exit-code: '1'
+          format: json
+          output: output/image-scan.json
+      - name: Scan repository secrets
+        uses: aquasecurity/trivy-action@57a97c7e7821a5776cebc9bb87c984fa69cba8f1 # v0.35.0
+        with:
+          version: v0.69.3
+          scan-type: fs
+          scan-ref: .
+          scanners: secret
+          skip-dirs: .venv,tmp,output,.local
+          exit-code: '1'
+          format: json
+          output: output/secrets-scan.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: test-evidence
+          path: output/

@@ -1,0 +1,11 @@
+title = "Artificia source secret scan"
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Generated environments, private local runtime state, and build/test artifacts are not distributed source"
+paths = [
+  '''(^|[/\\])(\.venv|\.local|tmp|output|build|\.ruff_cache|\.pytest_cache)([/\\]|$)''',
+  '''(^|[/\\])\.env$''',
+]

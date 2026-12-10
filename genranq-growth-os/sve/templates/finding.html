@@ -1,0 +1,33 @@
+{% extends "base.html" %}{% from "_macros.html" import sev, state %}{% block title %}{{ f.rule_id }} &middot; {{ f.title }}{% endblock %}
+{% block content %}
+<p class="crumbs"><a href="/t/{{ ctx.tenant.id }}/sites/{{ site.id }}">{{ site.name }}</a> / <a href="/t/{{ ctx.tenant.id }}/sites/{{ site.id }}/findings">Findings</a> / {{ f.rule_id }}</p>
+<div class="page-header"><div><p class="eyebrow">Finding details</p><h1>{{ f.title }}</h1><p>{{ sev(f.severity) }} {{ state(f.status) }} {% if f.regressions %}<span class="sev sev-high">Returned {{ f.regressions }} {{ 'time' if f.regressions == 1 else 'times' }}</span>{% endif %}</p><p class="page-intro">Review what was observed, decide on the action and record the work status below.</p></div></div>
+<div class="grid">
+<section class="card"><p class="eyebrow">Understand the issue</p><h2>What we found</h2><p>{{ f.observation }}</p><h3>Recommended next step</h3><p>{{ f.recommendation }}</p><h3>How to check the fix</h3><p>{{ f.validation_method }}</p>
+<p><strong>Care needed when making changes:</strong> <span class="risk risk-{{ f.fix_risk }}">{{ {'red': 'Specialist review', 'amber': 'Careful review', 'green': 'Lower risk'}.get(f.fix_risk, f.fix_risk) }}</span></p><p class="field-help">{% if f.fix_risk == 'red' %}Get specialist approval and prepare a rollback plan before making the change.{% elif f.fix_risk == 'amber' %}Preview the change, obtain approval and verify the result.{% else %}This is a lower-risk change. Review the evidence and check the result.{% endif %}</p>
+{% if rule and rule.false_positives %}<details><summary>When this finding might not apply</summary><p>{{ rule.false_positives }}</p></details>{% endif %}
+</section>
+<section class="card"><h2>Why it appears in your priorities</h2><p class="big">{{ f.priority }}</p><p class="field-help">Internal priority score. Higher values appear earlier in your findings list.</p><dl class="kv"><dt>Confidence in this detection</dt><dd>{{ (f.confidence * 100)|round|int }}%</dd><dt>Seen in audits</dt><dd>{{ f.occurrences }}</dd><dt>Category</dt><dd>{{ f.category|replace('_', ' ')|capitalize }}</dd><dt>Check reference</dt><dd>{{ f.rule_id }} &middot; version {{ f.rule_version }}</dd></dl>
+<details><summary>Show the priority calculation</summary><div class="table"><table class="compact"><thead><tr><th scope="col">Factor</th><th scope="col">Observation</th><th scope="col">Weight / version</th></tr></thead><tbody>{% for e in f.score_explanation %}<tr><th scope="row">{{ e.factor|capitalize }}</th><td>{{ e.value }}</td><td>{{ e.multiplier if e.multiplier is defined else e.version }}</td></tr>{% endfor %}</tbody></table></div><p class="field-help">{{ PRIORITY_NOTE }}</p></details>
+</section></div>
+
+{% if ctx.can('finding.triage') %}
+<section class="card"><p class="eyebrow">Decide what happens next</p><h2>Update work status</h2><p>Record your team’s decision here. Saving a status does not change the website.</p>
+{% set status_labels = {'open': 'Open — needs attention', 'in_progress': 'In progress — someone is working on it', 'accepted_risk': 'Accepted risk — keep as-is with a reason', 'false_positive': 'False positive — this finding is incorrect'} %}
+<form method="post" action="/t/{{ ctx.tenant.id }}/findings/{{ f.id }}/status"><input type="hidden" name="csrf" value="{{ csrf }}"><div class="form-grid">
+<label>New work status <select name="status">{% for s in statuses %}<option value="{{ s }}" {{ 'selected' if f.status == s }}>{{ status_labels.get(s, s|replace('_', ' ')|capitalize) }}</option>{% endfor %}</select></label>
+<label>Reason or review notes <textarea name="reason" rows="3" maxlength="2000" placeholder="Explain the decision or the work being done." aria-describedby="status-reason-help">{{ f.status_reason or '' }}</textarea><span class="field-help" id="status-reason-help">Required for Accepted risk and False positive. False-positive reports help review the accuracy of this check.</span></label>
+</div><div class="actions"><button type="submit">Save work status</button><a href="/t/{{ ctx.tenant.id }}/workflows">Open change approvals</a></div></form>
+<p class="field-help">“Resolved” is set only by a later audit that checks every affected URL again and no longer finds the issue.</p>
+</section>{% endif %}
+
+<section class="card"><h2>Affected pages{% if f.affected_urls %} ({{ f.affected_urls|length }}){% endif %}</h2>
+{% if f.affected_urls %}<ul class="urls">{% for u in f.affected_urls[:200] %}<li><code class="wrap">{{ u }}</code></li>{% endfor %}</ul>{% if f.affected_urls|length > 200 %}<p class="field-help">Showing the first 200 URLs.</p>{% endif %}{% else %}<p>This finding applies to the website as a whole. Target: <code class="wrap">{{ f.target }}</code>.</p>{% endif %}
+</section>
+<section class="card"><h2>Evidence behind this finding</h2><p class="field-help">These are the recorded observations used by the check. They describe what was seen at that time.</p>
+{% if f.evidence %}<div class="table" role="region" tabindex="0" aria-label="Finding evidence table; scroll horizontally for more columns"><table class="audit-table"><thead><tr><th scope="col">Source</th><th scope="col">Observed at</th><th scope="col">Page</th><th scope="col">Checked field</th><th scope="col">Observed value</th><th scope="col">Check performed</th></tr></thead><tbody>
+{% for e in f.evidence %}<tr><td>{{ e.source }}</td><td>{{ e.observed_at }}</td><td class="url"><code>{{ e.url }}</code></td><td>{{ e.field }}</td><td><code class="wrap">{{ e.value }}</code></td><td>{{ e.test }}</td></tr>{% endfor %}
+</tbody></table></div>{% else %}<p class="muted">No individual evidence entries are available for this finding.</p>{% endif %}
+</section>
+{% if history %}<section class="card"><details><summary>View decision history ({{ history|length }})</summary><ul class="list">{% for h in history %}<li>{{ h.created_at|dt }} &middot; {{ h.action|replace('_', ' ') }} &middot; {{ h.detail.before }} &rarr; {{ h.detail.after }}{% if h.detail.reason %} &middot; “{{ h.detail.reason }}”{% endif %}</li>{% endfor %}</ul></details></section>{% endif %}
+{% endblock %}

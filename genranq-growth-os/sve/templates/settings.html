@@ -1,0 +1,33 @@
+{% extends "base.html" %}{% block title %}Settings{% endblock %}
+{% block content %}
+<div class="page-header"><div><p class="eyebrow">Workspace administration</p><h1>Workspace settings</h1><p class="page-intro">Manage your team, review plan limits, and control access to workspace data.</p></div></div>
+<section class="card"><h2>Plan</h2><p><strong>{{ ctx.tenant.plan|capitalize }}</strong>: {{ plan.sites }} site(s), {{ plan.max_pages }} pages per crawl (verified sites), {{ plan.crawls_per_day }} crawls/day, {{ plan.members }} members.</p></section>
+
+<section class="card"><h2>Team members</h2><p class="muted">Each role controls which information and actions a member can access.</p>
+<div class="table"><table><thead><tr><th>Email</th><th>Role</th><th>Since</th><th></th></tr></thead><tbody>
+{% for m, u in members %}<tr><td>{{ u.email }}</td><td>{{ m.role }}</td><td>{{ m.created_at|dt }}</td><td>{% if ctx.can('members.manage') and u.id != user.id %}<form method="post" action="/t/{{ ctx.tenant.id }}/members/{{ m.id }}/remove" class="inline"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="link danger">Remove</button></form>{% endif %}</td></tr>{% endfor %}
+</tbody></table></div>
+{% if ctx.can('members.manage') %}<form method="post" action="/t/{{ ctx.tenant.id }}/members" class="filters"><input type="hidden" name="csrf" value="{{ csrf }}">
+<label>Email of a registered user <input type="email" name="email" required></label>
+<label>Role <select name="role">{% for r in roles %}<option {{ 'selected' if r == 'viewer' }}>{{ r }}</option>{% endfor %}</select></label><button>Add member</button></form>
+<details><summary>What each role can do</summary><ul><li><strong>owner</strong>: everything incl. deleting the workspace</li><li><strong>admin</strong>: members, export, all site work</li><li><strong>specialist</strong>: sites, crawls, triage, pause switch, activity log</li><li><strong>developer</strong>: crawls and triage</li><li><strong>editor / viewer</strong>: read-only dashboard</li></ul></details>{% endif %}
+</section>
+
+<section class="card"><h2>Pause workflows</h2>
+<p class="muted">A pause stops queued workflows and in-progress work at its next safe checkpoint. It cannot recall a request already accepted by an external server. Resume explicitly after review.</p>
+{% if pauses %}<ul class="list">{% for p in pauses %}<li><strong>{{ p.scope }}</strong>{% if p.site_id %} · {{ site_names.get(p.site_id, p.site_id) }}{% endif %} · {{ p.reason }} · {{ p.created_at|dt }}
+{% if ctx.can('pause.manage') and (p.scope != 'global' or user.is_superadmin) %}<form method="post" action="/t/{{ ctx.tenant.id }}/pauses/{{ p.id }}/clear" class="inline"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="link">Lift</button></form>{% endif %}</li>{% endfor %}</ul>
+{% else %}<p>No active pauses.</p>{% endif %}
+{% if ctx.can('pause.manage') %}<form method="post" action="/t/{{ ctx.tenant.id }}/pauses" class="filters"><input type="hidden" name="csrf" value="{{ csrf }}">
+<label>Scope <select name="scope"><option value="tenant">whole workspace</option><option value="site">one site</option>{% if user.is_superadmin %}<option value="global">entire platform</option>{% endif %}</select></label>
+<label>Website <select name="site_id"><option value="">Choose for a one-site pause</option>{% for s in sites %}<option value="{{ s.id }}">{{ s.domain }}</option>{% endfor %}</select></label>
+<label>Reason <input name="reason" required maxlength="500"></label><button class="danger">Pause workflows</button></form>{% endif %}
+</section>
+
+{% if ctx.can('tenant.export') %}<section class="card"><h2>Download workspace data</h2><p>Download all workspace data (sites, crawls, page evidence, findings, activity log) as JSON with a data dictionary.</p><p><a class="button secondary" href="/t/{{ ctx.tenant.id }}/export.json">Download JSON export</a></p></section>{% endif %}
+
+{% if ctx.can('tenant.delete') %}<section class="card danger-zone"><h2>Delete workspace</h2>
+<p>Permanently deletes workspace records, including source observations, content, leads and activity. Cancel external subscriptions and revoke provider account access first; deleting local records cannot do those external actions. Backups age out under the deployment retention policy.</p>
+<form method="post" action="/t/{{ ctx.tenant.id }}/delete"><input type="hidden" name="csrf" value="{{ csrf }}">
+<label>Type <strong>{{ ctx.tenant.name }}</strong> to confirm <input name="confirm" required autocomplete="off"></label><button class="danger">Delete permanently</button></form></section>{% endif %}
+{% endblock %}

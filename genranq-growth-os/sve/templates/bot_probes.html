@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}Crawler access diagnostics{% endblock %}
+{% block content %}
+<div class="head"><div><h1>Crawler access diagnostics</h1><p><a href="/t/{{ ctx.tenant.id }}/sites/{{ site.id }}">{{ site.name }}</a></p></div></div>
+<p class="notice">{{ limitations }}</p>
+<section class="card"><h2>Compare homepage responses</h2>
+<p>This read-only check requests robots.txt, the homepage with the application User-Agent, and up to three simulated bot User-Agents. Disallowed tokens are skipped. No redirects or linked resources are fetched. Results are retained in the audit trail.</p>
+<ul>{% for bot in bots %}<li>{{ bot.token }} — {{ bot.purpose }}. <a href="{{ bot.source }}" rel="noopener noreferrer">Official documentation</a></li>{% endfor %}</ul>
+{% if not site.verified_at or not site.attested_at %}<p class="error">Verify site ownership and authorization before running this check.</p>{% endif %}
+{% if ctx.can('site.manage') %}<form method="post"><input type="hidden" name="csrf" value="{{ csrf }}"><button {% if not site.verified_at or not site.attested_at %}disabled{% endif %}>Run simulated User-Agent check</button></form>{% endif %}
+</section>
+{% for probe in probes %}
+<section class="card"><h2>Observation {{ probe.observed_at }}</h2>
+<p class="muted">Audit event {{ probe.audit_event_id }} · Homepage: {{ probe.homepage }} · Robots policy: {{ probe.robots.mode }} (HTTP {{ probe.robots.status or 'unavailable' }})</p>
+<div class="table"><table><thead><tr><th>User-Agent</th><th>Result</th><th>HTTP</th><th>Noindex</th><th>Differences</th></tr></thead><tbody>
+{% for response in probe.responses %}<tr><td>{{ response.token }}{% if response.simulated %} (simulated){% endif %}</td><td>{{ response.state }}{% if response.reason %}: {{ response.reason }}{% endif %}{% if response.error %}: {{ response.error }}{% endif %}</td><td>{{ response.status or 'not measured' }}</td><td>{{ response.noindex if response.noindex is defined and response.noindex is not none else 'not measured' }}</td><td>{{ response.differences_from_baseline|join(', ') if response.differences_from_baseline else 'None observed / not comparable' }}</td></tr>{% endfor %}
+</tbody></table></div>
+{% for response in probe.responses %}<details><summary>{{ response.token }} evidence</summary><dl class="kv"><dt>Exact request User-Agent</dt><dd>{{ response.user_agent }}</dd><dt>Canonical URLs</dt><dd>{{ response.canonicals|join(', ') if response.canonicals else 'Not observed' }}</dd><dt>Redirect destination (not followed)</dt><dd>{{ response.redirect_to or 'Not observed' }}</dd><dt>Captured body SHA-256</dt><dd>{{ response.body_sha256 or 'Not captured' }}</dd><dt>Body truncated</dt><dd>{{ response.truncated if response.truncated is defined else 'Not captured' }}</dd></dl></details>{% endfor %}
+</section>
+{% else %}<p>No User-Agent comparison has been run. Opening this page makes no website requests.</p>{% endfor %}
+{% endblock %}

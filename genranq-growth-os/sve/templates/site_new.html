@@ -1,0 +1,42 @@
+{% extends "base.html" %}{% block title %}Add website{% endblock %}
+{% block content %}
+<p class="crumbs"><a href="/t/{{ ctx.tenant.id }}">Websites</a> / Add website</p>
+<div class="page-header"><div><p class="eyebrow">Website setup</p><h1>Add a website</h1><p class="page-intro">Tell us which website to review and how the business works. After saving, you can start a read-only website audit.</p></div></div>
+<form method="post" action="/t/{{ ctx.tenant.id }}/sites">
+<input type="hidden" name="csrf" value="{{ csrf }}">
+<section class="card" aria-labelledby="website-heading">
+<div class="section-heading"><div><p class="eyebrow">Step 1 of 3</p><h2 id="website-heading">Your website</h2></div></div>
+<div class="form-grid">
+<label>Website address <input name="url" value="{{ form.url or '' }}" placeholder="https://www.example.com" required maxlength="2000" inputmode="url" autocomplete="url" aria-describedby="website-help"><span class="field-help" id="website-help">Enter the main website address, including https://.</span></label>
+<label>Website display name <input name="name" value="{{ form.name or '' }}" placeholder="For example, ORKAY website" maxlength="200" aria-describedby="display-help"><span class="field-help" id="display-help">An optional name to help your team recognise this website.</span></label>
+</div>
+</section>
+<section class="card" aria-labelledby="business-heading">
+<div class="section-heading"><div><p class="eyebrow">Step 2 of 3</p><h2 id="business-heading">About the business</h2></div></div>
+<p class="field-help">These details describe your business and its goals. “Business model” means how you sell; it does not select an AI model.</p>
+{% set model_labels = {'services': 'Services — enquiries, quotes or bookings', 'local': 'Local business — a shop, showroom or service area', 'ecommerce': 'Online store — customers buy on the website', 'saas': 'Software business — an online app or subscription', 'publisher': 'Publisher — articles, news or other content', 'nonprofit': 'Nonprofit — a charity or community organisation', 'other': 'Other — manufacturing, catalogue or mixed business'} %}
+{% set cms_labels = {'wordpress': 'WordPress', 'shopify': 'Shopify', 'webflow': 'Webflow', 'wix': 'Wix', 'custom': 'Custom-built website', 'other': 'Another website platform', 'unknown': 'I am not sure'} %}
+<div class="form-grid">
+<label>Business name <input name="business_name" value="{{ form.business_name or '' }}" placeholder="For example, ORKAY" maxlength="200" autocomplete="organization"></label>
+<label>How does the business sell? <select name="business_model" aria-describedby="business-model-help">{% for m in models %}<option value="{{ m }}" {{ 'selected' if (form.business_model or 'other') == m }}>{{ model_labels.get(m, m|replace('_', ' ')|capitalize) }}</option>{% endfor %}</select><span class="field-help" id="business-model-help">Choose the closest fit for this website. The tile-business guide below can help.</span></label>
+</div>
+<details open><summary>Choosing a business model for a tile business</summary><ul class="step-list"><li><strong>A manufacturer or catalogue website:</strong> choose Other when visitors browse tiles and contact your team or dealers to order.</li><li><strong>A website with a basket and online checkout:</strong> choose Online store.</li><li><strong>A showroom serving a local area:</strong> choose Local business when visits, directions and local enquiries are the main goal.</li><li><strong>A tile-fitting or installation company:</strong> choose Services.</li></ul></details>
+<div class="form-grid">
+<label>Website platform <select name="cms" aria-describedby="cms-help">{% for c in cms %}<option value="{{ c }}" {{ 'selected' if (form.cms or 'unknown') == c }}>{{ cms_labels.get(c, c|capitalize) }}</option>{% endfor %}</select><span class="field-help" id="cms-help">The system used to build or edit your website, sometimes called a CMS. Choose “I am not sure” if your developer manages it.</span></label>
+<label>What do you want this website to achieve? <input name="goals" value="{{ form.goals or '' }}" placeholder="More dealer enquiries, more showroom visits" maxlength="1000" aria-describedby="goals-help"><span class="field-help" id="goals-help">Optional. Separate different goals with commas.</span></label>
+<label>Which customer actions matter? <input name="conversions" value="{{ form.conversions or '' }}" placeholder="Enquiry form, phone call, catalogue download" maxlength="1000" aria-describedby="conversions-help"><span class="field-help" id="conversions-help">Optional. These are actions you want to measure later; adding them here does not set up tracking.</span></label>
+</div>
+<details {{ 'open' if form.markets or form.languages or form.competitors }}><summary>Markets, languages and competitors (optional)</summary><div class="form-grid">
+<label>Target countries <input name="markets" value="{{ form.markets or '' }}" placeholder="IN, US, GB" maxlength="500" aria-describedby="markets-help"><span class="field-help" id="markets-help">Use country codes separated by commas. IN = India, US = United States, GB = United Kingdom.</span></label>
+<label>Website languages <input name="languages" value="{{ form.languages or '' }}" placeholder="en, hi" maxlength="500" aria-describedby="languages-help"><span class="field-help" id="languages-help">Use language codes separated by commas. en = English, hi = Hindi.</span></label>
+<label>Competitor websites <input name="competitors" value="{{ form.competitors or '' }}" placeholder="competitor.com, another-company.com" maxlength="1000" aria-describedby="competitors-help"><span class="field-help" id="competitors-help">Domain names only, separated by commas. These are saved for reference; this step does not audit those websites.</span></label>
+</div></details>
+<label class="check"><input type="checkbox" name="regulated" value="true" {{ 'checked' if form.regulated }}> <span>This website includes legal, medical, financial or other regulated content.<span class="field-help">Sensitive claims need human review.</span></span></label>
+</section>
+<section class="card" aria-labelledby="permission-heading">
+<div class="section-heading"><div><p class="eyebrow">Step 3 of 3</p><h2 id="permission-heading">Confirm permission</h2></div></div>
+<label class="check"><input type="checkbox" name="authorized" value="true" required> <span>I own this website or have permission from its owner to audit it.<span class="field-help">The audit reads public pages, respects the website’s robots.txt access rules and limits its request rate.</span></span></label>
+<div class="actions"><button type="submit">Add website and continue</button><a class="button secondary" href="/t/{{ ctx.tenant.id }}">Cancel</a></div>
+</section>
+</form>
+{% endblock %}

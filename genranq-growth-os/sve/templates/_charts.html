@@ -1,0 +1,69 @@
+{# Server-rendered SVG charts (the app runs without JavaScript). Artificia "ledger" style: flat ink/verdigris strokes,
+   dotted rules, square data marks, no gradients. Empty input renders a calm placeholder. #}
+{% set INK = '#1B2430' %}{% set VERD = '#1E6F68' %}{% set RULE = '#E3D9C6' %}{% set MUTED = '#7C8290' %}
+{% set SERIES = ['#1E6F68', '#1B2430', '#B5652B', '#6B5B95', '#8A8F3C', '#A23B48'] %}
+{% macro gradient_defs(id) %}{% endmacro %}
+
+{% macro ring(pct, id='ring', size=150, label='', sub='', dark=false) %}
+{% set r = 54 %}{% set c = 2 * 3.14159 * r %}{% set p = [[pct or 0, 0]|max, 100]|min %}
+<svg class="chart-ring" viewBox="0 0 140 140" width="{{ size }}" height="{{ size }}" role="img" aria-label="{{ label }}: {{ p|round|int }} percent">
+  <circle cx="70" cy="70" r="{{ r }}" fill="none" stroke="{{ RULE }}" stroke-width="6"/>
+  <circle cx="70" cy="70" r="{{ r }}" fill="none" stroke="{{ VERD }}" stroke-width="6" stroke-linecap="butt"
+          stroke-dasharray="{{ (c * p / 100)|round(2) }} {{ c|round(2) }}" transform="rotate(-90 70 70)"/>
+  <text x="70" y="72" text-anchor="middle" class="chart-ring-num" font-size="30" fill="{{ INK }}">{{ p|round|int }}</text>
+  <text x="70" y="92" text-anchor="middle" font-size="10" fill="{{ MUTED }}" letter-spacing=".08em">{{ (sub or 'PERCENT')|upper }}</text>
+</svg>{% endmacro %}
+
+{% macro spark(values, id='sp', w=120, h=36) %}
+{% if values and values|length > 1 %}{% set mx = values|max %}{% set mn = values|min %}{% set span = (mx - mn) or 1 %}
+{% set step = w / (values|length - 1) %}
+<svg class="chart-spark" viewBox="0 0 {{ w }} {{ h }}" width="{{ w }}" height="{{ h }}" aria-hidden="true">
+<line x1="0" x2="{{ w }}" y1="{{ h - 1 }}" y2="{{ h - 1 }}" stroke="{{ RULE }}"/>
+<polyline fill="none" stroke="{{ VERD }}" stroke-width="1.6" stroke-linejoin="miter" points="{% for v in values %}{{ (loop.index0 * step)|round(1) }},{{ (h - 4 - (v - mn) / span * (h - 8))|round(1) }} {% endfor %}"/>
+{% set lv = values[-1] %}<rect x="{{ w - 4 }}" y="{{ (h - 4 - (lv - mn) / span * (h - 8) - 2.5)|round(1) }}" width="5" height="5" fill="{{ VERD }}"/></svg>
+{% endif %}{% endmacro %}
+
+{% macro area(points, id='area', w=640, h=220, unit='') %}
+{# points: list of (label, value) #}
+{% if points and points|length > 1 %}
+{% set vals = points|map(attribute=1)|list %}{% set mx = (vals|max) or 1 %}{% set pad = 34 %}{% set ih = h - pad - 14 %}{% set step = (w - pad - 6) / (points|length - 1) %}
+<svg class="chart-area" viewBox="0 0 {{ w }} {{ h }}" width="100%" preserveAspectRatio="none" role="img" aria-label="Trend chart, latest value {{ vals[-1] }}{{ unit }}">
+  {% for g in range(5) %}{% set y = 8 + ih * g / 4 %}<line x1="{{ pad }}" x2="{{ w }}" y1="{{ y }}" y2="{{ y }}" stroke="{{ RULE }}" stroke-dasharray="{{ '0' if g == 4 else '2 4' }}"/><text x="0" y="{{ y + 4 }}" class="chart-tick">{{ (mx * (4 - g) / 4)|round|int }}{{ unit }}</text>{% endfor %}
+  <path d="M{{ pad }},{{ 8 + ih }}{% for p in points %} L{{ (pad + loop.index0 * step)|round(1) }},{{ (8 + ih - p[1] / mx * ih)|round(1) }}{% endfor %} L{{ pad + (points|length - 1) * step }},{{ 8 + ih }} Z" fill="{{ VERD }}" fill-opacity=".08"/>
+  <polyline fill="none" stroke="{{ VERD }}" stroke-width="1.8" stroke-linejoin="miter" points="{% for p in points %}{{ (pad + loop.index0 * step)|round(1) }},{{ (8 + ih - p[1] / mx * ih)|round(1) }} {% endfor %}"/>
+  {% for p in points %}{% if loop.first or loop.last or loop.index0 % ((points|length // 6) or 1) == 0 %}<text x="{{ (pad + loop.index0 * step)|round(1) }}" y="{{ h - 1 }}" class="chart-tick" text-anchor="{{ 'start' if loop.first else 'end' if loop.last else 'middle' }}">{{ p[0] }}</text>{% endif %}{% endfor %}
+  {% set last = points[-1] %}<rect x="{{ pad + (points|length - 1) * step - 3.5 }}" y="{{ (8 + ih - last[1] / mx * ih - 3.5)|round(1) }}" width="7" height="7" fill="#FFFCF5" stroke="{{ VERD }}" stroke-width="1.8"/>
+</svg>
+{% else %}<div class="chart-empty">Not enough data yet</div>{% endif %}{% endmacro %}
+
+{% macro trend(series, labels, w=680, h=230, unit='%', label='Trend') %}
+{# series: list of {"name", "values" (None for gaps)}; labels: x-axis labels; values 0-100 by default #}
+{% set allv = [] %}{% for s in series %}{% for v in s['values'] if v is not none %}{% set _ = allv.append(v) %}{% endfor %}{% endfor %}
+{% if labels and labels|length > 1 and allv %}
+{% set mx = [((allv|max) / 10)|round(0, 'ceil') * 10, 10]|max %}{% set pad = 34 %}{% set ih = h - pad - 14 %}{% set step = (w - pad - 10) / (labels|length - 1) %}
+<figure class="chart-trend">
+<svg viewBox="0 0 {{ w }} {{ h }}" width="100%" role="img" aria-label="{{ label }} across {{ labels|length }} collection rounds">
+  {% for g in range(5) %}{% set y = 8 + ih * g / 4 %}<line x1="{{ pad }}" x2="{{ w }}" y1="{{ y }}" y2="{{ y }}" stroke="{{ RULE }}" stroke-dasharray="{{ '0' if g == 4 else '2 4' }}"/><text x="0" y="{{ y + 4 }}" class="chart-tick">{{ (mx * (4 - g) / 4)|round|int }}{{ unit }}</text>{% endfor %}
+  {% for s in series %}{% set col = SERIES[loop.index0 % SERIES|length] %}
+  <polyline fill="none" stroke="{{ col }}" stroke-width="{{ 2.2 if loop.first else 1.4 }}" {% if not loop.first %}stroke-dasharray="{{ ['', '5 3', '1.5 3', '8 3 2 3', '3 3'][loop.index0 % 5] }}"{% endif %} points="{% for v in s['values'] %}{% if v is not none %}{{ (pad + loop.index0 * step)|round(1) }},{{ (8 + ih - v / mx * ih)|round(1) }} {% endif %}{% endfor %}"/>
+  {% for v in s['values'] %}{% if v is not none %}<rect x="{{ (pad + loop.index0 * step - 2.5)|round(1) }}" y="{{ (8 + ih - v / mx * ih - 2.5)|round(1) }}" width="5" height="5" fill="{{ col }}"><title>{{ s['name'] }} · {{ labels[loop.index0] }}: {{ v|round|int }}{{ unit }}</title></rect>{% endif %}{% endfor %}{% endfor %}
+  {% for l in labels %}{% if loop.first or loop.last or loop.index0 % ((labels|length // 6) or 1) == 0 %}<text x="{{ (pad + loop.index0 * step)|round(1) }}" y="{{ h - 1 }}" class="chart-tick" text-anchor="{{ 'start' if loop.first else 'end' if loop.last else 'middle' }}">{{ l }}</text>{% endif %}{% endfor %}
+</svg>
+<figcaption class="chart-legend">{% for s in series %}<span><i class="lg lg-{{ loop.index0 % SERIES|length }}"></i>{{ s['name'] }}</span>{% endfor %}</figcaption>
+</figure>
+{% else %}<div class="chart-empty">A trend needs at least two collection rounds.</div>{% endif %}{% endmacro %}
+
+{% macro hero_orbit() %}
+<svg class="dash-hero-visual" viewBox="0 0 320 200" role="img" aria-label="Where your visibility is measured: search engines and AI answer engines">
+  {% for y, t, kind in [(30, 'Google Search', 'search'), (62, 'Bing', 'search'), (94, 'ChatGPT', 'ai'), (126, 'Perplexity', 'ai'), (158, 'Gemini · Claude', 'ai')] %}
+  <line x1="12" x2="308" y1="{{ y + 12 }}" y2="{{ y + 12 }}" stroke="{{ RULE }}"/>
+  <text x="12" y="{{ y + 6 }}" font-size="11" fill="{{ INK }}">{{ t }}</text>
+  <text x="308" y="{{ y + 6 }}" font-size="9" fill="{{ MUTED }}" text-anchor="end" letter-spacing=".08em">{{ 'SEARCH' if kind == 'search' else 'AI ANSWERS' }}</text>
+  {% endfor %}
+</svg>{% endmacro %}
+
+{% macro hbar(pct, color='', id='hb') %}
+{% set p = [[pct or 0, 0]|max, 100]|min %}{% set colors = {'critical': '#9E2A2B', 'high': '#B5652B', 'medium': '#B98B1F', 'low': '#3F6C8F', 'info': '#9A9E9E'} %}
+<svg class="hbar" viewBox="0 0 100 8" preserveAspectRatio="none" aria-hidden="true">
+<rect x="0" y="3.5" width="100" height="1" fill="{{ RULE }}"/>{% if p > 0 %}<rect x="0" y="0" width="{{ [p, 1.5]|max }}" height="8" fill="{{ colors.get(color, VERD) if color else VERD }}"/>{% endif %}</svg>
+{% endmacro %}

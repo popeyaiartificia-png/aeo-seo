@@ -1,0 +1,1361 @@
+{
+  "module": "core",
+  "version": 1,
+  "status_note": "Mapped local implementations and tests do not grant domain, legal, live-account or production acceptance.",
+  "items": [
+    {
+      "id": "GOV-001",
+      "status": "human_review",
+      "release_stage": "MVP",
+      "implementation": [
+        "docs/architecture.md",
+        "docs/decisions.md",
+        "docs/coverage.md"
+      ],
+      "tests": [
+        "tests/test_operations.py:test_requirements_are_complete_and_not_auto_accepted"
+      ],
+      "remaining": "Product/domain owner must accept MVP/Phase 2/later boundaries and supported integration scope; code presence is not release acceptance."
+    },
+    {
+      "id": "GOV-002",
+      "status": "implemented_local",
+      "release_stage": "MVP",
+      "implementation": [
+        "scripts/check_requirements.py",
+        "docs/requirements.json",
+        "docs/release-gates.json"
+      ],
+      "tests": [
+        "tests/test_operations.py:test_requirements_are_complete_and_not_auto_accepted"
+      ],
+      "remaining": "Default checker validates traceability, not semantic satisfaction or test execution. Named release decisions remain separate."
+    },
+    {
+      "id": "GOV-003",
+      "status": "human_review",
+      "release_stage": "MVP",
+      "implementation": [
+        "sve/rules.py:catalogue",
+        "docs/domain-input.md",
+        "tests/fixtures/sites.py"
+      ],
+      "tests": [
+        "tests/test_rules_golden.py:test_every_rule_has_a_golden_case",
+        "tests/test_rules_golden.py:test_finding_evidence_contract"
+      ],
+      "remaining": "Ronak must supply and approve domain-specific input packs, thresholds, exceptions and false-positive examples."
+    },
+    {
+      "id": "GOV-004",
+      "status": "human_review",
+      "release_stage": "MVP",
+      "implementation": [
+        ".github/workflows/ci.yml",
+        "docs/runbooks.md",
+        "docs/release-gates.json"
+      ],
+      "tests": [
+        "tests/test_operations.py:test_requirements_are_complete_and_not_auto_accepted",
+        "tests/test_recovery.py:test_backup_restore_preserves_evidence_and_rls"
+      ],
+      "remaining": "Independent code/security review and named release acceptance are not automatically inferred from local checks."
+    },
+    {
+      "id": "GOV-005",
+      "status": "human_review",
+      "release_stage": "MVP",
+      "implementation": [
+        "docs/integrations.md",
+        "docs/intelligence.md",
+        "docs/security.md",
+        "docs/domain-input.md"
+      ],
+      "tests": [
+        "tests/test_integrations.py:test_connection_gates_disconnected_expired_and_scopes"
+      ],
+      "remaining": "Owners must verify provider terms, prices, scope and retention for selected real accounts and maintain dated reviews."
+    },
+    {
+      "id": "GOV-006",
+      "status": "human_review",
+      "release_stage": "MVP",
+      "implementation": [
+        "sve/templates/base.html",
+        "docs/security.md",
+        "docs/decisions.md"
+      ],
+      "tests": [
+        "tests/test_browser.py:test_chromium_desktop_mobile_labels_skip_link_and_layout"
+      ],
+      "remaining": "Product/legal must approve actual marketing and contractual claims; interface disclaimers are implemented."
+    },
+    {
+      "id": "GOV-007",
+      "status": "implemented_local",
+      "release_stage": "MVP",
+      "implementation": [
+        "sve/templates/help.html",
+        "sve/integrations.py:METRIC_DICTIONARY",
+        "docs/intelligence.md"
+      ],
+      "tests": [
+        "tests/test_integrations.py:test_missing_pagespeed_data_is_not_invented",
+        "tests/test_integrations.py:test_pdf_report_is_parseable_and_contains_missing_data_disclosure"
+      ],
+      "remaining": "Keep source-specific limitations current as live providers change."
+    },
+    {
+      "id": "GOV-008",
+      "status": "implemented_local",
+      "release_stage": "MVP",
+      "implementation": [
+        "sve/audit.py:record",
+        "sve/rules.py:RULESET_VERSION",
+        "sve/findings.py:SCORING_VERSION",
+        "sve/intelligence.py:model_contract",
+        "docs/decisions.md"
+      ],
+      "tests": [
+        "tests/test_security.py:test_audit_log_is_append_only_and_chain_verifies",
+        "tests/test_intelligence.py:test_model_reservation_fallback_usage_and_budget"
+      ],
+      "remaining": "Owners must record future source/rule/model decisions and dates; existing version identifiers are not retroactive human sign-offs."
+    },
+    {
+      "id": "PLT-001",
+      "status": "implemented_local",
+      "release_stage": "MVP",
+      "implementation": [
+        "sve/db.py:bind_tenant",
+        "sve/tenancy.py:context_for",
+        "migrations/versions/0002_platform_workflows.py"
+      ],
+      "tests": [
+        "tests/test_security.py:test_cross_tenant_api_access_is_404",
+        "tests/test_operations.py:test_all_workflow_tables_have_forced_rls",
+        "tests/test_execution.py:test_cross_tenant_changes_leads_tasks_are_invisible"
+      ],
+      "remaining": "Independent penetration review and deployment storage/cache boundaries still require environment-specific acceptance."
+    },
+    {
+      "id": "PLT-002",
+      "status": "implemented_local",
+      "release_stage": "MVP",
+      "implementation": [
+        "sve/tenancy.py:PERMISSIONS",
+        "sve/tenancy.py:Ctx"
+      ],
+      "tests": [
+        "tests/test_security.py:test_role_permissions_enforced_server_side",
+        "tests/test_operations.py:test_support_access_is_expiring_audited_and_read_only"
+      ],
+      "remaining": "Actual role names are owner/admin/specialist/developer/editor/viewer; confirm business mapping of analyst/client responsibilities."
+    },
+    {
+      "id": "PLT-003",
+      "status": "implemented_local",
+      "release_stage": "MVP",
+      "implementation": [
+        "sve/auth.py:login",
+        "sve/auth.py:resolve_session",
+        "sve/auth.py:reset_password",
+        "sve/auth.py:complete_mfa"
+      ],
+      "tests": [
+        "tests/test_security.py:test_session_revocation_and_password_reset_revokes_sessions",
+        "tests/test_security.py:test_brute_force_throttle",
+        "tests/test_security.py:test_mfa_login_flow"
+      ],
+      "remaining": "Configure production HTTPS/cookies and actual SMTP reset delivery; production owner/admin access requires MFA."
+    },
+    {
+      "id": "PLT-004",
+      "status": "implemented_local",
+      "release_stage": "MVP",
+      "implementation": [
+        "sve/models.py:Tenant",
+        "sve/models.py:Site",
+        "sve/intelligence_models.py:BrandKnowledge",
+        "sve/intelligence_models.py:EntityProfile"
+      ],
+      "tests": [
+        "tests/test_security.py:test_row_level_security_enforced_in_database",
+        "tests/test_intelligence.py:test_intelligence_cross_tenant_resource_cannot_be_read"
+      ],
+      "remaining": "Validate real multi-brand/project onboarding conventions; Site is the domain/project boundary."
+    },
+    {
+      "id": "PLT-005",
+      "status": "implemented_local",
+      "release_stage": "MVP",
+      "implementation": [
+        "sve/templates/site_new.html",
+        "sve/web.py:site_create",
+        "sve/studio.py:studio_action"
+      ],
+      "tests": [
+        "tests/test_studio.py:test_studio_named_forms_and_csrf",
+        "tests/test_browser.py:test_chromium_desktop_mobile_labels_skip_link_and_layout"
+      ],
+      "remaining": "Customers must provide actual facts, market/language/goals/competitors and authorization; knowledge approval is a separate explicit step."
+    },
+    {
+      "id": "PLT-006",
+      "status": "implemented_local",
+      "release_stage": "MVP",
+      "implementation": [
+        "sve/audit.py:record",
+        "sve/audit.py:security_event",
+        "sve/templates/activity.html"
+      ],
+      "tests": [
+        "tests/test_security.py:test_audit_log_is_append_only_and_chain_verifies",
+        "tests/test_operations.py:test_support_access_is_expiring_audited_and_read_only"
+      ],
+      "remaining": "Off-host immutable audit storage and deployment retention remain operator setup."
+    },
+    {
+      "id": "PLT-007",
+      "status": "implemented_local",
+      "release_stage": "MVP",
+      "implementation": [
+        "sve/tenancy.py:export_tenant",
+        "sve/tenancy.py:delete_tenant",
+        "docs/runbooks.md"
+      ],
+      "tests": [
+        "tests/test_export.py:test_tenant_export_removes_nested_credentials_and_auth_hashes_without_mutating_records",
+        "tests/test_export.py:test_workspace_deletion_cascades_workflow_rows_and_preserves_other_tenant_and_user"
+      ],
+      "remaining": "Backup expiry and reapplying deletion/suppression after restoration require the documented production retention policy."
+    },
+    {
+      "id": "PLT-008",
+      "status": "implemented_local",
+      "release_stage": "MVP",
+      "implementation": [
+        "sve/tenancy.py:PLANS",
+        "sve/tenancy.py:request_crawl",
+        "sve/execution.py:meter_usage",
+        "sve/intelligence.py:run_model"
+      ],
+      "tests": [
+        "tests/test_execution.py:test_nonpaying_states_have_no_paid_entitlement",
+        "tests/test_execution.py:test_usage_is_idempotent_and_costs_are_not_invented",
+        "tests/test_intelligence.py:test_model_reservation_fallback_usage_and_budget"
+      ],
+      "remaining": "Real billing/account reconciliation and production quota tuning require configured providers."
+    },
+    {
+      "id": "CRL-001",
+      "status": "implemented_local",
+      "release_stage": "MVP",
+      "implementation": [
+        "sve/tenancy.py:create_site",
+        "sve/tenancy.py:verify_site",
+        "sve/execution.py:policy_errors"
+      ],
+      "tests": [
+        "tests/test_security.py:test_site_registration_rejects_internal_hosts",
+        "tests/test_execution.py:test_authorized_lead_audit_keeps_unverified_site_page_cap"
+      ],
+      "remaining": "Obtain actual site authorization; unverified public audits retain the bounded page cap and cannot grant publishing permissions."
+    },
+    {
+      "id": "CRL-002",
+      "status": "implemented_local",
+      "release_stage": "MVP",
+      "implementation": [
+        "sve/robots.py:Robots",
+        "sve/crawler.py:load_robots",
+        "sve/crawler.py:crawl"
+      ],
+      "tests": [
+        "tests/test_net_robots_parse.py:test_robots_matching",
+        "tests/test_net_robots_parse.py:test_robots_longest_match_and_allow_tie",
+        "tests/test_net_robots_parse.py:test_robots_status_handling"
+      ],
+      "remaining": "Site terms and chosen crawl cadence require owner review; no access controls are bypassed."
+    },
+    {
+      "id": "CRL-003",
+      "status": "implemented_local",
+      "release_stage": "MVP",
+      "implementation": [
+        "sve/crawler.py:parse_sitemap",
+        "sve/crawler.py:discover_sitemaps"
+      ],
+      "tests": [
+        "tests/test_rules_golden.py:test_precision_recall",
+        "tests/test_rules_golden.py:test_scorecard_denominators"
+      ],
+      "remaining": "Fixture coverage is finite; oversized/invalid sources remain visible under bounded sitemap limits."
+    },
+    {
+      "id": "CRL-004",
+      "status": "implemented_local",
+      "release_stage": "MVP",
+      "implementation": [
+        "sve/tenancy.py:request_crawl",
+        "sve/crawler.py:discover_sitemaps",
+        "sve/crawler.py:crawl",
+        "sve/net.py:normalize_url"
+      ],
+      "tests": [
+        "tests/test_extended_crawl.py:test_connected_discovery_retains_provenance_and_respects_no_go_paths",
+        "tests/test_net_robots_parse.py:test_normalize"
+      ],
+      "remaining": "Connected, non-revoked sources contribute normalized same-host page URLs with source/time provenance; discovery remains bounded to 1,000 connected seeds and respects robots/no-go paths."
+    },
+    {
+      "id": "CRL-005",
+      "status": "implemented_local",
+      "release_stage": "MVP",
+      "implementation": [
+        "sve/net.py:normalize_url",
+        "sve/net.py:pct_normalize"
+      ],
+      "tests": [
+        "tests/test_net_robots_parse.py:test_normalize",
+        "tests/test_net_robots_parse.py:test_normalize_relative"
+      ],
+      "remaining": "Query ordering, path case and trailing slash remain distinct unless observed evidence justifies consolidation."
+    },
+    {
+      "id": "CRL-006",
+      "status": "implemented_local",
+      "release_stage": "MVP",
+      "implementation": [
+        "sve/net.py:Fetcher",
+        "sve/crawler.py:fetch_with_retry",
+        "sve/rules.py:redirect_chains",
+        "sve/rules.py:redirect_loops"
+      ],
+      "tests": [
+        "tests/test_net_robots_parse.py:test_follow_revalidates_every_hop",
+        "tests/test_rules_golden.py:test_precision_recall"
+      ],
+      "remaining": "Actual provider/network TLS and timeout behavior must also be verified in the deployed environment."
+    },
+    {
+      "id": "CRL-007",
+      "status": "implemented_local",
+      "release_stage": "MVP",
+      "implementation": [
+        "sve/parse.py:extract",
+        "sve/rendering.py:render_page",
+        "sve/crawler.py:crawl"
+      ],
+      "tests": [
+        "tests/test_browser.py:test_real_renderer_compares_raw_and_inline_javascript",
+        "tests/test_browser.py:test_real_renderer_blocks_cross_host_and_private_resource_fetches"
+      ],
+      "remaining": "Optional Chromium is bounded to same-host GET resources; deploy renderer egress isolation and accept site-specific rendering coverage."
+    },
+    {
+      "id": "CRL-008",
+      "status": "implemented_local",
+      "release_stage": "MVP",
+      "implementation": [
+        "sve/politeness.py:host_lock",
+        "sve/politeness.py:PoliteFetcher",
+        "sve/jobs.py:handle_crawl",
+        "sve/jobs.py:run_one",
+        "sve/crawler.py:crawl",
+        "sve/crawler.py:discover_sitemaps"
+      ],
+      "tests": [
+        "tests/test_politeness.py:test_db_same_host_is_serialized_and_exception_releases_advisory_lock",
+        "tests/test_politeness.py:test_db_different_hosts_can_hold_locks_concurrently",
+        "tests/test_politeness.py:test_db_busy_host_requeues_without_attempt_or_network_and_runs_after_release",
+        "tests/test_politeness.py:test_db_robots_sitemap_probe_page_and_assets_share_one_delay_with_fake_clock",
+        "tests/test_politeness.py:test_retry_backoff_does_not_skip_remaining_politeness_interval",
+        "tests/test_politeness.py:test_uncertain_lock_state_discards_physical_connection_instead_of_pooling"
+      ],
+      "remaining": "Shared-PostgreSQL workers serialize same-host crawls with dedicated session locks; all GET/redirect stages honor spacing and contention does not consume attempts. Crawl/integration/model work retains separate policies, not dedicated worker pools. Sustained production capacity requires deployment measurement."
+    },
+    {
+      "id": "CRL-009",
+      "status": "implemented_local",
+      "release_stage": "MVP",
+      "implementation": [
+        "sve/findings.py:scorecard",
+        "sve/templates/run.html",
+        "sve/templates/site.html"
+      ],
+      "tests": [
+        "tests/test_rules_golden.py:test_scorecard_denominators",
+        "tests/test_performance.py:test_four_tenant_crawl_workload_and_dashboard_timings"
+      ],
+      "remaining": "Denominators reflect discovered/crawled fixture scope, not complete internet or actual index coverage."
+    },
+    {
+      "id": "CRL-010",
+      "status": "implemented_local",
+      "release_stage": "MVP",
+      "implementation": [
+        "sve/parse.py:simhash",
+        "sve/rules.py:exact_duplicates",
+        "sve/rules.py:near_duplicates"
+      ],
+      "tests": [
+        "tests/test_net_robots_parse.py:test_simhash_near_duplicate_distance",
+        "tests/test_rules_golden.py:test_precision_recall"
+      ],
+      "remaining": "Near-duplicate distance is a heuristic; no automatic merge occurs."
+    },
+    {
+      "id": "CRL-011",
+      "status": "implemented_local",
+      "release_stage": "MVP",
+      "implementation": [
+        "sve/findings.py:diff_runs",
+        "sve/findings.py:resolution_observed"
+      ],
+      "tests": [
+        "tests/test_rules_golden.py:test_recurrence_resolution_and_regression",
+        "tests/test_core_regressions.py:test_failed_recrawl_never_proves_resolution",
+        "tests/test_core_regressions.py:test_link_target_must_be_reobserved_to_resolve"
+      ],
+      "remaining": "Only comparable observed pages can prove resolution; failed or unavailable evidence is not success."
+    },
+    {
+      "id": "CRL-012",
+      "status": "implemented_local",
+      "release_stage": "MVP",
+      "implementation": [
+        "sve/net.py:resolve_public",
+        "sve/net.py:Fetcher",
+        "sve/rendering.py:render_page"
+      ],
+      "tests": [
+        "tests/test_net_robots_parse.py:test_private_ips_blocked",
+        "tests/test_net_robots_parse.py:test_fetch_pins_resolved_ip_and_keeps_host_and_sni",
+        "tests/test_browser.py:test_real_renderer_blocks_cross_host_and_private_resource_fetches"
+      ],
+      "remaining": "Production egress policy and penetration testing remain deployment controls."
+    },
+    {
+      "id": "SEO-001",
+      "status": "implemented_local",
+      "release_stage": "MVP",
+      "implementation": [
+        "sve/parse.py:robots_directives",
+        "sve/rules.py:sitemap_noindex",
+        "sve/rules.py:canonical_conflict"
+      ],
+      "tests": [
+        "tests/test_net_robots_parse.py:test_noindex_directives",
+        "tests/test_rules_golden.py:test_precision_recall"
+      ],
+      "remaining": "Crawler observations do not establish actual Google index status."
+    },
+    {
+      "id": "SEO-002",
+      "status": "implemented_local",
+      "release_stage": "MVP",
+      "implementation": [
+        "sve/rules.py:missing_title",
+        "sve/rules.py:duplicate_titles",
+        "sve/rules.py:title_length",
+        "sve/parse.py:extract",
+        "sve/web.py:page_evidence"
+      ],
+      "tests": [
+        "tests/test_rules_golden.py:test_precision_recall",
+        "tests/test_rules_golden.py:test_every_rule_has_a_golden_case",
+        "tests/test_extended_crawl.py:test_cross_format_conflicts_and_heading_review_keep_evidence"
+      ],
+      "remaining": "Missing/duplicate/length checks and title-to-visible-text lexical evidence are available. A reviewer judges semantic page-intent relevance; length is guidance, not a universal ranking rule."
+    },
+    {
+      "id": "SEO-003",
+      "status": "implemented_local",
+      "release_stage": "MVP",
+      "implementation": [
+        "sve/rules.py:missing_description",
+        "sve/rules.py:duplicate_descriptions",
+        "sve/parse.py:extract",
+        "sve/web.py:page_evidence"
+      ],
+      "tests": [
+        "tests/test_rules_golden.py:test_precision_recall",
+        "tests/test_extended_crawl.py:test_cross_format_conflicts_and_heading_review_keep_evidence"
+      ],
+      "remaining": "Missing/duplicate checks and description-to-visible-text lexical evidence support weak-relevance review. Semantic relevance requires a reviewer; supplied descriptions are not guaranteed search-result snippets."
+    },
+    {
+      "id": "SEO-004",
+      "status": "implemented_local",
+      "release_stage": "MVP",
+      "implementation": [
+        "sve/parse.py:extract",
+        "sve/rules.py:missing_h1",
+        "sve/rules.py:multiple_h1",
+        "sve/intelligence.py:validate_content",
+        "sve/web.py:page_evidence"
+      ],
+      "tests": [
+        "tests/test_rules_golden.py:test_precision_recall",
+        "tests/test_intelligence.py:test_content_success_still_requires_human_review",
+        "tests/test_extended_crawl.py:test_cross_format_conflicts_and_heading_review_keep_evidence"
+      ],
+      "remaining": "H1 patterns, captured headings and hierarchy-jump evidence support semantic structure review. An expert judges page-intent fit and valid exceptions; a single H1 is not treated as an absolute ranking law."
+    },
+    {
+      "id": "SEO-005",
+      "status": "implemented_local",
+      "release_stage": "MVP",
+      "implementation": [
+        "sve/rules.py:broken_links",
+        "sve/rules.py:orphans",
+        "sve/rules.py:deep_pages",
+        "sve/intelligence.py:internal_link_opportunities"
+      ],
+      "tests": [
+        "tests/test_rules_golden.py:test_precision_recall",
+        "tests/test_rules_golden.py:test_scorecard_denominators"
+      ],
+      "remaining": "Orphan/depth results are limited to supplied discovery and crawl scope."
+    },
+    {
+      "id": "SEO-006",
+      "status": "implemented_local",
+      "release_stage": "MVP",
+      "implementation": [
+        "sve/rules.py:canonical_bad_target",
+        "sve/rules.py:canonical_conflict",
+        "sve/parse.py:extract"
+      ],
+      "tests": [
+        "tests/test_rules_golden.py:test_precision_recall",
+        "tests/test_net_robots_parse.py:test_extract_fields"
+      ],
+      "remaining": "Fixture-based canonical/pagination exceptions require review against the real site's pagination design."
+    },
+    {
+      "id": "SEO-007",
+      "status": "implemented_local",
+      "release_stage": "MVP",
+      "implementation": [
+        "sve/rules.py:sitemap_noindex",
+        "sve/rules.py:sitemap_blocked",
+        "sve/rules.py:sitemap_non200"
+      ],
+      "tests": [
+        "tests/test_rules_golden.py:test_precision_recall",
+        "tests/test_net_robots_parse.py:test_crawl001_googlebot_blocked_rule"
+      ],
+      "remaining": "Remediation remains recommendation-only until independently approved through a supported change path."
+    },
+    {
+      "id": "SEO-008",
+      "status": "implemented_local",
+      "release_stage": "MVP",
+      "implementation": [
+        "sve/parse.py:extract",
+        "sve/structured.py:extract_inline",
+        "sve/rules.py:jsonld_invalid",
+        "sve/intelligence.py:generate_schema",
+        "sve/web.py:page_evidence",
+        "sve/structured.py:review_conflicts"
+      ],
+      "tests": [
+        "tests/test_extended_crawl.py:test_microdata_nested_properties_itemref_and_rdfa_values",
+        "tests/test_extended_crawl.py:test_inline_schema_cycles_and_bad_image_urls_are_bounded",
+        "tests/test_intelligence.py:test_schema_uses_verified_mapping_and_visible_text",
+        "tests/test_extended_crawl.py:test_cross_format_conflicts_and_heading_review_keep_evidence"
+      ],
+      "remaining": "Supported JSON-LD, bounded nested Microdata/itemref and explicit typed RDFa properties have same-identity/literal visible-content conflict review. Full RDF inference, equivalence and semantic factual validation are not claimed; reviewed evidence does not imply rich-result eligibility."
+    },
+    {
+      "id": "SEO-009",
+      "status": "implemented_local",
+      "release_stage": "MVP",
+      "implementation": [
+        "sve/rules.py:jsonld_missing_props",
+        "sve/intelligence.py:validate_schema_graph",
+        "sve/intelligence.py:generate_schema"
+      ],
+      "tests": [
+        "tests/test_rules_golden.py:test_precision_recall",
+        "tests/test_intelligence.py:test_schema_nested_facts_and_platform_checks_remain_separate"
+      ],
+      "remaining": "Supported vocabulary/platform property subsets are explicit. Complete external rich-result eligibility and actual display are not claimed."
+    },
+    {
+      "id": "SEO-010",
+      "status": "implemented_local",
+      "release_stage": "MVP",
+      "implementation": [
+        "sve/parse.py:extract",
+        "sve/assets.py:inspect_images",
+        "sve/rules.py:images_missing_alt",
+        "sve/web.py:page_evidence"
+      ],
+      "tests": [
+        "tests/test_extended_crawl.py:test_connected_discovery_retains_provenance_and_respects_no_go_paths",
+        "tests/test_extended_crawl.py:test_image_cap_and_robot_rejection",
+        "tests/test_extended_crawl.py:test_inline_schema_cycles_and_bad_image_urls_are_bounded"
+      ],
+      "remaining": "Optional same-host image transfer sampling is limited to 10 assets per crawl and 2 MB each; truncated bytes are a lower bound. Format, alt/decorative, dimensions and numbered-filename evidence guide human review, not universal quality or ranking judgments."
+    },
+    {
+      "id": "SEO-011",
+      "status": "implemented_local",
+      "release_stage": "MVP",
+      "implementation": [
+        "sve/integrations.py:fetch_metrics",
+        "docs/integrations.md"
+      ],
+      "tests": [
+        "tests/test_integrations.py:test_missing_pagespeed_data_is_not_invented"
+      ],
+      "remaining": "Configure authorized PageSpeed/field data and reconcile real devices/windows; no unavailable CWV values are fabricated."
+    },
+    {
+      "id": "SEO-012",
+      "status": "implemented_local",
+      "release_stage": "MVP",
+      "implementation": [
+        "sve/rules.py:missing_viewport",
+        "sve/rendering.py:render_page"
+      ],
+      "tests": [
+        "tests/test_browser.py:test_chromium_desktop_mobile_labels_skip_link_and_layout",
+        "tests/test_browser.py:test_real_renderer_compares_raw_and_inline_javascript"
+      ],
+      "remaining": "Chromium at stated viewports is a limited method, not full device/browser coverage."
+    },
+    {
+      "id": "SEO-013",
+      "status": "implemented_local",
+      "release_stage": "MVP",
+      "implementation": [
+        "sve/rules.py:no_https_redirect",
+        "sve/rules.py:mixed_content",
+        "sve/net.py:Fetcher"
+      ],
+      "tests": [
+        "tests/test_rules_golden.py:test_precision_recall",
+        "tests/test_net_robots_parse.py:test_fetch_pins_resolved_ip_and_keeps_host_and_sni"
+      ],
+      "remaining": "Live certificate/HTTPS deployment and trusted proxy settings require environment-specific verification."
+    },
+    {
+      "id": "SEO-014",
+      "status": "implemented_local",
+      "release_stage": "MVP",
+      "implementation": [
+        "sve/rules.py:hreflang_valid",
+        "sve/rules.py:hreflang_invalid",
+        "sve/rules.py:hreflang_return"
+      ],
+      "tests": [
+        "tests/test_net_robots_parse.py:test_hreflang_codes",
+        "tests/test_rules_golden.py:test_precision_recall"
+      ],
+      "remaining": "Ronak must approve actual language/region/canonical exceptions and multilingual content intent."
+    },
+    {
+      "id": "SEO-015",
+      "status": "implemented_local",
+      "release_stage": "MVP",
+      "implementation": [
+        "sve/rendering.py:render_page",
+        "sve/rules.py:js_dependent"
+      ],
+      "tests": [
+        "tests/test_browser.py:test_real_renderer_compares_raw_and_inline_javascript",
+        "tests/test_rules_golden.py:test_precision_recall"
+      ],
+      "remaining": "Same-host bounded rendering excludes third-party resources and is unavailable when the optional browser is absent."
+    },
+    {
+      "id": "SEO-016",
+      "status": "implemented_local",
+      "release_stage": "MVP",
+      "implementation": [
+        "sve/rules.py:thin_content",
+        "sve/rules.py:soft_404"
+      ],
+      "tests": [
+        "tests/test_rules_golden.py:test_precision_recall"
+      ],
+      "remaining": "Suspected thin/soft-404 signals are heuristics and require evidence review before any action."
+    },
+    {
+      "id": "SEO-017",
+      "status": "implemented_local",
+      "release_stage": "MVP",
+      "implementation": [
+        "sve/findings.py:score",
+        "sve/findings.py:fingerprint",
+        "sve/findings.py:upsert_findings"
+      ],
+      "tests": [
+        "tests/test_rules_golden.py:test_finding_evidence_contract",
+        "tests/test_rules_golden.py:test_triage_status_survives_recrawl"
+      ],
+      "remaining": "Impact/effort weights need domain approval and are not predicted ranking outcomes."
+    },
+    {
+      "id": "AEO-010",
+      "status": "implemented_local",
+      "release_stage": "MVP",
+      "implementation": [
+        "sve/rules.py:ai_crawlers_blocked",
+        "sve/bot_probes.py:collect",
+        "sve/bot_probes.py:run_probe",
+        "sve/bot_probes.py:history",
+        "sve/templates/bot_probes.html",
+        "docs/coverage.md"
+      ],
+      "tests": [
+        "tests/test_bot_probes.py:test_comparison_records_status_noindex_canonical_and_simulation_limits",
+        "tests/test_bot_probes.py:test_denied_or_excessive_delay_token_is_never_requested",
+        "tests/test_bot_probes.py:test_private_destinations_and_redirects_never_reach_transport",
+        "tests/test_bot_probes.py:test_role_verification_pause_and_host_lock_gate_before_network",
+        "tests/test_bot_probes.py:test_audit_evidence_cooldown_and_tenant_scope",
+        "tests/test_bot_probes.py:test_web_api_read_does_not_probe_and_csrf_is_required"
+      ],
+      "remaining": "Bounded, authorized homepage comparisons use three documented simulated User-Agent tokens plus an application baseline, respect robots/host budgets and retain audit evidence. Simulations do not use verified provider IPs; actual crawler/CDN behavior, indexing, inclusion, citation and training use cannot be inferred."
+    },
+    {
+      "id": "AEO-011",
+      "status": "implemented_local",
+      "release_stage": "MVP",
+      "implementation": [
+        "sve/readiness.py:observe_page",
+        "sve/readiness.py:observe_draft",
+        "sve/readiness.py:RUBRIC",
+        "sve/parse.py:extract",
+        "sve/intelligence.py:build_brief",
+        "sve/intelligence.py:validate_content",
+        "sve/intelligence.py:review_asset",
+        "sve/templates/_answer_readiness.html",
+        "sve/templates/studio.html"
+      ],
+      "tests": [
+        "tests/test_readiness.py:test_page_readiness_keeps_evidence_separate_from_semantic_acceptance",
+        "tests/test_readiness.py:test_missing_or_adversarial_readiness_signals_never_imply_failure_or_approval",
+        "tests/test_readiness.py:test_draft_readiness_reports_definitions_byline_dates_and_explicit_review",
+        "tests/test_readiness.py:test_editorial_approval_requires_explicit_answer_rubric",
+        "tests/test_readiness.py:test_crawled_readiness_evidence_ui_is_escaped"
+      ],
+      "remaining": "Bounded crawled/draft evidence covers answer openings, headings, definitions, source links, declared authorship/dates and context; explicit editorial decisions are mandatory. Semantic usefulness, genuine expertise, date validity and domain-specific acceptance remain human judgments, never an inferred score or citation guarantee."
+    },
+    {
+      "id": "AEO-012",
+      "status": "implemented_local",
+      "release_stage": "MVP",
+      "implementation": [
+        "sve/intelligence.py:save_brand",
+        "sve/intelligence.py:compare_entity"
+      ],
+      "tests": [
+        "tests/test_intelligence.py:test_entity_comparison_retains_conflicting_source",
+        "tests/test_studio.py:test_studio_named_forms_and_csrf"
+      ],
+      "remaining": "Only approved/authorized supplied observations are compared; review source reliability and freshness for actual client facts."
+    },
+    {
+      "id": "SEC-001",
+      "status": "human_review",
+      "release_stage": "MVP",
+      "implementation": [
+        "docs/security.md",
+        "sve/net.py",
+        "sve/tenancy.py",
+        "sve/main.py:CSP"
+      ],
+      "tests": [
+        "tests/test_security.py:test_cross_tenant_api_access_is_404",
+        "tests/test_security.py:test_crawled_content_is_escaped",
+        "tests/test_net_robots_parse.py:test_private_ips_blocked"
+      ],
+      "remaining": "Security owner must review the documented threat model and deployed trust boundaries."
+    },
+    {
+      "id": "SEC-002",
+      "status": "live_gate",
+      "release_stage": "MVP",
+      "implementation": [
+        "sve/integrations.py:encrypt_credentials",
+        "sve/logs.py",
+        "docs/security.md",
+        "docs/runbooks.md"
+      ],
+      "tests": [
+        "tests/test_integrations.py:test_secret_encryption_is_tenant_bound",
+        "tests/test_logging.py:test_json_formatter_redacts_messages_exceptions_context_and_stack"
+      ],
+      "remaining": "Application encryption/redaction exist; production TLS, disk/backup encryption, key vault and rotation require actual deployment evidence."
+    },
+    {
+      "id": "SEC-003",
+      "status": "implemented_local",
+      "release_stage": "MVP",
+      "implementation": [
+        "sve/main.py:CSP",
+        "sve/templates/base.html",
+        "sve/execution.py:validate_change"
+      ],
+      "tests": [
+        "tests/test_security.py:test_crawled_content_is_escaped",
+        "tests/test_security.py:test_dashboard_post_requires_csrf",
+        "tests/test_execution.py:test_content_preflight_blocks_active_hidden_and_index_markup"
+      ],
+      "remaining": "Review newly introduced template/adapter surfaces and run independent security assessment before production."
+    },
+    {
+      "id": "SEC-004",
+      "status": "implemented_local",
+      "release_stage": "MVP",
+      "implementation": [
+        "sve/net.py:Fetcher",
+        "sve/integrations.py:AdapterHTTP",
+        "sve/rendering.py:render_page"
+      ],
+      "tests": [
+        "tests/test_net_robots_parse.py:test_follow_revalidates_every_hop",
+        "tests/test_integrations.py:test_provider_http_rejects_private_and_redirect_targets",
+        "tests/test_browser.py:test_real_renderer_blocks_cross_host_and_private_resource_fetches"
+      ],
+      "remaining": "Independent penetration testing and network egress enforcement remain external acceptance."
+    },
+    {
+      "id": "SEC-005",
+      "status": "implemented_local",
+      "release_stage": "MVP",
+      "implementation": [
+        "sve/limits.py:RequestGuardMiddleware",
+        "sve/limits.py:IPWindowLimiter",
+        "sve/auth.py:_throttle",
+        "sve/tenancy.py:request_crawl",
+        "sve/intelligence.py:run_model",
+        "sve/execution.py:capture_lead"
+      ],
+      "tests": [
+        "tests/test_limits.py:test_global_limit_counts_all_routes_and_cannot_be_changed_by_tenant_or_forwarded_headers",
+        "tests/test_limits.py:test_sensitive_route_buckets",
+        "tests/test_limits.py:test_declared_length_cannot_bypass_actual_byte_count",
+        "tests/test_intelligence.py:test_model_reservation_fallback_usage_and_budget"
+      ],
+      "remaining": "Bounded body reads, peer-IP request limits and sensitive-route budgets protect local entry points alongside tenant quotas. Distributed ingress limits and trusted proxy configuration require the selected deployment to be reviewed."
+    },
+    {
+      "id": "SEC-006",
+      "status": "human_review",
+      "release_stage": "MVP",
+      "implementation": [
+        "docs/security.md",
+        "sve/jobs.py:handle_maintenance",
+        "sve/execution.py:handle_commercial_maintenance"
+      ],
+      "tests": [
+        "tests/test_execution.py:test_capture_requires_consent_and_permitted_source",
+        "tests/test_export.py:test_workspace_deletion_cascades_workflow_rows_and_preserves_other_tenant_and_user"
+      ],
+      "remaining": "Legal operator must finalize jurisdiction-specific privacy notice, lawful bases, rights and backup/derived-store retention."
+    },
+    {
+      "id": "SEC-007",
+      "status": "implemented_local",
+      "release_stage": "MVP",
+      "implementation": [
+        "sve/tenancy.py:create_site",
+        "sve/execution.py:approve_change",
+        "sve/execution.py:save_lead_policy",
+        "sve/intelligence.py:run_model"
+      ],
+      "tests": [
+        "tests/test_execution.py:test_capture_requires_consent_and_permitted_source",
+        "tests/test_execution.py:test_publish_requires_draft_preview_and_independent_approval",
+        "tests/test_intelligence.py:test_no_hosted_or_sensitive_model_calls_without_opt_in"
+      ],
+      "remaining": "Actual account/site/data authorization must be collected from the responsible customer before live activation."
+    },
+    {
+      "id": "SEC-008",
+      "status": "live_gate",
+      "release_stage": "MVP",
+      "implementation": [
+        "docs/runbooks.md",
+        "tests/test_recovery.py"
+      ],
+      "tests": [
+        "tests/test_recovery.py:test_backup_restore_preserves_evidence_and_rls"
+      ],
+      "remaining": "Local archive/restore is tested; encrypted off-host backups, measured production RPO/RTO and a deployed recovery drill remain."
+    },
+    {
+      "id": "SEC-009",
+      "status": "partial",
+      "release_stage": "MVP",
+      "implementation": [
+        ".github/workflows/ci.yml",
+        "uv.lock",
+        "docs/security.md",
+        ".gitleaks.toml"
+      ],
+      "tests": [
+        "tests/test_logging.py:test_configure_sanitizes_existing_uvicorn_access_handler_and_httpx"
+      ],
+      "remaining": "Local dependency advisory and Gitleaks source scans passed. CI has pinned Trivy image and repository scans; Docker/image scanning and execution of the hosted pipeline remain unverified on this machine. Review actual pipeline findings and remediation before release."
+    },
+    {
+      "id": "SEC-010",
+      "status": "implemented_local",
+      "release_stage": "MVP",
+      "implementation": [
+        "sve/audit.py:record",
+        "sve/audit.py:verify_chain",
+        "sve/logs.py"
+      ],
+      "tests": [
+        "tests/test_security.py:test_audit_log_is_append_only_and_chain_verifies",
+        "tests/test_security.py:test_audit_tamper_detection",
+        "tests/test_logging.py:test_free_form_secret_redaction"
+      ],
+      "remaining": "DBA control and off-host immutable storage are deployment trust boundaries; app users cannot mutate audit records."
+    },
+    {
+      "id": "SEC-011",
+      "status": "human_review",
+      "release_stage": "MVP",
+      "implementation": [
+        "docs/security.md",
+        "docs/domain-input.md"
+      ],
+      "tests": [
+        "tests/test_operations.py:test_requirements_are_complete_and_not_auto_accepted"
+      ],
+      "remaining": "Hosting region/subprocessor/cross-border register requires actual operator and legal decisions; no hosted region is invented."
+    },
+    {
+      "id": "TST-001",
+      "status": "implemented_local",
+      "release_stage": "MVP",
+      "implementation": [
+        "tests/test_net_robots_parse.py",
+        "tests/test_rules_golden.py",
+        "tests/test_intelligence.py",
+        "tests/test_integrations.py"
+      ],
+      "tests": [
+        "tests/test_net_robots_parse.py:test_normalize",
+        "tests/test_rules_golden.py:test_every_rule_has_a_golden_case",
+        "tests/test_integrations.py:test_ctr_and_position_are_weighted_not_means"
+      ],
+      "remaining": "Tests cover implemented contracts; new behavior requires representative regression fixtures."
+    },
+    {
+      "id": "TST-002",
+      "status": "implemented_local",
+      "release_stage": "MVP",
+      "implementation": [
+        "tests/conftest.py",
+        "tests/test_execution.py",
+        "tests/test_integrations.py",
+        "tests/test_intelligence.py"
+      ],
+      "tests": [
+        "tests/test_execution.py:test_mismatch_restores_snapshot_and_pauses_site",
+        "tests/test_integrations.py:test_db_sync_is_idempotent_source_backed_and_credentials_never_exported",
+        "tests/test_intelligence.py:test_provider_adapter_has_no_tools_and_parses_usage"
+      ],
+      "remaining": "Provider transports are mocked locally; real authorized sandbox credentials and reconciliation remain external."
+    },
+    {
+      "id": "TST-003",
+      "status": "implemented_local",
+      "release_stage": "MVP",
+      "implementation": [
+        "tests/test_studio.py",
+        "tests/test_workspaces.py",
+        "tests/test_integrations.py",
+        "tests/test_browser.py",
+        "tests/test_end_to_end.py"
+      ],
+      "tests": [
+        "tests/test_studio.py:test_studio_named_forms_and_csrf",
+        "tests/test_workspaces.py:test_managed_task_journey_and_csrf",
+        "tests/test_integrations.py:test_db_measurement_ui_connection_reporting_journey",
+        "tests/test_end_to_end.py:test_signup_to_verified_wordpress_change_and_dashboard"
+      ],
+      "remaining": "Joined fixture-backed signup, ownership verification, crawl, finding/recommendation, independent approval, WordPress adapter write, public verification, automatic recrawl and dashboard resolution pass. The same journey on a consenting real client installation remains a live pilot gate."
+    },
+    {
+      "id": "TST-004",
+      "status": "implemented_local",
+      "release_stage": "MVP",
+      "implementation": [
+        "tests/fixtures/sites.py",
+        "tests/test_browser.py",
+        "tests/test_performance.py",
+        "tests/fixtures/vertical_sites.py"
+      ],
+      "tests": [
+        "tests/test_rules_golden.py:test_precision_recall",
+        "tests/test_browser.py:test_real_renderer_compares_raw_and_inline_javascript",
+        "tests/test_browser.py:test_real_renderer_blocks_cross_host_and_private_resource_fetches",
+        "tests/test_fixture_variants.py:test_vertical_gold_findings_are_exact_and_complete"
+      ],
+      "remaining": "Deterministic clean/broken/JS/multilingual/product/local/ecommerce/adversarial and 501-page site fixtures have expected findings; representative real-client niche datasets and domain approval remain separate human acceptance."
+    },
+    {
+      "id": "TST-005",
+      "status": "human_review",
+      "release_stage": "MVP",
+      "implementation": [
+        "tests/test_rules_golden.py",
+        "docs/domain-input.md"
+      ],
+      "tests": [
+        "tests/test_rules_golden.py:test_precision_recall",
+        "tests/test_rules_golden.py:test_every_rule_has_a_golden_case"
+      ],
+      "remaining": "Synthetic fixture precision/recall is measured; Ronak must accept per-rule thresholds and real labelled examples before release."
+    },
+    {
+      "id": "TST-006",
+      "status": "implemented_local",
+      "release_stage": "MVP",
+      "implementation": [
+        "sve/intelligence.py:validate_content",
+        "sve/intelligence.py:validate_model_output"
+      ],
+      "tests": [
+        "tests/test_intelligence.py:test_content_detects_unsupported_claims_and_brand_violations",
+        "tests/test_intelligence.py:test_content_duplicate_check_requires_editorial_action",
+        "tests/test_intelligence.py:test_model_unknown_claim_goes_to_review"
+      ],
+      "remaining": "Domain-labelled semantic factuality acceptance is separate from deterministic source/contract checks."
+    },
+    {
+      "id": "TST-007",
+      "status": "human_review",
+      "release_stage": "MVP",
+      "implementation": [
+        "sve/integrations.py:summarize_observations",
+        "sve/integrations.py:extract_answer",
+        "docs/domain-input.md"
+      ],
+      "tests": [
+        "tests/test_integrations.py:test_visibility_denominators_and_repeatability_use_successful_answers",
+        "tests/test_integrations.py:test_mentions_citations_references_and_recommendations_are_distinct"
+      ],
+      "remaining": "Repeated captured observations are tested; permitted live resampling and manually labelled extraction acceptance remain."
+    },
+    {
+      "id": "TST-008",
+      "status": "implemented_local",
+      "release_stage": "MVP",
+      "implementation": [
+        "tests/test_security.py",
+        "tests/test_operations.py",
+        "tests/test_export.py",
+        "tests/test_execution.py"
+      ],
+      "tests": [
+        "tests/test_security.py:test_unauthenticated_and_bad_tokens",
+        "tests/test_operations.py:test_all_workflow_tables_have_forced_rls",
+        "tests/test_execution.py:test_revoked_approver_cannot_authorize_queued_write"
+      ],
+      "remaining": "Independent security/penetration review still required for the deployed topology."
+    },
+    {
+      "id": "TST-009",
+      "status": "implemented_local",
+      "release_stage": "MVP",
+      "implementation": [
+        "sve/jobs.py:run_one",
+        "tests/test_execution.py",
+        "tests/test_integrations.py",
+        "tests/test_intelligence.py"
+      ],
+      "tests": [
+        "tests/test_execution.py:test_worker_recovery_after_write_marker_needs_reconciliation",
+        "tests/test_execution.py:test_failed_rollback_stops_writes",
+        "tests/test_intelligence.py:test_provider_outage_and_refusal_are_explicit"
+      ],
+      "remaining": "Local failure injection uses fixtures; actual service/queue/network outage drills require staging."
+    },
+    {
+      "id": "TST-010",
+      "status": "implemented_local",
+      "release_stage": "MVP",
+      "implementation": [
+        "tests/test_performance.py",
+        "sve/intelligence.py:run_model"
+      ],
+      "tests": [
+        "tests/test_performance.py:test_four_tenant_crawl_workload_and_dashboard_timings",
+        "tests/test_intelligence.py:test_model_reservation_fallback_usage_and_budget"
+      ],
+      "remaining": "Measured four-tenant fixture/80 dashboard baseline is not sustained production capacity; real model workload cost remains setup-dependent."
+    },
+    {
+      "id": "TST-011",
+      "status": "implemented_local",
+      "release_stage": "MVP",
+      "implementation": [
+        "tests/test_browser.py",
+        "sve/static/app.css"
+      ],
+      "tests": [
+        "tests/test_browser.py:test_chromium_desktop_mobile_labels_skip_link_and_layout",
+        "tests/test_browser.py:test_theme_text_placeholder_status_button_and_control_contrast"
+      ],
+      "remaining": "Three installed engines (Chromium, Firefox, Windows WebKit), desktop/mobile viewports and light/dark themes have measured labels, authored contrast, responsive and focus checks. Chromium/Firefox exercise sequential forward/reverse keyboard navigation; Windows WebKit link-tab limitation is explicitly recorded. Manual screen-reader/native-control and actual device acceptance remain; no WCAG certification."
+    },
+    {
+      "id": "TST-012",
+      "status": "implemented_local",
+      "release_stage": "MVP",
+      "implementation": [
+        "scripts/check_requirements.py",
+        "sve/operations.py:release_review",
+        "docs/release-gates.json"
+      ],
+      "tests": [
+        "tests/test_operations.py:test_requirements_are_complete_and_not_auto_accepted",
+        "tests/test_execution.py:test_production_policy_needs_recorded_pilot_evidence"
+      ],
+      "remaining": "Local traceability never grants release approval; explicit named owner evidence and safety gates remain mandatory."
+    },
+    {
+      "id": "TST-013",
+      "status": "live_gate",
+      "release_stage": "MVP",
+      "implementation": [
+        "docs/runbooks.md",
+        "tests/test_recovery.py",
+        "tests/test_execution.py"
+      ],
+      "tests": [
+        "tests/test_recovery.py:test_backup_restore_preserves_evidence_and_rls",
+        "tests/test_execution.py:test_mismatch_restores_snapshot_and_pauses_site"
+      ],
+      "remaining": "Local migrated DB/restore and mocked CMS rollback pass; actual staging deployment and independent approval have not occurred."
+    },
+    {
+      "id": "TST-014",
+      "status": "implemented_local",
+      "release_stage": "MVP",
+      "implementation": [
+        "sve/operations.py:create_incident",
+        "sve/operations.py:resolve_incident",
+        "docs/runbooks.md"
+      ],
+      "tests": [
+        "tests/test_operations.py:test_p0_incident_pauses_and_resolution_does_not_resume"
+      ],
+      "remaining": "Staffed response targets, real defect reproduction/retest and customer escalation owners must be adopted operationally."
+    },
+    {
+      "id": "OPS-001",
+      "status": "implemented_local",
+      "release_stage": "MVP",
+      "implementation": [
+        "sve/logs.py",
+        "sve/main.py:create_app",
+        "sve/jobs.py:run_one"
+      ],
+      "tests": [
+        "tests/test_logging.py:test_json_formatter_redacts_messages_exceptions_context_and_stack",
+        "tests/test_logging.py:test_configure_sanitizes_existing_uvicorn_access_handler_and_httpx"
+      ],
+      "remaining": "External log collection, access policy and retention require deployment configuration."
+    },
+    {
+      "id": "OPS-002",
+      "status": "implemented_local",
+      "release_stage": "MVP",
+      "implementation": [
+        "sve/operations.py:health_summary",
+        "sve/operations.py:operating_window",
+        "sve/operations.py:quota_numbers",
+        "sve/logs.py:http_snapshot",
+        "sve/templates/_operations_health.html"
+      ],
+      "tests": [
+        "tests/test_operational_summary.py:test_operational_window_is_scoped_and_keeps_unknown_quota_and_estimates_distinct",
+        "tests/test_operational_summary.py:test_quota_values_preserve_only_bounded_finite_numeric_counters",
+        "tests/test_operational_summary.py:test_operational_ui_renders_named_summary_and_absence",
+        "tests/test_operations.py:test_p0_incident_pauses_and_resolution_does_not_resume"
+      ],
+      "remaining": "Local monitoring combines per-kind job errors, crawl/model outcomes, queue age, scoped usage estimates and last reported numeric provider quotas with windows/denominators/staleness. HTTP aggregates cover one process; distributed sinks, alert delivery and production SLO thresholds require deployment setup and review."
+    },
+    {
+      "id": "OPS-003",
+      "status": "implemented_local",
+      "release_stage": "MVP",
+      "implementation": [
+        "sve/jobs.py:run_one",
+        "sve/jobs.py:claim",
+        "sve/models.py:Job"
+      ],
+      "tests": [
+        "tests/test_performance.py:test_four_tenant_crawl_workload_and_dashboard_timings",
+        "tests/test_core_regressions.py:test_schedule_changes_replace_pending_jobs",
+        "tests/test_execution.py:test_worker_recovery_after_write_marker_needs_reconciliation"
+      ],
+      "remaining": "Production lease duration, worker count and recovery latency need operational load acceptance."
+    },
+    {
+      "id": "OPS-004",
+      "status": "live_gate",
+      "release_stage": "MVP",
+      "implementation": [
+        "docs/runbooks.md",
+        "sve/integrations.py:check_alerts",
+        "sve/execution.py:handle_deliver_outbox"
+      ],
+      "tests": [
+        "tests/test_integrations.py:test_db_traffic_alerts_require_comparable_windows_and_deduplicate",
+        "tests/test_execution.py:test_unconfigured_delivery_is_blocked_not_falsely_sent"
+      ],
+      "remaining": "Configure actual alert channel/on-call routing and perform a delivery drill; local records are not delivered alerts."
+    },
+    {
+      "id": "OPS-005",
+      "status": "implemented_local",
+      "release_stage": "MVP",
+      "implementation": [
+        "sve/intelligence.py:run_model",
+        "sve/execution.py:policy_errors",
+        "sve/tenancy.py:request_crawl"
+      ],
+      "tests": [
+        "tests/test_intelligence.py:test_model_reservation_fallback_usage_and_budget",
+        "tests/test_execution.py:test_canary_and_daily_budget_are_enforced"
+      ],
+      "remaining": "Actual global budget, rate cards and threshold/on-call policy must be configured; model calls default disabled."
+    },
+    {
+      "id": "OPS-006",
+      "status": "live_gate",
+      "release_stage": "MVP",
+      "implementation": [
+        "tests/test_recovery.py",
+        "docs/runbooks.md"
+      ],
+      "tests": [
+        "tests/test_recovery.py:test_backup_restore_preserves_evidence_and_rls"
+      ],
+      "remaining": "Local real pg_dump/pg_restore test passes. Production encrypted archive, all tenant counts, encryption keys and measured recovery objectives require drill evidence."
+    },
+    {
+      "id": "OPS-007",
+      "status": "human_review",
+      "release_stage": "MVP",
+      "implementation": [
+        "sve/operations.py:create_incident",
+        "sve/operations.py:resolve_incident",
+        "docs/runbooks.md"
+      ],
+      "tests": [
+        "tests/test_operations.py:test_p0_incident_pauses_and_resolution_does_not_resume"
+      ],
+      "remaining": "Actual incident staffing, customer communication authority and post-incident follow-up require named operators."
+    },
+    {
+      "id": "DOC-001",
+      "status": "human_review",
+      "release_stage": "MVP",
+      "implementation": [
+        "docs/runbooks.md",
+        "docs/architecture.md",
+        "scripts/run_local.py"
+      ],
+      "tests": [
+        "tests/test_recovery.py:test_backup_restore_preserves_evidence_and_rls",
+        "tests/test_operations.py:test_requirements_are_complete_and_not_auto_accepted"
+      ],
+      "remaining": "Technical lead must review the runbooks for the selected hosting/provider deployment."
+    },
+    {
+      "id": "DOC-002",
+      "status": "implemented_local",
+      "release_stage": "MVP",
+      "implementation": [
+        "sve/main.py:create_app",
+        "sve/api.py",
+        "sve/intelligence_api.py",
+        "sve/integrations_api.py",
+        "sve/execution_api.py",
+        "docs/architecture.md"
+      ],
+      "tests": [
+        "tests/test_integrations.py:test_db_cross_tenant_connection_access_and_site_scope",
+        "tests/test_execution.py:test_change_idempotency_rejects_different_content"
+      ],
+      "remaining": "OpenAPI is generated from typed routes; actual third-party contract compatibility still requires sandbox/live acceptance."
+    },
+    {
+      "id": "DOC-003",
+      "status": "human_review",
+      "release_stage": "MVP",
+      "implementation": [
+        "sve/rules.py:catalogue",
+        "tests/fixtures/sites.py",
+        "docs/domain-input.md",
+        "docs/source-register.md"
+      ],
+      "tests": [
+        "tests/test_rules_golden.py:test_every_rule_has_a_golden_case",
+        "tests/test_rules_golden.py:test_finding_evidence_contract"
+      ],
+      "remaining": "Ronak must review and own rule intent, thresholds, exceptions, version changes and real gold examples."
+    },
+    {
+      "id": "DOC-004",
+      "status": "human_review",
+      "release_stage": "MVP",
+      "implementation": [
+        "sve/templates/help.html",
+        "docs/intelligence.md",
+        "docs/integrations.md",
+        "docs/execution.md"
+      ],
+      "tests": [
+        "tests/test_integrations.py:test_pdf_report_is_parseable_and_contains_missing_data_disclosure",
+        "tests/test_browser.py:test_chromium_desktop_mobile_labels_skip_link_and_layout"
+      ],
+      "remaining": "Product/domain owner must review user help and source/model limits for the chosen customer offering."
+    },
+    {
+      "id": "DOC-005",
+      "status": "human_review",
+      "release_stage": "MVP",
+      "implementation": [
+        "docs/domain-input.md",
+        "docs/architecture.md",
+        "docs/release-gates.json"
+      ],
+      "tests": [
+        "tests/test_operations.py:test_requirements_are_complete_and_not_auto_accepted"
+      ],
+      "remaining": "Ronak/developer walkthroughs, recorded examples and reverse demonstration have not occurred; record actual attendees/date/evidence."
+    },
+    {
+      "id": "DOC-006",
+      "status": "live_gate",
+      "release_stage": "MVP",
+      "implementation": [
+        "scripts/check_requirements.py",
+        "sve/operations.py:record_acceptance",
+        "docs/release-gates.json"
+      ],
+      "tests": [
+        "tests/test_operations.py:test_requirements_are_complete_and_not_auto_accepted",
+        "tests/test_requirements.py:test_release_requires_explicit_owner_evidence",
+        "tests/test_requirements.py:test_release_rejects_failed_or_empty_junit"
+      ],
+      "remaining": "Named product, engineering, domain, QA, security and operations approval with evidence is required; no sign-offs have been fabricated."
+    }
+  ]
+}

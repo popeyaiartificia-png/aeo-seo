@@ -1,0 +1,8 @@
+{% extends "base.html" %}{% block title %}Two-factor{% endblock %}
+{% block content %}
+<section class="narrow card auth-card"><p class="eyebrow">Secure sign-in</p><h1>Authentication code</h1>
+<p class="page-intro">Open your authenticator app and enter the current code for this account.</p>
+<form method="post" action="/mfa"><input type="hidden" name="csrf" value="{{ form_csrf }}">
+<label>6-digit code from your authenticator app <input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]{6,7}" required></label>
+<button>Verify</button></form></section>
+{% endblock %}

@@ -1,0 +1,80 @@
+{% extends "base.html" %}{% from "_macros.html" import counts, sev, state %}{% from "_charts.html" import spark, area, hbar %}{% block title %}{{ ctx.tenant.name }}{% endblock %}
+{% block content %}
+{% set root = '/t/' ~ ctx.tenant.id %}
+{% if paused %}<p class="error" role="alert">Website audits are paused ({{ paused.scope }}): {{ paused.reason }}</p>{% endif %}
+{% if dash and dash.demo %}<p class="demo-ribbon" role="note"><strong>Demo workspace</strong> · Figures on this page come from sample data loaded for demonstration.</p>{% endif %}
+
+<header class="overview-head">
+  <div>
+    <p class="eyebrow">{{ ctx.tenant.name }} · {{ t('Overview') }}</p>
+    <h1>{% if not sites %}Start with one website{% elif attention %}{{ attention|length }} issue{{ '' if attention|length == 1 else 's' }} need{{ 's' if attention|length == 1 else '' }} a decision{% else %}Nothing urgent is open{% endif %}</h1>
+    <p>{% if sites %}Urgent findings across your websites, fixes waiting to be verified, and how each site and AI answer engine is trending.{% else %}Add a website and verify you own it. We audit its public pages, record evidence for every finding, and track how search and AI answer engines describe you.{% endif %}</p>
+  </div>
+  <div class="actions">
+    {% if ctx.can('site.manage') %}<a class="button" href="{{ root }}/sites/new">{{ t('Add website') }}</a>{% endif %}
+    <a class="button secondary" href="{{ root }}/features">{{ t('All features') }}</a>
+  </div>
+</header>
+
+{% if not sites %}
+<section class="card empty-state"><h2>Your first audit, in three steps</h2><ol class="step-list"><li><strong>Add the website</strong> and a few business details.</li><li><strong>Verify ownership</strong> with a DNS record, meta tag or file, so audits can run.</li><li><strong>Open the evidence</strong> for each finding, fix it, then re-audit to verify.</li></ol>
+{% if ctx.can('site.manage') %}<div class="actions"><a class="button" href="{{ root }}/sites/new">{{ t('Add website') }}</a></div>{% endif %}</section>
+{% else %}
+<dl class="ledger-strip">
+  <div><dt>Technical health</dt><dd>{{ dash.avg_health if dash.avg_health is not none else '—' }}{% if dash.avg_health is not none %}<small>%</small>{% endif %}</dd><p>{{ dash.audited }} of {{ sites|length }} website{{ '' if sites|length == 1 else 's' }} audited</p>{{ spark(dash.trend|map(attribute=1)|list, 'k1', 110, 30) }}</div>
+  <div><dt>Open issues</dt><dd>{{ dash.open_total }}</dd><p>{{ dash.urgent }} critical or high</p></div>
+  <div><dt>AI answer mentions</dt><dd>{{ dash.ai_mention_avg if dash.ai_mention_avg is not none else '—' }}{% if dash.ai_mention_avg is not none %}<small>%</small>{% endif %}</dd><p>{% if dash.engines %}Across {{ dash.engines|length }} engine{{ '' if dash.engines|length == 1 else 's' }}{% else %}<a href="{{ root }}/features/answer-runs">Start tracking</a>{% endif %}</p></div>
+  <div><dt>Google clicks · 28d</dt><dd>{{ '{:,}'.format(dash.clicks_total) if dash.clicks else '—' }}</dd><p>{% if dash.clicks %}Search Console{% else %}<a href="{{ root }}/measurements?area=connections">Connect Search Console</a>{% endif %}</p>{{ spark(dash.clicks|map(attribute=1)|list, 'k4', 110, 30) }}</div>
+  <div><dt>AI assistant visits · 28d</dt><dd>{{ '{:,}'.format(dash.ai_visits_total) if dash.ai_visits else '—' }}</dd><p>{% if dash.ai_visits %}From GA4 referrals{% else %}<a href="{{ root }}/features/ai-referrals">Measure with GA4</a>{% endif %}</p></div>
+</dl>
+
+<div class="decide">
+  <section class="card attn-card" aria-labelledby="attn-h">
+    <div class="chart-title"><h2 id="attn-h">{{ t('Needs attention') }}</h2><span>Open critical and high findings, highest priority first</span></div>
+    {% if attention %}<ul class="queue">{% for x in attention %}
+      <li><span class="q-prio" title="Priority score">{{ x.priority }}</span><a class="q-title" href="{{ root }}/sites/{{ x.site_id }}/findings?sel={{ x.id }}">{{ x.title }}</a>{{ sev(x.severity) }}
+        <span class="q-meta">{{ site_names.get(x.site_id, '') }} · {{ x.rule_id }} · {{ x.target|path|truncate(60) }}</span></li>{% endfor %}</ul>
+    {% else %}<p class="muted">No critical or high findings are open. Lower-severity work is listed in each website's audit.</p>{% endif %}
+  </section>
+  <section class="card verify-card" aria-labelledby="ver-h">
+    <div class="chart-title"><h2 id="ver-h">Waiting for fix verification</h2><span>Marked in progress</span></div>
+    {% if verifying %}<ul class="queue">{% for x in verifying %}
+      <li><span class="q-prio">{{ x.priority }}</span><a class="q-title" href="{{ root }}/sites/{{ x.site_id }}/findings?status=in_progress&amp;sel={{ x.id }}">{{ x.title }}</a>
+        {% if ctx.can('crawl.run') %}<form method="post" action="{{ root }}/sites/{{ x.site_id }}/crawl"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="verify" aria-label="Re-audit {{ site_names.get(x.site_id, 'website') }} to verify {{ x.title }}">{{ t('Verify fix') }}</button></form>{% else %}<span></span>{% endif %}
+        <span class="q-meta">{{ site_names.get(x.site_id, '') }} · {{ x.rule_id }}</span></li>{% endfor %}</ul>
+      <p class="field-help">Verifying re-audits the website. A finding becomes resolved only when every affected URL passes.</p>
+    {% else %}<p class="muted">When someone marks a finding "in progress", it waits here until a re-audit confirms the fix.</p>{% endif %}
+  </section>
+</div>
+
+<section class="card" aria-labelledby="sites-h">
+  <div class="chart-title"><h2 id="sites-h">Your websites</h2><span>Open a website for its audit and evidence</span></div>
+  <div class="table" role="region" tabindex="0" aria-label="Websites"><table class="site-ledger">
+  <thead><tr><th scope="col">Website</th><th scope="col">Health</th><th scope="col">Open findings</th><th scope="col">Ownership</th><th scope="col">Last audit</th></tr></thead>
+  <tbody>{% for s in sites %}{% set d = scored.get(s.id) %}{% set attempt = latest.get(s.id) %}
+  <tr><td><a class="site-name" href="{{ root }}/sites/{{ s.id }}">{{ s.name }}</a><small>{{ s.domain }}</small></td>
+    <td><span class="health">{% if d %}{{ d.scorecard.technical_health.value }}<small>%</small>{% else %}—{% endif %}</span>
+      {% if d and d != attempt %}<small>{{ t('Score from') }} <a href="{{ root }}/runs/{{ d.id }}">{{ d.created_at|dt }}</a></small>{% endif %}</td>
+    <td>{% if d or s.id in open_counts %}{{ counts(open_counts.get(s.id, {})) }}{% else %}<span class="muted">Not audited yet</span>{% endif %}</td>
+    <td>{% if s.verified_at %}<span class="verified">Verified</span>{% else %}<a class="unverified" href="{{ root }}/sites/{{ s.id }}">Verify ownership</a>{% endif %}</td>
+    <td>{% if attempt %}<a href="{{ root }}/runs/{{ attempt.id }}">{{ attempt.created_at|dt }}</a> {{ state(attempt.state) }}{% else %}—{% endif %}</td></tr>{% endfor %}</tbody></table></div>
+</section>
+
+<div class="dash-grid">
+  <section class="card"><div class="chart-title"><h2>Mentioned by AI engines</h2><span>Share of recorded answers naming you</span></div>
+    {% if dash.engines %}<div class="bars">{% for name, e in dash.engines.items()|sort(attribute='1.mention', reverse=true) %}
+      <div class="bar-row"><span>{{ name }}</span>{{ hbar(e.mention) }}<b>{{ e.mention }}%</b></div>{% endfor %}</div>
+      <p class="legend">{{ dash.engines.values()|sum(attribute='answers') }} recorded answers · <a href="{{ root }}/measurements?area=visibility">Open citations and source answers</a></p>
+    {% else %}<div class="empty-chart"><p>Ask ChatGPT, Gemini, Perplexity and Claude your customers' questions and record who they cite.</p><a class="button secondary" href="{{ root }}/features/answer-runs">Set up AI tracking</a></div>{% endif %}</section>
+  <section class="card"><div class="chart-title"><h2>Technical health over time</h2><span>Indexable pages free of urgent issues</span></div>
+    {% if dash.trend|length > 1 %}{{ area(dash.trend, 'hl', unit='%') }}{% else %}<div class="empty-chart"><p>Run two or more audits to see the trend.</p></div>{% endif %}</section>
+  <section class="card"><div class="chart-title"><h2>Google clicks</h2><span>Last 28 days · Search Console</span></div>
+    {% if dash.clicks|length > 1 %}{{ area(dash.clicks, 'clk') }}{% else %}<div class="empty-chart"><p>Connect Search Console to see clicks over time.</p><a class="button secondary" href="{{ root }}/measurements?area=connections">Connect Search Console</a></div>{% endif %}</section>
+  <section class="card"><div class="chart-title"><h2>Issues by severity</h2><span>{{ dash.open_total }} open</span></div>
+    {% set mx = (dash.sev.values()|max) or 1 %}<div class="bars">{% for s, n in dash.sev.items() %}
+      <div class="bar-row"><span>{{ s|capitalize }}</span>{{ hbar(100 * n / mx, s) }}<b>{{ n }}</b></div>{% endfor %}</div>
+    {% if dash.ai_visits %}<h3 class="chart-sub">AI assistants sending visitors</h3><div class="bars">{% set amx = dash.ai_visits[0][1] or 1 %}{% for s, n in dash.ai_visits[:5] %}
+      <div class="bar-row"><span>{{ s }}</span>{{ hbar(100 * n / amx) }}<b>{{ n }}</b></div>{% endfor %}</div>{% endif %}</section>
+</div>
+{% endif %}
+{% endblock %}

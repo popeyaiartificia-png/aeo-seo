@@ -1,0 +1,20 @@
+{% extends "base.html" %}{% block title %}Account{% endblock %}
+{% block content %}
+<div class="page-header"><div><p class="eyebrow">Personal settings</p><h1>Account</h1><p class="page-intro">Manage the extra sign-in protection for your account.</p></div><a class="button secondary" href="/">Back to workspaces</a></div>
+<section class="card"><h2>Two-factor authentication</h2>
+{% if user.totp_enabled %}
+  <p>Status: <strong class="ok">On</strong>. Sign-in requires a code from your authenticator app.</p>
+  <form method="post" action="/account/mfa/disable"><input type="hidden" name="csrf" value="{{ csrf }}">
+  <label>Current code <input name="code" inputmode="numeric" required></label><button class="secondary">Turn off</button></form>
+{% elif secret %}
+  <p>Add this key to an authenticator app (Google Authenticator, 1Password, Authy…), then enter the current code.</p>
+  <p><code class="secret">{{ secret }}</code></p>
+  <details><summary>Setup URI</summary><code class="wrap">{{ uri }}</code></details>
+  <form method="post" action="/account/mfa/confirm"><input type="hidden" name="csrf" value="{{ csrf }}">
+  <label>Code <input name="code" inputmode="numeric" required></label><button>Confirm and turn on</button></form>
+{% else %}
+  <p>Status: <strong>Off</strong>. Strongly recommended for owners and admins.</p>
+  <form method="post" action="/account/mfa/start"><input type="hidden" name="csrf" value="{{ csrf }}"><button>Set up two-factor</button></form>
+{% endif %}
+</section>
+{% endblock %}

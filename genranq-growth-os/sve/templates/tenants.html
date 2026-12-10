@@ -1,0 +1,9 @@
+{% extends "base.html" %}{% block title %}Workspaces{% endblock %}
+{% block content %}
+<div class="page-header"><div><p class="eyebrow">Welcome to Artificia</p><h1>Workspaces</h1><p class="page-intro">Choose a workspace to see its websites, content, measurements and tasks.</p></div></div>
+{% if tenants %}<div class="grid">{% for t, role in tenants %}<section class="card"><h2>{{ t.name }}</h2><p class="muted">{{ role|capitalize }} · {{ t.plan|capitalize }} plan</p><a class="button" href="/t/{{ t.id }}">Open workspace</a></section>{% endfor %}</div>
+{% else %}<p class="notice">You are not a member of any workspace yet. Create one below to get started.</p>{% endif %}
+<section class="card narrow"><h2>New workspace</h2>
+<form method="post" action="/tenants"><input type="hidden" name="csrf" value="{{ csrf }}">
+<label>Organisation name <input name="org" required minlength="2" placeholder="Your company or agency"></label><button>Create workspace</button></form></section>
+{% endblock %}

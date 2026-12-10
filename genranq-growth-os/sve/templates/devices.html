@@ -1,0 +1,25 @@
+{% extends "base.html" %}{% block title %}Browser alerts{% endblock %}
+{% block content %}
+{% set root = '/t/' ~ ctx.tenant.id %}
+<div class="page-header"><div><p class="eyebrow">{{ ctx.tenant.name }} · Alerts</p><h1>Browser alerts on this device</h1>
+<p class="page-intro">Get a notification when an audit finishes, an urgent issue appears or a fix is verified. Alerts go only to devices you add here.</p></div></div>
+{% if not vapid %}
+<section class="card empty-state"><h2>Awaiting setup</h2><p>Browser push needs a server signing key (VAPID). An administrator sets <code>SVE_VAPID_PRIVATE_KEY</code> and restarts the app. Until then, alerts still go to email and the other alert channels.</p></section>
+{% else %}
+<section class="card" id="push" data-vapid="{{ vapid }}" data-tenant="{{ ctx.tenant.id }}" data-csrf="{{ csrf }}">
+<h2>Add this browser</h2><p>Your browser will ask for permission. You can remove the device at any time.</p>
+<div class="actions"><button type="button" id="push-enable">Enable alerts on this device</button></div>
+<p class="field-help" id="push-status" role="status" aria-live="polite">Requires a browser with notifications and service workers.</p>
+</section>
+{% endif %}
+<section class="card"><h2>Your devices</h2>
+{% if subs %}<div class="table"><table><thead><tr><th scope="col">Device</th><th scope="col">Added</th><th scope="col">Last delivery</th><th scope="col"></th></tr></thead><tbody>
+{% for s in subs %}<tr><td>{{ s.user_agent|truncate(70) or 'Browser' }}{% if s.revoked_at %} <span class="state">removed</span>{% endif %}</td><td>{{ s.created_at|dt }}</td>
+<td>{% set r = (s.receipts or [])[-1] if s.receipts else none %}{% if r %}{{ r.status }} · {{ r.event }}{% else %}—{% endif %}</td>
+<td>{% if not s.revoked_at %}<form method="post" action="{{ root }}/push/{{ s.id }}/revoke" class="inline"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="secondary">Remove</button></form>{% endif %}</td></tr>{% endfor %}
+</tbody></table></div>
+<form method="post" action="{{ root }}/push/test"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="secondary">Send a test alert</button></form>
+{% else %}<p class="muted">No devices yet.</p>{% endif %}
+</section>
+<script src="/static/push.js?v=20261207-a1" defer></script>
+{% endblock %}

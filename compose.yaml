@@ -1,0 +1,65 @@
+services:
+  database:
+    image: postgres:17
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+      POSTGRES_DB: sve
+      SVE_DB_PASSWORD: ${SVE_DB_PASSWORD:?Set SVE_DB_PASSWORD}
+    volumes:
+      - database:/var/lib/postgresql/data
+      - ./deploy/init-db.sh:/docker-entrypoint-initdb.d/init-db.sh:ro
+    healthcheck:
+      test: [CMD-SHELL, "pg_isready -U postgres -d sve"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+  migrate:
+    build: .
+    command: [alembic, upgrade, head]
+    environment: &app-env
+      SVE_DATABASE_URL: postgresql+psycopg://sve:${SVE_DB_PASSWORD}@database:5432/sve
+      SVE_SECRET_KEY: ${SVE_SECRET_KEY:?Set SVE_SECRET_KEY}
+      SVE_ENV: ${SVE_ENV:-dev}
+      SVE_BASE_URL: ${SVE_BASE_URL:-http://localhost:8000}
+      SVE_COOKIE_SECURE: ${SVE_COOKIE_SECURE:-false}
+      SVE_CONNECTION_KEY: ${SVE_CONNECTION_KEY:-}
+      SVE_LEAD_HASH_KEY: ${SVE_LEAD_HASH_KEY:-}
+      SVE_GOOGLE_CLIENT_ID: ${SVE_GOOGLE_CLIENT_ID:-}
+      SVE_GOOGLE_CLIENT_SECRET: ${SVE_GOOGLE_CLIENT_SECRET:-}
+      SVE_GOOGLE_REDIRECT_URI: ${SVE_GOOGLE_REDIRECT_URI:-}
+      SVE_AI_GLOBAL_DAILY_BUDGET_CENTS: ${SVE_AI_GLOBAL_DAILY_BUDGET_CENTS:-0}
+      SVE_AI_OPENAI_API_KEY: ${SVE_AI_OPENAI_API_KEY:-}
+      SVE_AI_OLLAMA_URL: ${SVE_AI_OLLAMA_URL:-}
+      SVE_EMAIL_DELIVERY_ENABLED: ${SVE_EMAIL_DELIVERY_ENABLED:-false}
+      SVE_SMTP_HOST: ${SVE_SMTP_HOST:-}
+      SVE_SMTP_PORT: ${SVE_SMTP_PORT:-587}
+      SVE_SMTP_USER: ${SVE_SMTP_USER:-}
+      SVE_SMTP_PASSWORD: ${SVE_SMTP_PASSWORD:-}
+      SVE_SMTP_FROM: ${SVE_SMTP_FROM:-no-reply@localhost}
+      SVE_BILLING_ENABLED: ${SVE_BILLING_ENABLED:-false}
+      SVE_STRIPE_SECRET_KEY: ${SVE_STRIPE_SECRET_KEY:-}
+      SVE_STRIPE_WEBHOOK_SECRET: ${SVE_STRIPE_WEBHOOK_SECRET:-}
+      SVE_STRIPE_PRICE_MAP: ${SVE_STRIPE_PRICE_MAP:-}
+    depends_on:
+      database:
+        condition: service_healthy
+  web:
+    build: .
+    environment: *app-env
+    ports: ["127.0.0.1:8000:8000"]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    restart: unless-stopped
+  worker:
+    build: .
+    command: [python, -m, sve.cli, worker]
+    environment: *app-env
+    healthcheck:
+      disable: true
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    restart: unless-stopped
+volumes:
+  database:

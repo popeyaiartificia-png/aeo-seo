@@ -1,0 +1,8 @@
+:root { font: 14px/1.5 "Segoe UI", system-ui, sans-serif; color: #1B2430; background: #FFFCF5; }
+body { margin: 0; } .timeline { padding: 12px; max-width: 640px; }
+h1 { font: 600 17px Georgia, serif; margin: 0 0 8px; padding-bottom: 6px; border-bottom: 1px solid #1B2430; }
+.post { display: flex; gap: 10px; padding: 10px 0; border-bottom: 1px solid #E3D9C6; }
+.post img { width: 72px; height: 72px; object-fit: cover; border-radius: 3px; flex: none; }
+.post a { color: #1B2430; font-weight: 600; text-decoration: none; } .post a:hover, .post a:focus-visible { text-decoration: underline; }
+time { display: block; color: #626876; font-size: 12px; } .empty, .by { color: #626876; font-size: 12px; }
+:focus-visible { outline: 2px solid #13293D; outline-offset: 2px; }

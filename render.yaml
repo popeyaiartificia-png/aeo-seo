@@ -1,0 +1,20 @@
+# Render blueprint for GENRANQ (Dashboard → New → Blueprint → pick this repo). Database: Supabase (DATABASE_URL).
+services:
+  - type: web
+    name: genranq
+    runtime: docker
+    dockerfilePath: ./genranq-growth-os/Dockerfile
+    dockerContext: .
+    region: singapore          # nearest Render region to the Supabase database (ap-northeast-2, Seoul)
+    plan: starter              # not free: a free instance sleeps when idle, which stops scheduled audits and alerts
+    numInstances: 1            # the scheduler runs in-process; more instances would run every job twice
+    healthCheckPath: /healthz
+    envVars:
+      - key: DATABASE_URL      # Supabase → Connect → Direct → Session pooler (port 5432); write # in the password as %23
+        sync: false
+      - key: APP_PASSWORD      # the team sign-in password (any username); long and random
+        sync: false
+      - key: PUBLIC_URL        # e.g. https://app.yourdomain.com (Google sign-in redirect for the free audit)
+        sync: false
+      - key: GEMINI_KEY
+        sync: false

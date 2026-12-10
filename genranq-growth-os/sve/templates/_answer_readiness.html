@@ -1,0 +1,6 @@
+<section class="card"><h2>Answer-readiness review</h2>
+<p>Check whether the page gives a clear, useful answer. Open each item to see what was found and decide whether the page needs a change.</p>
+<p class="field-help">{{ assessment.method }}. {{ assessment.limitations }}</p>
+{% for key, criterion in assessment.criteria.items() %}<details><summary>{{ key|replace('_',' ')|title }} — {{ criterion.state|replace('_',' ') }}</summary><p>{{ criterion.question }}</p>
+{% for item in criterion.evidence %}<blockquote>{{ item.value }}</blockquote><p class="muted">{{ item.source }} · {{ item.kind|replace('_',' ') }}{% if item.visible_text %} · Visible date text: {{ item.visible_text }}{% endif %}{% if item.url %} · {{ item.url }}{% endif %}</p>{% else %}<p>No candidate was observed by this bounded check. Review the page context before treating this as an issue.</p>{% endfor %}
+</details>{% endfor %}</section>

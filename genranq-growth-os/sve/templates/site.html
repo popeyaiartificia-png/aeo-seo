@@ -1,0 +1,54 @@
+{% extends "base.html" %}{% from "_macros.html" import counts, sev, state %}{% block title %}{{ site.name }}{% endblock %}
+{% block content %}
+<p class="crumbs"><a href="/t/{{ ctx.tenant.id }}">Websites</a> / {{ site.name }}</p>
+<div class="page-header"><div><p class="eyebrow">Website overview</p><h1>{{ site.name }}</h1><p class="url">{{ site.start_url }}</p><p class="page-intro">Review your website’s technical health, prioritise issues and check whether fixes worked.</p></div>
+{% if ctx.can('crawl.run') %}<form method="post" action="/t/{{ ctx.tenant.id }}/sites/{{ site.id }}/crawl"><input type="hidden" name="csrf" value="{{ csrf }}"><button type="submit" {{ 'disabled' if active or paused }}>{{ 'Audit in progress' if active else 'Run website audit' }}</button><p class="field-help">Reads public pages without changing the website.</p></form>{% endif %}</div>
+{% if paused %}<p class="error" role="alert">Website audits are paused ({{ paused.scope }}): {{ paused.reason }}</p>{% endif %}
+{% if active %}<p class="notice" role="status">Your audit is {{ active.state }}. <a href="/t/{{ ctx.tenant.id }}/runs/{{ active.id }}">View audit progress</a>.</p>{% elif not last %}<section class="card empty-state"><h2>Your first audit is the next step</h2><p>Run a website audit to collect page evidence and build your list of findings. You can start before ownership verification, within the unverified page limit.</p>{% if not ctx.can('crawl.run') %}<p class="field-help">Ask a workspace owner, admin, specialist or developer to start the audit.</p>{% endif %}</section>{% endif %}
+<nav class="actions" aria-label="Next steps"><a class="button secondary" href="/t/{{ ctx.tenant.id }}/sites/{{ site.id }}/findings">Review findings</a><a class="button secondary" href="/t/{{ ctx.tenant.id }}/studio?site_id={{ site.id }}">Research and content</a><a class="button secondary" href="/t/{{ ctx.tenant.id }}/measurements?site_id={{ site.id }}">View measurements</a><a class="button secondary" href="/t/{{ ctx.tenant.id }}/workflows">Open change approvals</a></nav>
+
+<div class="stat-grid audit-stats">
+<section class="card stat-card"><h2>Technical health</h2>
+{% if last and last.scorecard.technical_health %}{% set th = last.scorecard.technical_health %}
+{% if th.value is not none %}<p class="big">{{ th.value }}%</p><meter min="0" max="100" value="{{ th.value }}" low="60" high="85" optimum="100" aria-label="Technical health: {{ th.value }} percent"></meter>{% else %}<p class="big">Not available</p>{% endif %}
+<p>{{ th.numerator }} of {{ th.denominator }} indexable pages have no critical or high finding.{% if th.site_level_critical_or_high %} <strong>A critical or high issue also affects the website as a whole.</strong>{% endif %}</p>
+<details><summary>What this score means</summary><p>This measures checks on the pages captured in this audit. It is not a search ranking score.</p><p>{{ th.formula }}.</p><p class="field-help">{{ th.limitations }}</p></details>
+{% else %}<p class="muted">Not measured yet</p><p class="field-help">Your first audit will calculate this from the pages it can read.</p>{% endif %}
+</section>
+<section class="card stat-card"><h2>Issues to review</h2>{% if last %}<p>{{ counts(open_counts) }}</p><p class="field-help">Open findings and work in progress, grouped by severity.</p>{% else %}<p class="muted">No audit results yet</p>{% endif %}<a href="/t/{{ ctx.tenant.id }}/sites/{{ site.id }}/findings">View all findings &rarr;</a></section>
+<section class="card stat-card"><h2>Latest audit coverage</h2>
+{% if last and last.scorecard.coverage %}{% set c = last.scorecard.coverage %}<p class="big">{{ c.fetched }}</p><p>Pages fetched{% if last.state == 'partial' %} in a partial audit{% endif %}</p><p class="field-help">Finished {{ last.finished_at|dt }}</p>
+<details><summary>Pages skipped or not reached</summary><dl class="kv"><dt>Blocked by robots.txt</dt><dd>{{ c.blocked_robots }}</dd><dt>Excluded by workspace</dt><dd>{{ c.blocked_policy or 0 }}</dd><dt>Unsafe address blocked</dt><dd>{{ c.blocked_unsafe }}</dd><dt>Requests failed</dt><dd>{{ c.failed }}</dd><dt>Found but not crawled</dt><dd>{{ c.not_crawled }}{% if c.limit_reached %} (page limit: {{ last.config.max_pages }}){% endif %}</dd><dt>Sitemap pages crawled</dt><dd>{{ c.sitemap_urls_crawled }} of {{ c.sitemap_urls }}</dd></dl><p class="field-help">Checks version: {{ last.rules_version }}</p></details><p><a href="/t/{{ ctx.tenant.id }}/runs/{{ last.id }}">Open audit and page evidence &rarr;</a></p>
+{% else %}<p class="muted">No completed audit yet</p>{% endif %}
+</section></div>
+
+<section class="card"><div class="section-heading"><div><h2>Start with these findings</h2><p class="field-help">Open a finding to see its evidence, recommended action and review status.</p></div><a href="/t/{{ ctx.tenant.id }}/sites/{{ site.id }}/findings">View all findings</a></div>
+{% if top %}<div class="table" role="region" tabindex="0" aria-label="Priority findings table; scroll horizontally for more columns"><table class="audit-table"><thead><tr><th scope="col">Priority</th><th scope="col">Severity</th><th scope="col">Finding</th><th scope="col">Page or target</th><th scope="col">Affected URLs</th></tr></thead><tbody>
+{% for f in top %}<tr><td>{{ f.priority }}</td><td>{{ sev(f.severity) }}</td><td><a href="/t/{{ ctx.tenant.id }}/findings/{{ f.id }}">{{ f.title }}</a><div class="field-help">{{ f.rule_id }}</div></td><td class="url">{{ f.target|path }}</td><td>{{ f.affected_urls|length }}</td></tr>{% endfor %}
+</tbody></table></div><p class="field-help">Higher priority appears first. {{ PRIORITY_NOTE }}</p>{% elif last %}<div class="empty-state"><p>No open findings to show from the captured evidence.</p><p class="field-help">Review audit coverage before treating this as a complete picture of the website.</p></div>{% else %}<p class="muted">Findings will appear here after your first audit.</p>{% endif %}
+</section>
+
+{% if history|length > 1 %}<section class="card"><h2>How results are changing</h2><div class="table" role="region" tabindex="0" aria-label="Audit result history table; scroll horizontally for more columns"><table class="audit-table"><thead><tr><th scope="col">Audit finished</th><th scope="col">Health</th><th scope="col">Indexable pages</th><th scope="col">Critical</th><th scope="col">High</th><th scope="col">Medium</th></tr></thead><tbody>
+{% for r in history %}{% set b = r.scorecard.findings.by_severity %}<tr><td><a href="/t/{{ ctx.tenant.id }}/runs/{{ r.id }}">{{ r.finished_at|dt }}</a></td><td>{{ r.scorecard.technical_health.value ~ '%' if r.scorecard.technical_health.value is not none else 'Not available' }}</td><td>{{ r.scorecard.technical_health.denominator }}</td><td>{{ b.critical }}</td><td>{{ b.high }}</td><td>{{ b.medium }}</td></tr>{% endfor %}
+</tbody></table></div><p class="field-help">Counts show findings detected in each audit. Compare audits with similar page coverage; a changed sample can change the result.</p></section>{% endif %}
+
+<div class="grid">
+<section class="card"><h2>Ownership verification</h2>
+{% if site.verified_at %}<p><span class="ok">Verified</span> on {{ site.verified_at|dt }}.</p><p class="field-help">Verification method: {{ site.verified_method or 'Not recorded' }}</p>
+{% else %}<p>This website is not verified yet. Unverified audits are limited to {{ unverified_cap }} pages; verification can raise that limit within your plan.</p>
+<details><summary>Show verification instructions for your website team</summary><p>Ask someone who can edit the website to complete <strong>one</strong> of these methods:</p><ol class="step-list"><li><strong>Add a verification file.</strong> Publish <code class="wrap">https://{{ site.domain }}{{ verify_path }}</code> with this text: <code class="wrap">{{ site.verification_token }}</code>.</li><li><strong>Or add a homepage meta tag.</strong> Put this inside the page’s HTML <code>&lt;head&gt;</code>: <code class="wrap">&lt;meta name="artificia-site-verification" content="{{ site.verification_token }}"&gt;</code>.</li></ol></details>
+{% if ctx.can('site.manage') %}<form method="post" action="/t/{{ ctx.tenant.id }}/sites/{{ site.id }}/verify"><input type="hidden" name="csrf" value="{{ csrf }}"><button type="submit" class="secondary">Check ownership verification</button><p class="field-help">Use this after the file or meta tag is live.</p></form>{% endif %}{% endif %}
+</section>
+<section class="card"><h2>Repeat audits automatically</h2><p>Schedule another audit to check for new issues and verify fixes.</p>
+{% if ctx.can('site.manage') %}<form method="post" action="/t/{{ ctx.tenant.id }}/sites/{{ site.id }}/schedule"><input type="hidden" name="csrf" value="{{ csrf }}">
+<label>Audit frequency <select name="interval_days">{% set frequency_labels = {0: 'Off — run audits manually', 1: 'Every day', 7: 'Every week', 14: 'Every two weeks', 30: 'Every 30 days'} %}{% for d in [0, 1, 7, 14, 30] %}<option value="{{ d }}" {{ 'selected' if (site.crawl_interval_days or 0) == d }}>{{ frequency_labels[d] }}</option>{% endfor %}</select></label><button type="submit" class="secondary">Save audit schedule</button></form>
+{% else %}<p>{{ ('Every ' ~ site.crawl_interval_days ~ ' days') if site.crawl_interval_days else 'Automatic audits are off.' }}</p>{% endif %}
+</section></div>
+
+<section class="card"><h2>Audit history</h2>
+{% if runs %}<div class="table" role="region" tabindex="0" aria-label="Audit history table; scroll horizontally for more columns"><table class="audit-table"><thead><tr><th scope="col">Requested</th><th scope="col">Status</th><th scope="col">Started by</th><th scope="col">Pages fetched</th><th scope="col">New / resolved / returned</th></tr></thead><tbody>
+{% for r in runs %}<tr><td><a href="/t/{{ ctx.tenant.id }}/runs/{{ r.id }}">{{ r.created_at|dt }}</a></td><td>{{ state(r.state) }}</td><td>{{ r.trigger|replace('_', ' ')|capitalize }}</td><td>{{ r.scorecard.coverage.fetched if r.scorecard.coverage else 'Not available' }}</td><td>{% if r.stats.findings %}{{ r.stats.findings.new }} / {{ r.stats.findings.resolved }} / {{ r.stats.findings.regressed }}{% else %}&mdash;{% endif %}</td></tr>{% endfor %}
+</tbody></table></div><p class="field-help">“Returned” means the issue was found again after a previously verified fix.</p>{% else %}<p class="muted">Your audits will be listed here.</p>{% endif %}
+</section>
+{% if ctx.can('site.manage') %}<section class="card"><h2>Advanced access checks</h2><p>Compare how this website responds to a small set of simulated crawler names. These checks need verified ownership.</p><a class="button secondary" href="/t/{{ ctx.tenant.id }}/sites/{{ site.id }}/bot-probes">Compare crawler access</a></section>{% endif %}
+{% endblock %}

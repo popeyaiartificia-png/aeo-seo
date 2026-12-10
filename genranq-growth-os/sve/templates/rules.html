@@ -1,0 +1,9 @@
+{% extends "base.html" %}{% from "_macros.html" import sev %}{% block title %}Rule catalogue{% endblock %}
+{% block content %}
+<h1>Audit rule catalogue <span class="muted">ruleset {{ version }}</span></h1>
+<p>Every finding cites one of these versioned rules. <strong>draft</strong> = implemented and tested against golden fixtures, awaiting SEO/AEO domain-lead sign-off. Fix risk class drives the approval policy for any future change.</p>
+<div class="table"><table><thead><tr><th>ID</th><th>Rule</th><th>Severity</th><th>Confidence</th><th>Fix risk</th><th>Status</th></tr></thead><tbody>
+{% for r in rules %}<tr><td><code>{{ r.id }}</code><div class="muted">v{{ r.version }}</div></td><td><strong>{{ r.title }}</strong><div class="muted">{{ r.recommendation }}</div>{% if r.false_positives %}<div class="muted"><em>Exclusions:</em> {{ r.false_positives }}</div>{% endif %}<div class="muted"><em>Verify:</em> {{ r.validation }}</div></td>
+<td>{{ sev(r.severity) }}</td><td>{{ (r.confidence * 100)|round|int }}%</td><td><span class="risk risk-{{ r.fix_risk }}">{{ r.fix_risk }}</span></td><td>{{ r.status }}</td></tr>{% endfor %}
+</tbody></table></div>
+{% endblock %}

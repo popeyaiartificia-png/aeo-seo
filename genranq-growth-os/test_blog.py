@@ -1,0 +1,153 @@
+"""Backend checks for blog_routes. Run: python -m pytest test_blog.py -q  (no network: domain checks use a mock site)."""
+
+import json
+import re
+
+import blog_routes as br
+import growth_routes as g
+import httpx
+import pytest
+import server
+import sve_routes
+from fastapi.testclient import TestClient
+
+from sve.net import Fetcher
+
+H = {"X-Company": "co1", "X-Project": "p1"}
+KEYS = {"BLOG_BASE_DOMAIN": "blogs.test"}
+BODY = ("Intro paragraph with **bold** and a [link](/b/acme-notes/other).\n\n## Why it matters\n\n- one\n- two\n\n"
+        "![Clinic front](https://cdn.example.com/a.jpg)\n\n<script>alert(1)</script>\n\n" + "word " * 320)
+
+
+@pytest.fixture
+def c(tmp_path, monkeypatch):
+    monkeypatch.setattr(server, "KEYS_FILE", tmp_path / "keys.json")
+    monkeypatch.setattr(server, "env_keys", lambda: dict(KEYS))
+    monkeypatch.setattr(sve_routes, "STATE_FILE", tmp_path / "workspace_state.json")
+    monkeypatch.setattr(g, "STATE_FILE", tmp_path / "growth.json")
+    return TestClient(server.app)
+
+
+def test_markdown_is_safe():
+    out = br.md_to_html("# Title\n\n<img src=x onerror=alert(1)>\n\n[x](javascript:alert(1))\n\n```\n<b>code</b>\n```")
+    assert "<h2" in out and "<h1" not in out  # one h1 per page: the post title
+    assert "<img" not in out and "&lt;img" in out and 'href="javascript' not in out and "&lt;b&gt;code" in out
+
+
+def test_blog_lifecycle_seo_and_domains(c, monkeypatch):
+    b = c.post("/api/blogs", headers=H, json={"name": "Acme Notes", "tagline": "Dental tips", "author": "Dr Lee"}).json()
+    assert b["slug"] == "acme-notes" and b["url"] == "https://acme-notes.blogs.test" and b["free_subdomain"] == "acme-notes.blogs.test"
+    assert c.post("/api/blogs", headers={"X-Company": "co2", "X-Project": "p2"}, json={"name": "Acme Notes"}).json()["slug"] == "acme-notes-2"
+    bid = b["id"]
+
+    draft = c.post(f"/api/blogs/{bid}/posts", headers=H, json={"title": "How to choose a dentist", "body": BODY, "tags": "Dental, Tips"}).json()
+    assert draft["slug"] == "how-to-choose-a-dentist" and not draft["live"]
+    seo = {s["check"]: s["ok"] for s in draft["seo"]}
+    assert seo["At least 300 words"] and seo["Uses subheadings (##)"] and seo["Every image has alt text"] and not seo["Has a cover image (used for social cards)"]
+    assert c.get("/b/acme-notes/how-to-choose-a-dentist").status_code == 404  # drafts are not public
+
+    p = c.patch(f"/api/blogs/{bid}/posts/{draft['id']}", headers=H, json={"status": "published", "cover": "https://cdn.example.com/c.jpg"}).json()
+    assert p["live"]
+    page = c.get("/b/acme-notes/how-to-choose-a-dentist")
+    t = page.text
+    assert page.status_code == 200 and "ETag" in page.headers
+    assert '<link rel="canonical" href="https://acme-notes.blogs.test/how-to-choose-a-dentist">' in t
+    assert 'property="og:image"' in t and "<script>alert" not in t and t.count("<h1>") == 1 and "<script src" not in t
+    ld = [json.loads(x) for x in re.findall(r'<script type="application/ld\+json">(.*?)</script>', t)]
+    assert ld[0]["@type"] == "BlogPosting" and ld[0]["author"]["name"] == "Dr Lee" and ld[1]["@type"] == "BreadcrumbList"
+    assert c.get("/b/acme-notes/how-to-choose-a-dentist", headers={"If-None-Match": page.headers["ETag"]}).status_code == 304
+
+    # scheduled post stays hidden until its time
+    c.post(f"/api/blogs/{bid}/posts", headers=H, json={"title": "Future post", "body": "x", "status": "published", "publish_at": "2999-01-01T00:00:00Z"})
+    home = c.get("/b/acme-notes/").text
+    assert "How to choose a dentist" in home and "Future post" not in home
+    sm = c.get("/b/acme-notes/sitemap.xml").text
+    assert "/how-to-choose-a-dentist</loc>" in sm and "future-post" not in sm and "/tag/dental" in sm
+    assert "<item><title>How to choose a dentist" in c.get("/b/acme-notes/feed.xml").text
+    assert "Sitemap: https://acme-notes.blogs.test/sitemap.xml" in c.get("/b/acme-notes/robots.txt").text
+    assert c.get("/b/acme-notes/tag/dental").status_code == 200
+
+    # free subdomain: Host routing serves the blog at /
+    assert "How to choose a dentist" in c.get("/", headers={"Host": "acme-notes.blogs.test"}).text
+    assert "<title>Papermark" in c.get("/", headers={"Host": "127.0.0.1:8787"}).text
+
+    # custom domain: connect -> serve token by Host -> verify
+    d = c.post(f"/api/blogs/{bid}/domain", headers=H, json={"domain": "https://www.blog.acme.com/"}).json()
+    assert d["domain"]["name"] == "blog.acme.com" and d["dns"][0]["type"] == "CNAME"
+    assert d["verify_url"] == "http://blog.acme.com/.well-known/papermark-blog.txt"
+    token = d["domain"]["token"]
+
+    def site(req):  # stands in for DNS pointing blog.acme.com at this server
+        r = c.get(req.url.path, headers={"Host": req.headers.get("host", req.url.host)})
+        return httpx.Response(r.status_code, content=r.content, headers={"content-type": r.headers.get("content-type", "")})
+
+    monkeypatch.setattr(g, "_fetcher", lambda: Fetcher(g.UA, resolver=lambda h, p: ["93.184.216.34"], transport=httpx.MockTransport(site)))
+    assert c.get(br.VERIFY_PATH, headers={"Host": "blog.acme.com"}).text == token
+    assert c.get(br.LEGACY_VERIFY_PATH, headers={"Host": "blog.acme.com"}).text == token
+    v = c.post(f"/api/blogs/{bid}/domain/verify", headers=H).json()
+    assert v["domain"]["verified"] and v["url"] == "https://blog.acme.com"
+    assert 'href="https://blog.acme.com/how-to-choose-a-dentist"' in c.get("/how-to-choose-a-dentist", headers={"Host": "blog.acme.com"}).text
+
+    # preview renders unsaved content, noindex
+    pv = c.post(f"/api/blogs/{bid}/preview", headers=H, json={"title": "Draft", "body": "## Hi"}).text
+    assert 'name="robots" content="noindex"' in pv and "Preview" in pv
+
+
+DRAFT = {"title": "How to choose an AI automation partner in India", "slug": "Choose AI Partner!", "meta_title": "Choose an AI automation partner",
+         "meta_description": "x" * 150, "excerpt": "Short.", "tags": ["ai", "automation", "india"],
+         "markdown": ("An AI automation partner maps your manual work, builds the workflows and trains your team so the systems keep running "
+                      "after handover. Look for a problem-first process and ownership of your data.\n\n## What does an AI partner do?\n\nIt builds.\n\n"
+                      "## How much does it cost?\n\nIt depends on [typical project price].\n\n## How long does it take?\n\nWeeks.\n\n"
+                      "| Option | Fit |\n|---|---|\n| Freelancer | Small |\n| Agency | Larger |\n\n"
+                      "See [our services](https://acme.ai/services) and [contact us](https://acme.ai/contact). Acme is the best AI firm.\n\n" + "word " * 900),
+         "faq": [{"q": "Q1?", "a": "A1."}, {"q": "Q2?", "a": "A2."}, {"q": "Q3?", "a": "A3."}]}
+
+
+def test_blog_engine_draft_gate_and_publish(c, monkeypatch):
+    sent = {}
+
+    def llm(k, provider, messages, model=None, **kw):
+        sent.update(system=messages[0]["content"], prompt=messages[1]["content"])
+        return {"text": json.dumps(DRAFT), "provider": provider, "model": "m"}
+
+    monkeypatch.setattr(server, "env_keys", lambda: dict(KEYS, ANTHROPIC_KEY="k", BLOG_WEBHOOK_URL="https://acme.ai/hook", BLOG_WEBHOOK_SECRET="s3"))
+    monkeypatch.setattr(g, "llm_complete", llm)
+    ident = {"name": "Acme", "domain": "https://www.acme.ai", "services": "AI automation"}
+    pages = [{"url": "https://acme.ai/services", "title": "Services"}, {"url": "https://acme.ai/contact", "title": "Contact"}]
+    assert c.post("/api/blog-engine/draft", headers=H, json={"question": "x"}).status_code == 422
+    j = c.post("/api/blog-engine/draft", headers=H, json={"question": "Who can automate our sales follow-ups in India?", "identity": ident,
+                                                          "pages": pages, "competitors": ["rival.ai"], "words": 1000}).json()
+    assert "Who can automate our sales follow-ups" in sent["prompt"] and "acme.ai/services" in sent["prompt"] and "never invent" in sent["system"]
+    d, checks = j["draft"], {x["check"]: x for x in j["checks"]}
+    assert d["slug"] == "choose-ai-partner" and len(d["faq"]) == 3
+    assert not checks["No unfilled [placeholders]"]["ok"] and "[typical project price]" in checks["No unfilled [placeholders]"]["detail"]
+    assert not checks["No unprovable claims about the brand"]["ok"] and checks["Links to 2+ pages on your site"]["ok"]
+    assert checks["Opens with a direct answer (25-80 words)"]["ok"] and checks["No links to competitors"]["ok"]
+
+    blog = c.post("/api/blogs", headers=H, json={"name": "Acme Insights"}).json()
+    pub = {"destination": "hosted", "mode": "publish", "draft": d, "identity": ident, "blog_id": blog["id"]}
+    r = c.post("/api/blog-engine/publish", headers=H, json=pub)
+    assert r.status_code == 422 and "typical project price" in r.json()["detail"]  # placeholders block publishing
+    d["markdown"] = d["markdown"].replace("[typical project price]", "scope")
+    r = c.post("/api/blog-engine/publish", headers=H, json=pub | {"draft": d})
+    assert r.status_code == 422 and "unprovable" in r.json()["detail"]  # hype blocks too
+    d["markdown"] = d["markdown"].replace("Acme is the best AI firm.", "Acme trains your team.")
+    r = c.post("/api/blog-engine/publish", headers=H, json=pub | {"draft": d}).json()
+    assert r["status"] == "published" and r["live"] and r["url"].endswith("/choose-ai-partner")
+    again = c.post("/api/blog-engine/publish", headers=H, json=pub | {"draft": d | {"title": "Updated title"}, "remote_id": r["remote_id"]}).json()
+    assert again["remote_id"] == r["remote_id"] and len(c.get(f"/api/blogs/{blog['id']}/posts", headers=H).json()["posts"]) == 1  # updated, not duplicated
+    page = c.get("/b/acme-insights/choose-ai-partner").text
+    assert "FAQPage" in page and "<table>" in page and "Updated title" in page
+
+    calls = []
+    monkeypatch.setattr(g.httpx, "request", lambda m, url, **kw: calls.append((url, kw)) or httpx.Response(200, json={"url": "https://acme.ai/blog/x", "id": "77"}, request=httpx.Request(m, url)))
+    w = c.post("/api/blog-engine/publish", headers=H, json=pub | {"destination": "webhook", "draft": d}).json()
+    url, kw = calls[-1]
+    body = kw["content"]
+    import hashlib
+    import hmac
+    assert url == "https://acme.ai/hook" and kw["headers"]["X-Genranq-Signature"] == "sha256=" + hmac.new(b"s3", body, hashlib.sha256).hexdigest()
+    ev = json.loads(body)
+    assert ev["event"] == "post.publish" and ev["faq"] and "<table>" in ev["html"] and w == {"destination": "webhook", "remote_id": "77", "url": "https://acme.ai/blog/x", "status": "published"}
+    dests = c.get("/api/blog-engine/destinations", headers=H).json()
+    assert dests["webhook"]["ready"] and dests["webhook"]["signed"] and not dests["wordpress"]["ready"] and dests["hosted"][0]["name"] == "Acme Insights"

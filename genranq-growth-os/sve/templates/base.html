@@ -1,0 +1,77 @@
+﻿<!doctype html>
+<html lang="{{ locale or 'en' }}" dir="{{ dir or 'ltr' }}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#13293D">
+<title>{% block title %}Artificia{% endblock %} · Artificia Search Visibility</title>
+<link rel="stylesheet" href="/static/app.css?v=20261207-a1">
+<link rel="stylesheet" href="/static/artificia.css?v=20261207-a1">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/static/icon-192.png" type="image/png">
+{% if refresh %}<meta http-equiv="refresh" content="5">{% endif %}
+</head>
+<body class="{% block body_class %}{% endblock %}">
+<a class="skip" href="#main">Skip to content</a>
+<header class="mast">
+  <div class="mast-row">
+    <a class="wordmark" href="/" aria-label="Artificia home">Artificia<span>Search Visibility</span></a>
+    {% if ctx %}
+    {% set root = '/t/' ~ ctx.tenant.id %}
+    {% set cur = namespace(name=none) %}{% for i, n, d in nav_sites %}{% if i == nav_site_id %}{% set cur.name = n %}{% endif %}{% endfor %}
+    <details class="switcher">
+      <summary><span class="switcher-label">{{ t('Website') }}</span><span class="switcher-value">{{ cur.name or (t('All websites') if nav_sites else t('Add website')) }}</span></summary>
+      <div class="switcher-panel" role="group" aria-label="{{ t('Switch website') }}">
+        <a href="{{ root }}" {% if not cur.name %}aria-current="page"{% endif %}><strong>{{ ctx.tenant.name }}</strong><small>All websites · {{ nav_sites|length }}</small></a>
+        {% for i, n, d in nav_sites %}<a href="{{ root }}/sites/{{ i }}" {% if i == nav_site_id %}aria-current="page"{% endif %}><strong>{{ n }}</strong><small>{{ d }}</small></a>{% endfor %}
+        {% if ctx.can('site.manage') %}<a class="switcher-add" href="{{ root }}/sites/new">+ {{ t('Add website') }}</a>{% endif %}
+        <a class="switcher-add" href="/">Switch workspace</a>
+      </div>
+    </details>
+    {% endif %}
+    <div class="mast-end">
+      {% if user %}
+      <details class="account-menu">
+        <summary><span class="avatar" aria-hidden="true">{{ (user.name or user.email)[0]|upper }}</span><span class="account-name">{{ user.name or 'Account' }}</span></summary>
+        <div class="menu-panel">
+          <p class="menu-identity">{{ user.name or 'Your account' }}<span>{{ user.email }}</span></p>
+          <a href="/account">{{ t('Account & security') }}</a>
+          {% if ctx %}<a href="/t/{{ ctx.tenant.id }}/settings">{{ t('Settings') }}</a>{% if ctx.can('audit.read') %}<a href="/t/{{ ctx.tenant.id }}/activity">{{ t('Activity') }}</a>{% endif %}<a href="/t/{{ ctx.tenant.id }}/devices">Browser alerts</a>{% endif %}
+          <a href="/help">{{ t('Help') }}</a>
+          <form method="post" action="/account/locale" class="menu-locale"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="next" value="{{ request.url.path }}">
+            <label>{{ t('Language') }} <select name="locale">{% for code, (name, _d) in locales.items() %}<option value="{{ code }}" {{ 'selected' if code == locale }}>{{ name }}</option>{% endfor %}</select></label><button class="secondary">{{ t('Save') }}</button></form>
+          <form method="post" action="/logout"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="secondary">{{ t('Sign out') }}</button></form>
+        </div>
+      </details>
+      {% else %}
+      <nav class="mast-public" aria-label="Public">
+        <a href="/tools">{{ t('Free SEO tools') }}</a><a href="/pricing">Pricing</a><a href="/help">{{ t('Help') }}</a>
+        {% if request.url.path != '/login' %}<a class="button secondary" href="/login">{{ t('Sign in') }}</a>{% endif %}
+      </nav>
+      {% endif %}
+    </div>
+  </div>
+  {% if ctx %}
+  {% set current = request.url.path %}{% set q = request.url.query or '' %}
+  <nav class="sections" aria-label="Main">
+    {% for label, href, match in [
+      ('Overview', root, current == root),
+      ('Audits', root ~ ('/sites/' ~ nav_site_id ~ '/findings' if nav_site_id else ''), current.startswith(root ~ '/sites/') or current.startswith(root ~ '/runs/') or current.startswith(root ~ '/findings/') or current.startswith(root ~ '/pages/')),
+      ('AI visibility', root ~ '/measurements?area=visibility', current.startswith(root ~ '/measurements') and 'visibility' in q),
+      ('Content', root ~ '/studio', current.startswith(root ~ '/studio')),
+      ('Reports', root ~ '/measurements?area=reports', current.startswith(root ~ '/measurements') and 'visibility' not in q),
+      ('Delivery', root ~ '/workflows', current.startswith(root ~ '/workflows')),
+      ('Tools', '/tools', current.startswith('/tools')),
+      ('All features', root ~ '/features', current.startswith(root ~ '/features')),
+    ] %}<a href="{{ href }}" {% if match %}aria-current="page"{% endif %}>{{ t(label) }}</a>{% endfor %}
+  </nav>
+  {% endif %}
+</header>
+<main id="main" tabindex="-1" class="page">
+  {% if notice %}<p class="notice" role="status">{{ notice }}</p>{% endif %}
+  {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+  {% block content %}{% endblock %}
+</main>
+<footer class="foot"><span>Artificia · Search Visibility</span><p>Results reflect observed pages and connected data. Rankings, indexing, AI citations and traffic are not guaranteed. <a href="/help">Methodology &amp; limitations</a> · <a href="/rules">Audit rules</a> · <a href="/directory">Directory</a></p></footer>
+</body>
+</html>

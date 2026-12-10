@@ -1,0 +1,479 @@
+{
+  "module": "integrations_measurement",
+  "local_test_result": "31 tests passed with isolated PostgreSQL and mocked provider transports, including browser journeys, schedule replay/cancellation, webhook deduplication and thresholded traffic alerts. A subsequent pure run passed 21 tests, including added API-key URL/log protection. Ruff passes.",
+  "items": [
+    {
+      "id": "AEO-001",
+      "status": "implemented_local",
+      "implementation": [
+        "sve/integrations.py:create_benchmark",
+        "sve/integrations.py:add_query",
+        "sve/integrations.py:approve_benchmark"
+      ],
+      "tests": [
+        "tests/test_integrations.py:test_db_benchmark_approval_import_and_provenance"
+      ],
+      "remaining": "Domain lead must approve representative live client questions; no synthetic approval is recorded.",
+      "remaining_local": [],
+      "remaining_external": "Domain lead must approve representative live client questions; no synthetic approval is recorded."
+    },
+    {
+      "id": "AEO-002",
+      "status": "implemented_local",
+      "implementation": [
+        "sve/integrations.py:create_benchmark",
+        "sve/integrations.py:import_observation"
+      ],
+      "tests": [
+        "tests/test_integrations.py:test_db_measurement_ui_benchmark_capture_review_journey"
+      ],
+      "remaining": "Select and approve actual platform-specific access and export rights during live setup. The supported local collection method is explicit authorized evidence import.",
+      "remaining_local": [],
+      "remaining_external": "Select and approve actual platform-specific access and export rights during live setup. The supported local collection method is explicit authorized evidence import."
+    },
+    {
+      "id": "AEO-003",
+      "status": "implemented_local",
+      "implementation": [
+        "sve/integrations_models.py:VisibilityObservation",
+        "sve/integrations.py:import_observation"
+      ],
+      "tests": [
+        "tests/test_integrations.py:test_db_benchmark_approval_import_and_provenance"
+      ],
+      "remaining": "Reconcile provenance against actual permitted source exports after account setup.",
+      "remaining_local": [],
+      "remaining_external": "Reconcile provenance against actual permitted source exports after account setup."
+    },
+    {
+      "id": "AEO-004",
+      "status": "implemented_local",
+      "implementation": [
+        "sve/integrations.py:extract_answer"
+      ],
+      "tests": [
+        "tests/test_integrations.py:test_mentions_citations_references_and_recommendations_are_distinct",
+        "tests/test_integrations.py:test_answer_metadata_links_are_qualified_explicitly"
+      ],
+      "remaining": "Human-labeled live dataset needed to measure entity ambiguity, recall and extraction accuracy.",
+      "remaining_local": [],
+      "remaining_external": "Human-labeled live dataset needed to measure entity ambiguity, recall and extraction accuracy."
+    },
+    {
+      "id": "AEO-005",
+      "status": "implemented_local",
+      "implementation": [
+        "sve/integrations.py:extract_answer",
+        "sve/integrations.py:summarize_observations"
+      ],
+      "tests": [
+        "tests/test_integrations.py:test_mentions_citations_references_and_recommendations_are_distinct"
+      ],
+      "remaining": "Recommendation and sentiment explicitly remain not_assessed; a mention is never promoted to either.",
+      "remaining_local": [],
+      "remaining_external": "Recommendation and sentiment explicitly remain not_assessed; a mention is never promoted to either."
+    },
+    {
+      "id": "AEO-006",
+      "status": "implemented_local",
+      "implementation": [
+        "sve/integrations.py:verify_citations",
+        "sve/integrations.py:citation_page_evidence",
+        "sve/integrations.py:review_citation",
+        "sve/measurement_ui.py"
+      ],
+      "tests": [
+        "tests/test_integrations.py:test_citation_page_evidence_discloses_lexical_signal_without_claiming_accuracy",
+        "tests/test_integrations.py:test_db_measurement_ui_benchmark_capture_review_journey"
+      ],
+      "remaining": "Review semantic relevance on a human-labeled live sample; automated lexical overlap remains explicitly qualified.",
+      "remaining_local": [],
+      "remaining_external": "Review semantic relevance on a human-labeled live sample; automated lexical overlap remains explicitly qualified."
+    },
+    {
+      "id": "AEO-007",
+      "status": "implemented_local",
+      "implementation": [
+        "sve/integrations.py:summarize_observations"
+      ],
+      "tests": [
+        "tests/test_integrations.py:test_visibility_denominators_and_repeatability_use_successful_answers"
+      ],
+      "remaining": "Domain lead must approve live benchmark/weighting methodology; no population-market-share claim is made.",
+      "remaining_local": [],
+      "remaining_external": "Domain lead must approve live benchmark/weighting methodology; no population-market-share claim is made."
+    },
+    {
+      "id": "AEO-008",
+      "status": "implemented_local",
+      "implementation": [
+        "sve/integrations.py:summarize_observations"
+      ],
+      "tests": [
+        "tests/test_integrations.py:test_visibility_denominators_and_repeatability_use_successful_answers"
+      ],
+      "remaining": "Import repeated authorized observations at the approved cadence during live operation. Automatic platform collection is outside the supported import method.",
+      "remaining_local": [],
+      "remaining_external": "Import repeated authorized observations at the approved cadence during live operation. Automatic platform collection is outside the supported import method."
+    },
+    {
+      "id": "AEO-009",
+      "status": "implemented_local",
+      "implementation": [
+        "sve/integrations.py:summarize_observations"
+      ],
+      "tests": [
+        "tests/test_integrations.py:test_visibility_denominators_and_repeatability_use_successful_answers"
+      ],
+      "remaining": "Customer competitor set and locale coverage need acceptance using real observations.",
+      "remaining_local": [],
+      "remaining_external": "Customer competitor set and locale coverage need acceptance using real observations."
+    },
+    {
+      "id": "AEO-013",
+      "status": "implemented_local",
+      "implementation": [
+        "sve/integrations_models.py:VisibilityObservation",
+        "sve/integrations.py:visibility_summary"
+      ],
+      "tests": [
+        "tests/test_integrations.py:test_visibility_denominators_and_repeatability_use_successful_answers"
+      ],
+      "remaining": "History starts when authorized observations are ingested; imported historical records retain their original timestamps.",
+      "remaining_local": [],
+      "remaining_external": "History starts when authorized observations are ingested; imported historical records retain their original timestamps."
+    },
+    {
+      "id": "AEO-014",
+      "status": "implemented_local",
+      "implementation": [
+        "sve/integrations.py:visibility_summary",
+        "docs/integrations.md"
+      ],
+      "tests": [
+        "tests/test_integrations.py:test_visibility_denominators_and_repeatability_use_successful_answers"
+      ],
+      "remaining": "Maintain product-specific access/terms review as interfaces change.",
+      "remaining_local": [],
+      "remaining_external": "Maintain product-specific access/terms review as interfaces change."
+    },
+    {
+      "id": "DAS-001",
+      "status": "implemented_local",
+      "implementation": [
+        "sve/integrations.py:METRIC_DICTIONARY"
+      ],
+      "tests": [
+        "tests/test_integrations.py:test_ctr_and_position_are_weighted_not_means"
+      ],
+      "remaining": "Named analytics/domain owners should accept definitions for each pilot.",
+      "remaining_local": [],
+      "remaining_external": "Named analytics/domain owners should accept definitions for each pilot."
+    },
+    {
+      "id": "DAS-002",
+      "status": "implemented_local",
+      "implementation": [
+        "sve/integrations.py:save_baseline",
+        "sve/integrations.py:compare_baseline"
+      ],
+      "tests": [
+        "tests/test_integrations.py:test_db_measurement_ui_connection_reporting_journey",
+        "tests/test_integrations.py:test_db_traffic_alerts_require_comparable_windows_and_deduplicate"
+      ],
+      "remaining": "Capture customer baselines before live interventions; local snapshot and equal-window comparisons are tested.",
+      "remaining_local": [],
+      "remaining_external": "Capture customer baselines before live interventions; local snapshot and equal-window comparisons are tested."
+    },
+    {
+      "id": "DAS-003",
+      "status": "implemented_local",
+      "implementation": [
+        "sve/integrations.py:fetch_metrics",
+        "sve/integrations.py:execute_sync",
+        "sve/integrations.py:schedule_sync"
+      ],
+      "tests": [
+        "tests/test_integrations.py:test_gsc_adapter_request_and_source_dimensions",
+        "tests/test_integrations.py:test_ga4_contract_keeps_quota_and_thresholding_metadata",
+        "tests/test_integrations.py:test_db_missing_credentials_record_failed_sync_without_metrics"
+      ],
+      "remaining": "Connect customer properties and reconcile live API/UI values and quotas.",
+      "remaining_local": [],
+      "remaining_external": "Connect customer properties and reconcile live API/UI values and quotas."
+    },
+    {
+      "id": "DAS-004",
+      "status": "implemented_local",
+      "implementation": [
+        "sve/integrations.py:aggregate_metrics"
+      ],
+      "tests": [
+        "tests/test_integrations.py:test_ctr_and_position_are_weighted_not_means",
+        "tests/test_integrations.py:test_incompatible_filters_and_overlapping_windows_are_not_summed"
+      ],
+      "remaining": "Live source reconciliation with identical filters remains an account-dependent acceptance task.",
+      "remaining_local": [],
+      "remaining_external": "Live source reconciliation with identical filters remains an account-dependent acceptance task."
+    },
+    {
+      "id": "DAS-005",
+      "status": "implemented_local",
+      "implementation": [
+        "sve/integrations.py:visibility_summary",
+        "sve/integrations_api.py:visibility_summary",
+        "sve/measurement_ui.py",
+        "sve/templates/measurements.html"
+      ],
+      "tests": [
+        "tests/test_integrations.py:test_db_measurement_ui_benchmark_capture_review_journey"
+      ],
+      "remaining": "Collect actual authorized observations; no local setup dependency remains.",
+      "remaining_local": [],
+      "remaining_external": "Collect actual authorized observations; no local setup dependency remains."
+    },
+    {
+      "id": "DAS-006",
+      "status": "implemented_local",
+      "implementation": [
+        "sve/integrations.py:execute_sync",
+        "sve/integrations.py:handle_report_generate",
+        "sve/audit.py:record"
+      ],
+      "tests": [
+        "tests/test_integrations.py:test_db_sync_is_idempotent_source_backed_and_credentials_never_exported"
+      ],
+      "remaining": "Live pipeline activity appears only after actual operations.",
+      "remaining_local": [],
+      "remaining_external": "Live pipeline activity appears only after actual operations."
+    },
+    {
+      "id": "DAS-007",
+      "status": "implemented_local",
+      "implementation": [
+        "sve/integrations.py:compare_baseline",
+        "sve/integrations_models.py:MeasurementAnnotation"
+      ],
+      "tests": [
+        "tests/test_integrations.py:test_incompatible_filters_and_overlapping_windows_are_not_summed"
+      ],
+      "remaining": "Analyst interpretation must consider campaigns, seasonality and coverage; no causal-lift estimator is claimed.",
+      "remaining_local": [],
+      "remaining_external": "Analyst interpretation must consider campaigns, seasonality and coverage; no causal-lift estimator is claimed."
+    },
+    {
+      "id": "DAS-008",
+      "status": "implemented_local",
+      "implementation": [
+        "sve/integrations.py:public_connection",
+        "sve/integrations.py:execute_sync"
+      ],
+      "tests": [
+        "tests/test_integrations.py:test_db_missing_credentials_record_failed_sync_without_metrics"
+      ],
+      "remaining": "Provider-specific expected lag should be reviewed after live connection.",
+      "remaining_local": [],
+      "remaining_external": "Provider-specific expected lag should be reviewed after live connection."
+    },
+    {
+      "id": "DAS-009",
+      "status": "implemented_local",
+      "implementation": [
+        "sve/integrations.py:build_report",
+        "sve/integrations.py:report_pdf",
+        "sve/integrations.py:report_csv",
+        "sve/integrations.py:schedule_report"
+      ],
+      "tests": [
+        "tests/test_integrations.py:test_pdf_report_is_parseable_and_contains_missing_data_disclosure",
+        "tests/test_integrations.py:test_db_measurement_ui_connection_reporting_journey",
+        "tests/test_integrations.py:test_db_schedules_disable_stale_jobs_and_report_replay_is_idempotent"
+      ],
+      "remaining": "Review client branding and real metrics during live acceptance. Reports are downloadable artifacts; external delivery requires configured authorized transport.",
+      "remaining_local": [],
+      "remaining_external": "Review client branding and real metrics during live acceptance. Reports are downloadable artifacts; external delivery requires configured authorized transport."
+    },
+    {
+      "id": "DAS-010",
+      "status": "implemented_local",
+      "implementation": [
+        "sve/integrations.py:metric_rows",
+        "sve/integrations.py:visibility_summary",
+        "sve/measurement_ui.py",
+        "sve/templates/measurements.html"
+      ],
+      "tests": [
+        "tests/test_integrations.py:test_db_measurement_ui_connection_reporting_journey",
+        "tests/test_integrations.py:test_db_measurement_ui_benchmark_capture_review_journey",
+        "tests/test_integrations.py:test_db_cross_tenant_connection_access_and_site_scope"
+      ],
+      "remaining": "Issue filtering is owned by the existing audit dashboard; measurement records filter source/page/query/locale/period and AI summaries additionally filter engine and benchmark.",
+      "remaining_local": [],
+      "remaining_external": "Issue filtering is owned by the existing audit dashboard; measurement records filter source/page/query/locale/period and AI summaries additionally filter engine and benchmark."
+    },
+    {
+      "id": "DAS-011",
+      "status": "implemented_local",
+      "implementation": [
+        "sve/integrations.py:check_alerts",
+        "sve/measurement_ui.py",
+        "sve/integrations_models.py:MeasurementAlert"
+      ],
+      "tests": [
+        "tests/test_integrations.py:test_db_traffic_alerts_require_comparable_windows_and_deduplicate",
+        "tests/test_integrations.py:test_connection_gates_disconnected_expired_and_scopes"
+      ],
+      "remaining": "Review traffic thresholds and external notification routing in deployment; in-workspace alerts, equal-window comparisons and deduplication are implemented.",
+      "remaining_local": [],
+      "remaining_external": "Review traffic thresholds and external notification routing in deployment; in-workspace alerts, equal-window comparisons and deduplication are implemented."
+    },
+    {
+      "id": "INT-001",
+      "status": "implemented_local",
+      "implementation": [
+        "sve/integrations.py:CAPABILITIES",
+        "docs/integrations.md"
+      ],
+      "tests": [
+        "tests/test_integrations.py:test_gsc_adapter_request_and_source_dimensions",
+        "tests/test_integrations.py:test_ga4_contract_keeps_quota_and_thresholding_metadata"
+      ],
+      "remaining": "Vendor prices, account quotas, terms and supported platforms require dated owner review before activation.",
+      "remaining_local": [],
+      "remaining_external": "Vendor prices, account quotas, terms and supported platforms require dated owner review before activation."
+    },
+    {
+      "id": "INT-002",
+      "status": "implemented_local",
+      "implementation": [
+        "sve/integrations.py:encrypt_credentials",
+        "sve/integrations.py:oauth_start",
+        "sve/integrations.py:oauth_complete",
+        "sve/integrations.py:refresh_google",
+        "sve/integrations_api.py:google_browser_callback"
+      ],
+      "tests": [
+        "tests/test_integrations.py:test_secret_encryption_is_tenant_bound",
+        "tests/test_integrations.py:test_db_oauth_state_is_single_use_bound_to_user"
+      ],
+      "remaining": "Register OAuth client/callback and provision encryption key through deployment secret manager; run real refresh/revocation drill.",
+      "remaining_local": [],
+      "remaining_external": "Register OAuth client/callback and provision encryption key through deployment secret manager; run real refresh/revocation drill."
+    },
+    {
+      "id": "INT-003",
+      "status": "implemented_local",
+      "implementation": [
+        "sve/integrations.py:public_connection",
+        "sve/integrations.py:execute_sync"
+      ],
+      "tests": [
+        "tests/test_integrations.py:test_connection_gates_disconnected_expired_and_scopes",
+        "tests/test_integrations.py:test_db_missing_credentials_record_failed_sync_without_metrics"
+      ],
+      "remaining": "Validate remediation wording against actual connected account errors.",
+      "remaining_local": [],
+      "remaining_external": "Validate remediation wording against actual connected account errors."
+    },
+    {
+      "id": "INT-004",
+      "status": "implemented_local",
+      "implementation": [
+        "sve/integrations.py:verify_webhook_signature",
+        "sve/integrations.py:receive_webhook"
+      ],
+      "tests": [
+        "tests/test_integrations.py:test_webhook_signature_timestamp_and_body_integrity",
+        "tests/test_integrations.py:test_db_webhook_receipts_reject_changed_replay_and_missing_signature"
+      ],
+      "remaining": "Test actual CRM sender signature configuration; the SVE protocol is vendor-neutral, not a claim of every vendor's native signature support.",
+      "remaining_local": [],
+      "remaining_external": "Test actual CRM sender signature configuration; the SVE protocol is vendor-neutral, not a claim of every vendor's native signature support."
+    },
+    {
+      "id": "INT-005",
+      "status": "implemented_local",
+      "implementation": [
+        "sve/integrations.py:ProviderThrottle",
+        "sve/integrations.py:AdapterHTTP",
+        "sve/integrations.py:execute_sync"
+      ],
+      "tests": [
+        "tests/test_integrations.py:test_provider_throttle_reserves_separate_host_budgets_with_bounded_wait",
+        "tests/test_integrations.py:test_rate_limits_are_bounded_and_mutations_never_auto_retry",
+        "tests/test_integrations.py:test_ga4_contract_keeps_quota_and_thresholding_metadata"
+      ],
+      "remaining": "Align per-worker budgets with actual project quotas before scaled deployment; current throttle, bounded retry, quota telemetry and degraded states are locally tested.",
+      "remaining_local": [],
+      "remaining_external": "Align per-worker budgets with actual project quotas before scaled deployment; current throttle, bounded retry, quota telemetry and degraded states are locally tested."
+    },
+    {
+      "id": "INT-006",
+      "status": "implemented_local",
+      "implementation": [
+        "sve/integrations_models.py:MetricPoint",
+        "sve/integrations_models.py:VisibilityObservation",
+        "sve/integrations.py:execute_sync"
+      ],
+      "tests": [
+        "tests/test_integrations.py:test_db_sync_is_idempotent_source_backed_and_credentials_never_exported",
+        "tests/test_integrations.py:test_db_benchmark_approval_import_and_provenance"
+      ],
+      "remaining": "Review data retention/permitted-use policies with each connected provider.",
+      "remaining_local": [],
+      "remaining_external": "Review data retention/permitted-use policies with each connected provider."
+    },
+    {
+      "id": "INT-007",
+      "status": "implemented_local",
+      "implementation": [
+        "sve/integrations_models.py",
+        "sve/integrations.py:build_report"
+      ],
+      "tests": [
+        "tests/test_integrations.py:test_db_missing_credentials_record_failed_sync_without_metrics",
+        "tests/test_integrations.py:test_missing_pagespeed_data_is_not_invented"
+      ],
+      "remaining": "No additional local dependency: audits and existing records remain usable during provider outages.",
+      "remaining_local": [],
+      "remaining_external": "No additional local dependency: audits and existing records remain usable during provider outages."
+    },
+    {
+      "id": "LOC-004",
+      "status": "implemented_local",
+      "implementation": [
+        "sve/integrations.py:business_profile_snapshot",
+        "sve/integrations.py:fetch_metrics",
+        "sve/integrations_api.py:business_profile",
+        "sve/measurement_ui.py"
+      ],
+      "tests": [
+        "tests/test_integrations.py:test_gbp_profile_snapshot_is_read_only_and_source_backed",
+        "tests/test_integrations.py:test_gbp_adapter_uses_daily_metrics_and_preserves_missing_values"
+      ],
+      "remaining": "Obtain approved Google Business Profile project/location access and reconcile live fields. No unsupported Q&A automation is offered.",
+      "remaining_local": []
+    },
+    {
+      "id": "LOC-008",
+      "status": "implemented_local",
+      "implementation": [
+        "sve/integrations.py:fetch_metrics",
+        "sve/integrations.py:METRIC_DICTIONARY"
+      ],
+      "tests": [
+        "tests/test_integrations.py:test_ga4_attribution_dimensions_are_explicit",
+        "tests/test_integrations.py:test_gbp_adapter_uses_daily_metrics_and_preserves_missing_values"
+      ],
+      "remaining": "Configure lawful UTM/form/call tracking in customer systems and reconcile real source data. Call clicks and GA4 key events are never equated with qualified SEO leads.",
+      "remaining_local": []
+    }
+  ],
+  "local_scope": "Server-rendered forms and JSON APIs, official read adapters, authorized answer evidence ingestion, persistent reports and alerts. Live setup and account acceptance are deferred by user instruction.",
+  "limitations": [
+    "Answer collection is authorized manual/export ingestion; no automatic consumer-interface scraper or provider-specific paid answer collector is included.",
+    "Citation page relevance has a disclosed lexical signal and human review; lexical overlap is not semantic verification.",
+    "Provider throttles are shared within a worker process; production multi-worker budgets must be aligned with account quotas.",
+    "PDF export is a branded, paginated text report, not a bespoke graphical design system."
+  ]
+}

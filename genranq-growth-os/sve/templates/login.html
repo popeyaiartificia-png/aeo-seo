@@ -1,0 +1,15 @@
+{% extends "base.html" %}{% block title %}Sign in{% endblock %}
+{% block content %}
+<section class="narrow card auth-card">
+<p class="eyebrow">Your visibility workspace</p>
+<h1>Sign in</h1>
+<p class="page-intro">Pick up your website audits, content and reports where you left off.</p>
+<form method="post" action="/login">
+  <input type="hidden" name="csrf" value="{{ form_csrf }}"><input type="hidden" name="next" value="{{ next }}">
+  <label>Email <input type="email" name="email" value="{{ email or '' }}" required autocomplete="username"></label>
+  <label>Password <input type="password" name="password" required autocomplete="current-password"></label>
+  <button>Sign in</button>
+</form>
+<p><a href="/reset">Forgot password?</a></p><p>New to Artificia? <a href="/signup">Create an account</a></p>
+</section>
+{% endblock %}

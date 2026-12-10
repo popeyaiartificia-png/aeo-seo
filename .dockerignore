@@ -1,0 +1,17 @@
+.venv
+tmp
+__pycache__
+.pytest_cache
+.ruff_cache
+.env
+.local
+.git
+*.egg-info
+*.pyc
+tests
+output
+**/.env
+**/__pycache__
+genranq-growth-os/data
+genranq-growth-os/test_*.py
+genranq-growth-os/conftest.py

@@ -1,0 +1,1096 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Free SEO & AI Search Audit | Papermark</title>
+<meta name="description" content="Free website audit with rule-based checks, mobile speed, and optional Search Console, Bing and backlink data.">
+<meta name="theme-color" content="#0B1238">
+<link rel="stylesheet" href="/fonts.css">
+<style>
+:root{
+  --night:#0B1238;--night2:#141C4A;--cobalt:#3346FF;--cobaltDeep:#2234D6;--amber:#FFB224;
+  --paper:#F5F6FA;--card:#fff;--ink:#0B1238;--ink2:#4A5072;--ink3:#868CA8;--rule:#E1E4EE;--wash:#F0F2F8;
+  --ok:#0B8457;--okSoft:#E3F4EC;--warn:#B86E00;--warnSoft:#FFF2DB;--bad:#DC3F33;--badSoft:#FDEAE8;
+  --crit:#B0123B;--critSoft:#FBE2E8;--info:#4A5072;--infoSoft:#EDEFF6;--blueSoft:#E9ECFF;
+  --fd:"Sora","Segoe UI",system-ui,sans-serif;--fb:"Manrope","Segoe UI",system-ui,sans-serif;--fm:"JetBrains Mono",ui-monospace,Consolas,monospace;
+  --r:12px;--lift:0 1px 2px rgba(11,18,56,.06),0 12px 32px -18px rgba(11,18,56,.22)}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:72px}
+body{margin:0;background:var(--paper);color:var(--ink);font:400 15.5px/1.6 var(--fb);-webkit-font-smoothing:antialiased}
+h1,h2,h3,h4{font-family:var(--fd);font-weight:600;letter-spacing:-.025em;line-height:1.15;margin:0}
+a{color:var(--cobalt)}
+:focus-visible{outline:2.5px solid var(--cobalt);outline-offset:2px;border-radius:6px}
+[hidden]{display:none!important}
+.wrap{max-width:1120px;margin:0 auto;padding:0 24px}
+.eyebrow{font:500 11.5px/1 var(--fm);letter-spacing:.14em;text-transform:uppercase;color:var(--ink3);margin:0 0 10px}
+.sub{color:var(--ink2);font-size:14.5px;margin:0}
+.meta{color:var(--ink3);font:400 12.5px var(--fm)}
+.err{color:var(--bad);font-size:14px;font-weight:600;margin:10px 0 0;min-height:1.2em}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;background:var(--cobalt);color:#fff;border:0;border-radius:10px;
+  padding:13px 22px;font:700 15px var(--fb);cursor:pointer;white-space:nowrap;text-decoration:none;transition:background .15s,transform .15s}
+.btn:hover{background:var(--cobaltDeep)}.btn:active{transform:translateY(1px)}.btn:disabled{opacity:.6;cursor:wait}
+.btn.ghost{background:transparent;color:inherit;border:1.5px solid currentColor;padding:11.5px 18px}
+.btn.ghost:hover{background:rgba(255,255,255,.08)}
+.gbtn{display:inline-flex;align-items:center;justify-content:center;gap:10px;background:#fff;color:var(--ink);border:1.5px solid var(--rule);
+  border-radius:10px;padding:11px 18px;font:700 14.5px var(--fb);cursor:pointer;text-decoration:none;transition:border-color .15s,background .15s}
+.gbtn:hover{border-color:var(--cobalt);background:var(--blueSoft)}
+.gbtn svg{width:19px;height:19px;flex:none}
+.linkbtn{all:unset;cursor:pointer;color:var(--cobalt);font-weight:700;font-size:14px}
+.linkbtn:hover{text-decoration:underline}
+.linkbtn:focus-visible{outline:2.5px solid var(--cobalt);outline-offset:2px}
+
+/* ---------- top bar ---------- */
+header.top{background:var(--night);color:#fff;position:relative;z-index:2}
+header.top .wrap{display:flex;align-items:center;justify-content:space-between;height:64px;gap:16px}
+.brand{font:700 19px var(--fd);letter-spacing:-.04em;color:#fff;text-decoration:none}.brand b{color:var(--amber)}
+.toptag{font:500 12px var(--fm);color:rgba(255,255,255,.6);letter-spacing:.04em}
+.who{color:rgba(255,255,255,.75);font-size:13.5px;display:flex;gap:14px;align-items:center}
+.who button{all:unset;cursor:pointer;color:#fff;font-weight:700;text-decoration:underline;text-underline-offset:3px}
+
+/* ---------- hero ---------- */
+.hero{background:var(--night);color:#fff;padding:56px 0 64px;position:relative;overflow:hidden}
+.hero::before{content:"";position:absolute;inset:0;background-image:linear-gradient(rgba(255,255,255,.045) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.045) 1px,transparent 1px);
+  background-size:44px 44px;mask-image:linear-gradient(180deg,#000,transparent 85%);pointer-events:none}
+.hero .wrap{position:relative;display:grid;grid-template-columns:minmax(0,1.08fr) minmax(0,.92fr);gap:56px;align-items:center}
+.hero .eyebrow{color:var(--amber)}
+.hero h1{font-size:clamp(34px,4.6vw,56px);font-weight:700;letter-spacing:-.04em;line-height:1.04}
+.hero h1 em{font-style:normal;color:var(--amber)}
+.hero .lead{color:rgba(255,255,255,.74);font-size:17.5px;max-width:540px;margin:18px 0 28px}
+form.scan{display:flex;gap:6px;background:#fff;border-radius:14px;padding:6px;max-width:560px;box-shadow:0 18px 40px -18px rgba(0,0,0,.6)}
+form.scan label{display:flex;align-items:center;flex:1;min-width:0;padding-left:14px;color:var(--ink3);font:500 15px var(--fm)}
+form.scan input{flex:1;min-width:0;border:0;font:500 16px var(--fm);padding:12px 8px 12px 2px;color:var(--ink);background:transparent}
+form.scan input:focus{outline:none}
+form.scan:focus-within{box-shadow:0 0 0 3px rgba(255,178,36,.55),0 18px 40px -18px rgba(0,0,0,.6)}
+.hero .err{color:#FF9A90}
+.facts{display:flex;flex-wrap:wrap;gap:8px 22px;margin:18px 0 0;padding:0;list-style:none;font:500 12.5px var(--fm);color:rgba(255,255,255,.62)}
+.facts li::before{content:"✓";color:var(--amber);margin-right:8px}
+.sites{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 0;max-width:560px}
+.site{all:unset;cursor:pointer;border:1px solid rgba(255,255,255,.22);border-radius:99px;padding:6px 12px;font:500 12.5px var(--fm);color:#fff}
+.site:hover,.site:focus-visible{border-color:var(--amber);color:var(--amber)}
+.site small{display:none}
+.gbox{margin-top:26px;max-width:560px;border-top:1px solid rgba(255,255,255,.14);padding-top:20px}
+.gbox .gtitle{font-weight:700;font-size:14.5px}
+.gbox .sub{color:rgba(255,255,255,.66);font-size:13.5px;margin:3px 0 12px}
+.gbox .gbtn{background:transparent;color:#fff;border-color:rgba(255,255,255,.3)}
+.gbox .gbtn:hover{background:rgba(255,255,255,.08);border-color:#fff}
+.asksd{margin-top:10px;font-size:13px;color:rgba(255,255,255,.7)}.asksd summary{cursor:pointer}
+.asks{list-style:none;margin:10px 0 0;padding:0}
+.asks li{display:flex;gap:12px;padding:7px 0;border-top:1px solid rgba(255,255,255,.12)}
+.asks b{color:#fff;min-width:140px}
+.fine{font-size:12px;color:rgba(255,255,255,.55);margin:10px 0 0}
+.gok{color:#7EE2B4;font-weight:700}
+#gOn .sub{color:rgba(255,255,255,.66)}
+#again{margin-top:4px}
+
+/* signature: a search result under inspection */
+.specimen{position:relative;background:#fff;color:var(--ink);border-radius:16px;padding:22px 22px 20px;box-shadow:0 30px 60px -28px rgba(0,0,0,.7);font-family:Arial,var(--fb)}
+.sq{display:flex;align-items:center;gap:10px;border:1px solid var(--rule);border-radius:99px;padding:9px 16px;font-size:14px;color:#3c4043;margin-bottom:18px}
+.sq svg{width:16px;height:16px;flex:none;color:#9aa0a6}
+.res .site-line{display:flex;align-items:center;gap:10px;font-size:13px;color:#202124}
+.fav{width:26px;height:26px;border-radius:50%;background:var(--wash);display:grid;place-items:center;font:700 12px var(--fd);color:var(--ink2);flex:none;text-transform:uppercase}
+.res .site-line small{display:block;color:#4d5156;font-size:12px}
+.res h3{font:400 19px/1.3 Arial,sans-serif;color:#1a0dab;letter-spacing:0;margin:6px 0 4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.res p{font-size:13.5px;line-height:1.5;color:#4d5156;margin:0;text-decoration:underline wavy rgba(255,178,36,.9);text-decoration-thickness:1.5px;text-underline-offset:4px}
+.ai{margin-top:40px;border:1px solid var(--rule);border-radius:12px;padding:12px 14px;background:#FAFBFE}
+.ai b{display:flex;align-items:center;gap:8px;font:700 12.5px var(--fb);color:var(--ink)}
+.ai b::before{content:"";width:14px;height:14px;border-radius:4px;background:conic-gradient(from 90deg,#3346FF,#8FA0FF,#FFB224,#3346FF)}
+.ai p{font-size:13px;color:#4d5156;margin:6px 0 8px}
+.cites{display:flex;gap:6px;flex-wrap:wrap}
+.cites span{font:500 11px var(--fm);border:1px solid var(--rule);border-radius:99px;padding:2px 9px;color:var(--ink2);background:#fff}
+.cites .you{border-style:dashed;border-color:var(--amber);color:var(--warn)}
+.mark{position:absolute;display:flex;align-items:center;gap:6px;font:500 11.5px var(--fm);color:var(--night);background:var(--amber);border-radius:6px;padding:4px 8px;
+  white-space:nowrap;box-shadow:0 6px 14px -6px rgba(0,0,0,.45)}
+.mark::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--night)}
+.ring-title{position:absolute;border:2px solid var(--amber);border-radius:10px;pointer-events:none}
+.m1{right:-14px;top:84px}.m2{left:22px;top:var(--m2top,196px)}.m3{right:-10px;bottom:30px}
+.specimen-cap{font:500 11.5px var(--fm);color:rgba(255,255,255,.55);margin-top:14px;text-align:center}
+
+/* ---------- landing: what it checks / how it works ---------- */
+.landing{padding:72px 0 24px}
+.sec-h{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px 56px;align-items:end;margin-bottom:28px}
+.sec-h h2{font-size:clamp(26px,3vw,36px);letter-spacing:-.035em}
+.checks{display:grid;grid-template-columns:repeat(5,1fr);border-top:2px solid var(--ink)}
+.checks article{padding:18px 18px 22px 0;border-right:1px solid var(--rule)}
+.checks article+article{padding-left:18px}
+.checks article:last-child{border-right:0}
+.checks h3{font-size:16px;letter-spacing:-.02em;margin-bottom:8px}
+.checks p{font-size:13.5px;color:var(--ink2);margin:0}
+.checks .tag{display:block;font:500 11px var(--fm);color:var(--ink3);margin-bottom:12px;letter-spacing:.06em;text-transform:uppercase}
+.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin:56px 0 0;padding:0;list-style:none;counter-reset:s}
+.steps li{background:var(--card);border:1px solid var(--rule);border-radius:var(--r);padding:22px;counter-increment:s}
+.steps li::before{content:"Step " counter(s);display:block;font:500 11.5px var(--fm);letter-spacing:.12em;text-transform:uppercase;color:var(--cobalt);margin-bottom:10px}
+.steps h3{font-size:17px;margin-bottom:6px}.steps p{margin:0;font-size:14px;color:var(--ink2)}
+.trustline{margin:28px 0 0;font-size:13.5px;color:var(--ink2);display:flex;gap:10px;align-items:flex-start;max-width:760px}
+.trustline svg{flex:none;width:18px;height:18px;color:var(--ok);margin-top:2px}
+
+/* ---------- sources dialog ---------- */
+dialog{border:0;border-radius:18px;padding:0;width:min(560px,calc(100% - 28px));max-height:calc(100vh - 40px);color:var(--ink);box-shadow:0 40px 80px -30px rgba(11,18,56,.55)}
+dialog::backdrop{background:rgba(11,18,56,.62);backdrop-filter:blur(3px)}
+.dlg-h{padding:24px 26px 18px;border-bottom:1px solid var(--rule)}
+.dlg-h h2{font-size:22px;margin-bottom:6px}
+.target{display:flex;align-items:center;gap:10px;margin-top:14px;background:var(--wash);border-radius:10px;padding:10px 12px}
+.target span{font:500 13px var(--fm);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.target i{font-style:normal;font:700 10.5px var(--fm);letter-spacing:.08em;color:var(--ok);background:var(--okSoft);border-radius:5px;padding:2px 7px;margin-left:auto;flex:none}
+.credentials{display:grid;gap:0;padding:6px 26px}
+.src-row{padding:16px 0;border-bottom:1px solid var(--rule)}
+.src-row:last-child{border-bottom:0}
+.src-row>label,.src-row .lbl{display:flex;justify-content:space-between;align-items:baseline;gap:10px;font:700 14.5px var(--fb)}
+.opt{font:500 10.5px var(--fm);letter-spacing:.08em;text-transform:uppercase;color:var(--ink3)}
+.src-row .sub{display:block;font-size:13px;margin-top:3px;line-height:1.5}
+.where{display:block;font:400 11.5px/1.5 var(--fm);color:var(--ink3);margin-top:6px}
+.credentials input[type=password],.credentials input[type=text],.credentials select{display:block;width:100%;margin-top:10px;border:1.5px solid var(--rule);border-radius:9px;padding:10px 12px;
+  font:500 14px var(--fm);color:var(--ink);background:#fff;transition:border-color .15s}
+.credentials select{font-family:var(--fb);font-weight:600}
+.credentials input:focus,.credentials select:focus{outline:none;border-color:var(--cobalt);box-shadow:0 0 0 3px var(--blueSoft)}
+#includeGoogleRow{display:flex;gap:10px;align-items:flex-start;font-weight:600;font-size:14px}
+#includeGoogleRow input{margin-top:4px;accent-color:var(--cobalt)}
+#sourceConnect{margin-top:10px}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:12px}
+.pair label{font:700 13px var(--fb)}
+@media(max-width:560px){.pair{grid-template-columns:1fr}}
+.dlg-f{padding:16px 26px 22px;border-top:1px solid var(--rule);background:var(--paper);border-radius:0 0 18px 18px}
+.dlg-f .err{margin:0 0 12px}
+.dialog-actions{display:flex;gap:10px;justify-content:space-between;align-items:center}
+.privacy{font-size:12px;color:var(--ink3);margin:12px 0 0;display:flex;gap:8px}
+.privacy svg{width:14px;height:14px;flex:none;margin-top:2px}
+
+/* ---------- progress: a live scan log ---------- */
+#progressWrap{min-height:calc(100vh - 140px)}
+.progress{max-width:720px;margin:48px auto 72px;background:var(--card);border-radius:16px;box-shadow:var(--lift);padding:28px 30px;position:relative}
+.progress h2{font-size:22px}
+.bar{height:6px;background:var(--wash);border-radius:99px;overflow:hidden;margin:16px 0 8px}
+.bar i{display:block;height:100%;background:linear-gradient(90deg,var(--cobalt),#7F8CFF);width:4%;transition:width .6s ease}
+.plist{list-style:none;margin:14px 0 0;padding:0;font-family:var(--fm);font-size:13px}
+.plist li{display:grid;grid-template-columns:22px 1fr auto;gap:12px;align-items:center;padding:10px 0;border-top:1px dashed var(--rule)}
+.plist li>span:nth-child(2){font-family:var(--fb);font-size:14.5px;font-weight:600}
+.plist .st{color:var(--ink3);text-align:right}
+.ic{width:20px;height:20px;border-radius:50%;display:grid;place-items:center;font-size:11px;font-weight:800}
+.ic.ok{background:var(--okSoft);color:var(--ok)}.ic.run{border:2.5px solid var(--blueSoft);border-top-color:var(--cobalt);animation:spin .9s linear infinite}
+.ic.skip{background:var(--wash);color:var(--ink3)}.ic.bad{background:var(--warnSoft);color:var(--warn)}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* ---------- report ---------- */
+.rhead{background:var(--night);color:#fff;padding:40px 0 44px;margin-top:-1px}
+.rhead .wrap{display:grid;grid-template-columns:260px minmax(0,1fr);gap:44px;align-items:center}
+.gauge{position:relative;width:260px;height:150px}
+.gauge svg{width:100%;height:100%;overflow:visible}
+.gauge .track{stroke:rgba(255,255,255,.12)}
+.gauge .arc{transition:stroke-dashoffset 1.1s cubic-bezier(.2,.7,.2,1)}
+.gauge .read{position:absolute;left:0;right:0;bottom:2px;text-align:center}
+.gauge b{display:block;font:700 56px/1 var(--fd);letter-spacing:-.04em}
+.gauge small{font:500 11.5px var(--fm);color:rgba(255,255,255,.6);letter-spacing:.1em;text-transform:uppercase}
+.rhead h1{font-size:clamp(26px,3.4vw,38px);letter-spacing:-.035em;word-break:break-word}
+.grade{display:inline-grid;place-items:center;min-width:44px;height:44px;font:700 22px var(--fd);border-radius:10px;background:#fff;color:var(--night);margin-left:12px;vertical-align:middle;padding:0 8px}
+.verdict{font-size:18px;color:rgba(255,255,255,.82);margin:12px 0 18px;max-width:640px}
+.scope{font-size:14px;color:rgba(255,255,255,.72);margin:10px 0 0;max-width:640px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{font:500 12px var(--fm);background:rgba(255,255,255,.08);color:rgba(255,255,255,.78);border-radius:99px;padding:4px 11px}
+.chip.on{background:rgba(126,226,180,.14);color:#9BEBC5}
+.ractions{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:22px}
+.ractions .btn{padding:10px 16px;font-size:14px}
+.receipt{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;margin-top:16px;font:500 12px var(--fm);color:rgba(255,255,255,.6)}
+.receipt .seal{display:inline-flex;align-items:center;gap:6px;color:#9BEBC5}
+.receipt .linkbtn{color:#fff;font:700 12.5px var(--fb);text-decoration:underline;text-underline-offset:3px}
+#verifyStatus{color:#fff;font:600 12.5px var(--fb)}
+.rnav{position:sticky;top:0;z-index:5;background:rgba(245,246,250,.92);backdrop-filter:blur(8px);border-bottom:1px solid var(--rule)}
+.rnav .wrap{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none}
+.rnav a{font:600 13.5px var(--fb);color:var(--ink2);text-decoration:none;padding:14px 12px;border-bottom:2px solid transparent;white-space:nowrap}
+.rnav a:hover{color:var(--ink);border-bottom-color:var(--ink)}
+main.report{padding-top:36px;padding-bottom:72px}
+.rsec{margin-bottom:44px}
+.rsec>.sec-h{margin-bottom:18px}
+.rsec>.sec-h h2{font-size:clamp(22px,2.4vw,28px)}
+.card{background:var(--card);border:1px solid var(--rule);border-radius:var(--r);padding:24px}
+/* pillars + weight bar */
+.weightbar{display:flex;height:14px;border-radius:99px;overflow:hidden;background:var(--wash);margin:4px 0 22px;gap:2px}
+.weightbar i{display:block;height:100%}
+.pillar{display:grid;grid-template-columns:200px 1fr 56px;gap:4px 20px;align-items:center;padding:14px 0;border-top:1px solid var(--rule)}
+.pillar:first-of-type{border-top:0}
+.pillar .lbl{font-weight:700}.pillar .lbl small{display:block;font:400 11.5px var(--fm);color:var(--ink3);margin-top:2px}
+.pbar{height:8px;background:var(--wash);border-radius:99px;overflow:hidden}.pbar i{display:block;height:100%;border-radius:99px;transition:width .9s ease}
+.pillar .num{font:700 22px var(--fd);text-align:right}
+.pillar .txt{grid-column:2/4;font-size:13.5px;color:var(--ink2)}
+.unmeasured{margin-top:8px;border-top:1px solid var(--rule);padding-top:16px}
+.unmeasured h4{font:500 11px var(--fm);letter-spacing:.1em;text-transform:uppercase;color:var(--ink3);margin-bottom:10px}
+.unmeasured ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:8px}
+.unmeasured li{border:1px dashed var(--rule);border-radius:10px;padding:10px 12px;font-size:13px;color:var(--ink2)}
+.unmeasured b{display:block;color:var(--ink);font-size:13.5px;margin-bottom:2px}
+details.how{margin-top:14px;font-size:13.5px;color:var(--ink2);border-top:1px solid var(--rule);padding-top:14px}
+details.how summary{cursor:pointer;color:var(--cobalt);font-weight:700}
+details.how ul{margin:10px 0 0;padding-left:18px}details.how li{margin:4px 0}
+/* findings */
+.insights{list-style:none;margin:0;padding:0}
+.insights li{display:grid;grid-template-columns:6px 1fr;gap:18px;padding:16px 0;border-top:1px solid var(--rule);font-size:15.5px}
+.insights li:first-child{border-top:0;padding-top:0}
+.insights li::before{content:"";border-radius:99px;background:var(--rule)}
+.insights li.bad::before{background:var(--bad)}.insights li.warn::before{background:var(--amber)}.insights li.good::before{background:var(--ok)}
+.src{display:block;font:500 11px var(--fm);text-transform:uppercase;letter-spacing:.08em;color:var(--ink3);margin-top:6px}
+.opp{margin-top:16px;background:var(--night);color:#fff;border:0;display:grid;grid-template-columns:auto 1fr;gap:28px;align-items:center}
+.opp b{font:700 48px/1 var(--fd);letter-spacing:-.04em;color:var(--amber)}
+.opp small{display:block;font:500 11.5px var(--fm);color:rgba(255,255,255,.6);margin-top:8px;letter-spacing:.04em}
+.opp p{margin:0;color:rgba(255,255,255,.86);font-size:15px}.opp .m{font-size:12.5px;color:rgba(255,255,255,.55);margin-top:8px}
+.upsell{margin-top:16px;display:grid;grid-template-columns:1fr auto;gap:24px;align-items:center;border:1.5px dashed #C4CCFF;background:#FAFBFF}
+.upsell h3{font-size:17px}
+/* problems */
+.sev{display:grid;grid-template-columns:repeat(5,1fr);gap:0;border:1px solid var(--rule);border-radius:var(--r);background:var(--card);overflow:hidden;margin-bottom:14px}
+.sev button{all:unset;cursor:pointer;padding:14px 16px;border-right:1px solid var(--rule);position:relative}
+.sev button:last-child{border-right:0}
+.sev button:hover{background:var(--wash)}
+.sev button[aria-pressed=true]{background:var(--wash);box-shadow:inset 0 -3px 0 var(--ink)}
+.sev button:focus-visible{outline:2.5px solid var(--cobalt);outline-offset:-3px}
+.sev b{display:block;font:700 26px/1.1 var(--fd)}.sev span{font:500 11.5px var(--fm);color:var(--ink2);text-transform:uppercase;letter-spacing:.08em}
+.s-critical{color:var(--crit)}.s-high{color:var(--bad)}.s-medium{color:var(--warn)}.s-low{color:var(--cobaltDeep)}.s-info{color:var(--info)}
+.areas{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin-bottom:22px}
+.area{all:unset;cursor:pointer;background:var(--card);border:1.5px solid var(--rule);border-radius:var(--r);padding:14px;display:flex;flex-direction:column;gap:6px;transition:border-color .15s}
+.area:hover{border-color:var(--ink3)}
+.area[aria-pressed=true]{border-color:var(--cobalt);box-shadow:0 0 0 3px var(--blueSoft)}
+.area:focus-visible{outline:2.5px solid var(--cobalt);outline-offset:2px}
+.area h4{font-size:14px;line-height:1.3;letter-spacing:-.015em}.area p{margin:0;color:var(--ink2);font-size:12.5px;flex:1;line-height:1.45}
+.status{font:700 12px var(--fb)}.status.ok{color:var(--ok)}
+.issues-h{display:flex;justify-content:space-between;align-items:end;gap:12px;flex-wrap:wrap;margin:0 0 12px}
+.issues-h h3{font-size:18px}
+.clear{all:unset;cursor:pointer;color:var(--cobalt);font-weight:700;font-size:14px}
+details.issue{background:var(--card);border:1px solid var(--rule);border-radius:var(--r);margin-bottom:8px;position:relative;overflow:hidden;transition:box-shadow .15s}
+details.issue::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--rule)}
+details.issue.critical::before{background:var(--crit)}details.issue.high::before{background:var(--bad)}details.issue.medium::before{background:var(--amber)}details.issue.low::before{background:var(--cobalt)}
+details.issue:hover,details.issue[open]{box-shadow:var(--lift)}
+details.issue summary{list-style:none;cursor:pointer;padding:16px 20px 16px 24px;display:grid;grid-template-columns:1fr auto;gap:6px 16px;align-items:center}
+details.issue summary::-webkit-details-marker{display:none}
+.hl{font-weight:700;font-size:15.5px;line-height:1.4}
+.tags{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:6px}
+.count{font:500 12.5px var(--fm);color:var(--ink2);text-align:right;white-space:nowrap}
+.chev{transition:transform .2s;display:inline-block;margin-left:10px;font-size:18px;line-height:1;vertical-align:-1px}details[open] .chev{transform:rotate(90deg)}
+.body{padding:0 20px 20px 24px;display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.field{background:var(--paper);border-radius:10px;padding:14px 16px}.field.wide{grid-column:1/-1;background:var(--blueSoft)}
+.field h5{margin:0 0 6px;font:500 10.5px var(--fm);text-transform:uppercase;letter-spacing:.1em;color:var(--ink3)}
+.field.wide h5{color:var(--cobaltDeep)}
+.field p{margin:0;font-size:14px;word-break:break-word}
+.field ul{margin:0;padding-left:18px;font:12.5px/1.7 var(--fm);word-break:break-all}
+.tech{font:400 11.5px var(--fm);color:var(--ink3);grid-column:1/-1}
+.pill{display:inline-block;font:700 10.5px var(--fb);text-transform:uppercase;letter-spacing:.06em;padding:3px 9px;border-radius:99px}
+.p-critical{background:var(--critSoft);color:var(--crit)}.p-high{background:var(--badSoft);color:var(--bad)}.p-medium{background:var(--warnSoft);color:var(--warn)}
+.p-low{background:var(--blueSoft);color:var(--cobaltDeep)}.p-info{background:var(--infoSoft);color:var(--info)}
+.srcpill{font:500 11px var(--fm);border:1px solid var(--rule);border-radius:99px;padding:2px 9px;color:var(--ink2)}
+.traffic{font:700 11.5px var(--fb);color:var(--cobaltDeep);background:var(--blueSoft);border-radius:99px;padding:3px 9px}
+.empty{text-align:center;color:var(--ink2);padding:32px}
+/* evidence */
+.r-good{background:var(--okSoft);color:var(--ok)}.r-needs{background:var(--warnSoft);color:var(--warn)}.r-poor{background:var(--badSoft);color:var(--bad)}
+.metrics{display:grid;grid-template-columns:auto repeat(4,1fr);gap:10px}
+.pscore{display:grid;place-items:center;text-align:center;padding:0 18px}.pscore b{font:700 40px var(--fd)}.pscore span{font:500 11px var(--fm);color:var(--ink3)}
+.metric{background:var(--paper);border-radius:10px;padding:12px 14px}.metric .n{font-size:12.5px;color:var(--ink2);font-weight:600}.metric .v{font:700 21px var(--fd);margin:3px 0 6px}.metric .h{font-size:11.5px;color:var(--ink3);margin-top:6px}
+details.ev{background:var(--card);border:1px solid var(--rule);border-radius:var(--r);margin-bottom:8px}
+details.ev>summary{cursor:pointer;padding:16px 20px;font:600 16px var(--fd);letter-spacing:-.02em;list-style:none;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+details.ev>summary::after{content:"+";font:400 22px/1 var(--fb);color:var(--ink3)}
+details.ev[open]>summary::after{content:"–"}
+details.ev>summary .meta{margin-left:auto}
+details.ev>summary::-webkit-details-marker{display:none}
+details.ev>div{padding:0 20px 20px}
+.tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:16px}
+.tile{background:var(--paper);border-radius:10px;padding:14px}.tile b{display:block;font:700 23px var(--fd);letter-spacing:-.02em}.tile span{font-size:12px;color:var(--ink2)}
+.ev h4{font-size:14.5px;margin:20px 0 8px}
+table.t{width:100%;border-collapse:collapse;font-size:13.5px}
+table.t th{text-align:left;font:500 10.5px var(--fm);text-transform:uppercase;letter-spacing:.08em;color:var(--ink3);padding:8px;border-bottom:1.5px solid var(--ink)}
+table.t td{padding:9px 8px;border-bottom:1px solid var(--rule);word-break:break-word}table.t td.n,table.t th.n{text-align:right;font-family:var(--fm);white-space:nowrap}
+.none{color:var(--ok);font-size:14px;font-weight:600;margin:0}
+.danger{display:flex;gap:18px;flex-wrap:wrap;margin-top:14px}
+.danger .linkbtn{color:var(--ink2);font-weight:600;font-size:13px;text-decoration:underline}
+.note{color:var(--ink3);font-size:12.5px;margin:12px 0 0}
+/* sources & authorization */
+.prov{width:100%;border-collapse:collapse;font-size:14px}
+.prov th{text-align:left;font:500 10.5px var(--fm);text-transform:uppercase;letter-spacing:.08em;color:var(--ink3);padding:8px;border-bottom:1.5px solid var(--ink)}
+.prov td{text-align:left;padding:12px 8px;border-bottom:1px solid var(--rule);vertical-align:top}
+.prov td .sub{font:400 12px var(--fm);color:var(--ink3);word-break:break-all}
+.prov .ok{color:var(--ok);font-weight:700}.prov .no{color:var(--bad);font-weight:700}
+.sigbox{margin-top:16px;background:var(--paper);border-radius:10px;padding:14px 16px;font-size:13px;color:var(--ink2)}
+.sig{display:block;font:400 12px/1.6 var(--fm);word-break:break-all;color:var(--ink);margin-top:4px}
+/* closing CTA */
+.cta{background:var(--night);color:#fff;border-radius:18px;padding:44px;display:grid;grid-template-columns:1fr auto;gap:28px;align-items:center;margin-top:8px}
+.cta h2{font-size:clamp(22px,2.6vw,30px);letter-spacing:-.035em}
+.cta p{color:rgba(255,255,255,.72);margin:10px 0 0;max-width:560px}
+.cta ul{list-style:none;margin:16px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:6px 20px;font:500 12.5px var(--fm);color:rgba(255,255,255,.7)}
+.cta li::before{content:"✓";color:var(--amber);margin-right:8px}
+.foot{color:var(--ink3);font-size:12.5px;margin:18px 0 0;text-align:center}
+footer.site{border-top:1px solid var(--rule);padding:22px 0;color:var(--ink3);font-size:12.5px}
+footer.site .wrap{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+
+@media (max-width:980px){
+  .hero .wrap{grid-template-columns:minmax(0,1fr);gap:44px}
+  .specimen-wrap{max-width:520px}
+  .checks{grid-template-columns:1fr 1fr}.checks article{border-right:0;border-bottom:1px solid var(--rule);padding:18px 0!important}
+  .areas{grid-template-columns:repeat(2,1fr)}
+  .rhead .wrap{grid-template-columns:1fr;justify-items:start;gap:24px}
+}
+@media (max-width:760px){
+  .wrap{padding:0 18px}
+  .toptag{display:none}
+  .sec-h{grid-template-columns:1fr;gap:8px}
+  .steps{grid-template-columns:1fr}
+  .checks{grid-template-columns:1fr}
+  .m1,.m2,.m3{display:none}
+  .sev{grid-template-columns:repeat(3,1fr)}.sev button:nth-child(3){border-right:0}.sev button:nth-child(-n+3){border-bottom:1px solid var(--rule)}
+  .body{grid-template-columns:1fr}.tiles,.metrics{grid-template-columns:1fr 1fr}.pscore{grid-column:1/-1}
+  .pillar{grid-template-columns:1fr 52px}.pillar .pbar{grid-column:1/-1;grid-row:2}.pillar .txt{grid-column:1/-1}
+  .opp,.upsell,.cta{grid-template-columns:1fr}.cta{padding:28px}
+  .progress{padding:22px 20px}
+  .prov thead{display:none}.prov tr{display:grid;grid-template-columns:1fr 1fr;padding:10px 0;border-bottom:1px solid var(--rule)}.prov td{border:0;padding:4px 8px}
+}
+@media (max-width:520px){
+  form.scan{flex-direction:column}form.scan .btn{width:100%}
+  .areas{grid-template-columns:1fr}
+  .gauge{width:220px;height:128px}.gauge b{font-size:46px}
+}
+@media (prefers-reduced-motion:reduce){*,*::before{transition:none!important;animation:none!important}html{scroll-behavior:auto}}
+@media print{
+  header.top,.hero,.landing,.rnav,.ractions,.upsell,.cta,.danger,#again,footer.site,.receipt .linkbtn{display:none!important}
+  body{background:#fff;font-size:12px}
+  .rhead{background:#fff;color:var(--ink);padding:0 0 18px;border-bottom:2px solid var(--ink)}
+  .rhead .verdict,.rhead .scope,.receipt{color:var(--ink2)}.chip{background:var(--wash);color:var(--ink2)}.gauge .track{stroke:var(--wash)}
+  .card,details.issue,details.ev{break-inside:avoid;box-shadow:none}
+  details.issue>.body,details.ev>div{display:grid}
+  main.report{padding-top:18px}
+}
+.report-section-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.report-section-heading h2{font-size:21px}
+.report-section-heading span{font-size:13px;color:var(--ink2)}
+#priorityFindings{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.priority-finding{display:flex;flex-direction:column;align-items:flex-start;gap:8px;min-width:0;padding:15px}
+.priority-finding .linkbtn{margin-top:auto}
+#problemSearch{flex:1;min-width:min(190px,100%);border:1px solid var(--rule);border-radius:9px;padding:10px 12px;background:var(--card);color:var(--ink);font:inherit}
+@media screen{
+  header.top{background:var(--card);color:var(--ink);border-bottom:1px solid var(--rule)}
+  .brand,.who,.who button{color:var(--ink)}
+  .toptag{color:var(--ink2);letter-spacing:0}
+  .hero{background:var(--paper);color:var(--ink);padding:40px 0 20px;overflow:visible}
+  .hero::before{display:none}
+  .hero .wrap{grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);align-items:start;gap:16px}
+  #stStart,.specimen-wrap{min-width:0;background:var(--card);border:1px solid var(--rule);border-radius:16px;padding:clamp(20px,3.1vw,38px)}
+  .hero h1{font-size:clamp(27px,4.2vw,40px);line-height:1.15}
+  .hero .lead{margin:8px 0 24px;color:var(--ink2);font-size:16px}
+  .scan-field-label{font-weight:700;font-size:14px;margin-bottom:6px}
+  form.scan{max-width:none;box-shadow:none;border:1px solid var(--rule);border-radius:11px}
+  form.scan:focus-within{box-shadow:0 0 0 3px var(--blueSoft);border-color:var(--cobalt)}
+  form.scan label{padding-left:10px;color:var(--ink2)}
+  form.scan input{font:inherit}
+  form.scan .btn{font-size:14px;padding:10px 14px}
+  .hero .err{color:var(--bad)}
+  .hero .err:empty{display:none}
+  .facts{color:var(--ink2);font:600 12px var(--fb)}
+  .facts li::before{color:var(--cobalt)}
+  .site{color:var(--ink);border-color:var(--rule)}
+  .site:hover,.site:focus-visible{color:var(--cobaltDeep);border-color:var(--cobalt)}
+  .gbox{max-width:none;border-color:var(--rule);margin-top:19px;padding-top:17px}
+  .gbox .sub,#gOn .sub,.asksd,.fine{color:var(--ink2)}
+  .gbox .gbtn{color:var(--ink);border-color:var(--rule)}
+  .gbox .gbtn:hover{background:var(--blueSoft);border-color:var(--cobalt)}
+  .asks li{border-color:var(--rule)}
+  .asks b{color:var(--ink)}
+  .gok{color:var(--ok)}
+  .specimen-wrap h2{font-size:19px}
+  .specimen-wrap>p{margin:7px 0 15px}
+  .scan-example summary{cursor:pointer;color:var(--cobaltDeep);font-size:14px;font-weight:700}
+  .scan-example .specimen{margin-top:12px;box-shadow:none;border:1px solid var(--rule);padding:13px}
+  .scan-example .mark,.scan-example .ring-title{display:none}
+  .specimen-cap{color:var(--ink2);margin-bottom:0}
+  .landing{padding:24px 0 32px}
+  .landing .sec-h{margin-bottom:16px}
+  .landing .sec-h h2{font-size:clamp(22px,3vw,28px)}
+  .steps{margin-top:24px}
+  .rhead{background:var(--paper);color:var(--ink);padding:26px 0 18px}
+  .rhead .wrap{grid-template-columns:minmax(0,1fr) minmax(0,240px);align-items:center;gap:24px;max-width:1440px;padding-inline-start:224px}
+  .rhead .wrap>div:nth-child(2){grid-row:1;grid-column:1}
+  .rhead .gauge{grid-row:1;grid-column:2;width:100%;max-width:240px}
+  .gauge .track{stroke:var(--rule)}
+  .gauge small,.verdict,.receipt,#verifyStatus,.rhead #scope{color:var(--ink2)}
+  .verdict{font-size:16px;margin:8px 0 14px}
+  .rhead .grade{background:var(--blueSoft);color:var(--cobaltDeep)}
+  .chip{color:var(--ink2);background:var(--card);border:1px solid var(--rule)}
+  .chip.on{color:var(--cobaltDeep);background:var(--blueSoft);border-color:transparent}
+  .receipt .seal{color:var(--ok)}
+  .receipt .linkbtn{color:var(--cobaltDeep)}
+  .ractions{margin-top:16px}
+  .ractions .btn.ghost{border-color:var(--rule);background:var(--card)}
+  .report-layout{display:grid;grid-template-columns:180px minmax(0,1fr);gap:20px;align-items:start;max-width:1440px}
+  .rnav{top:16px;border:1px solid var(--rule);background:var(--card);border-radius:12px;padding:8px;display:grid;gap:3px;margin-top:14px}
+  .rnav a{border:0;border-radius:7px;padding:9px 10px}
+  .rnav a:hover,.rnav a[aria-current="location"]{color:var(--cobaltDeep);background:var(--blueSoft)}
+  .report{min-width:0}
+  main.report{padding-top:14px}
+  .rsec{margin-bottom:24px}
+  .rsec .sec-h{display:block;margin-bottom:10px}
+  .rsec .sec-h h2{font-size:clamp(20px,2.4vw,24px)}
+  .rsec .sec-h .sub{margin-top:5px}
+  .rsec .sec-h .eyebrow{display:none}
+  .report-priority{padding:16px;background:var(--blueSoft);border:1px solid var(--rule);border-radius:var(--r)}
+  .report-pair{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:14px}
+  .report-pair .card{padding:16px}
+  .report-pair .pillar{grid-template-columns:minmax(0,1fr) auto;gap:6px 8px}
+  .report-pair .pillar .pbar{grid-column:1/-1;grid-row:2}
+  .report-pair .pillar .txt{grid-column:1/-1}
+  .report-pair .insights li{padding:10px 0;font-size:14px}
+  .report-pair .insights li:first-child{padding-top:0}
+  .report-pair .opp,.report-pair .upsell{grid-template-columns:1fr;gap:10px}
+  .report-pair .opp{background:var(--blueSoft);color:var(--ink)}
+  .report-pair .opp :is(b,small,p,.m){color:var(--ink)}
+  .issues-h{align-items:center}
+  .sev button[aria-pressed=true]{box-shadow:inset 0 -3px 0 var(--cobalt)}
+}
+@media screen and (max-width:950px){
+  .rhead .wrap{max-width:1120px;padding-inline-start:24px}
+  .report-layout{grid-template-columns:minmax(0,1fr);gap:0}
+  .rnav{top:0;display:flex;overflow:auto;scrollbar-width:thin}
+  .report-pair{grid-template-columns:1fr;gap:0}
+}
+@media screen and (max-width:740px){
+  .rhead .wrap{padding-inline-start:18px}
+  .hero .wrap{grid-template-columns:1fr}
+  .rhead .wrap{grid-template-columns:minmax(0,1fr)}
+  .rhead .wrap>div:nth-child(2){grid-column:auto;grid-row:auto}
+  .rhead .gauge{grid-column:auto;grid-row:auto;justify-self:start}
+  #priorityFindings{grid-template-columns:1fr}
+}
+@media print{#r-priority,#problemSearch{display:none!important}}
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap"><a class="brand" href="/">Papermark<b>.</b></a>
+  <span class="toptag" id="toptag">Free SEO &amp; AI search audit</span>
+  <div class="who" id="who" hidden><span id="whoEmail"></span><button id="signout">Disconnect Google</button></div></div></header>
+
+<section class="hero" id="hero"><div class="wrap">
+  <div id="stStart">
+    <h1>Website audit</h1>
+    <p class="lead">Check how search engines can crawl and index your website. Get the evidence, impact and recommended fix for each issue.</p>
+    <div class="scan-field-label" aria-hidden="true">Website address</div>
+    <form class="scan" data-scan>
+      <label for="url"><span aria-hidden="true">https://</span><input name="url" id="url" type="text" inputmode="url" autocomplete="url" spellcheck="false" placeholder="yourwebsite.com" aria-label="Website address" required></label>
+      <button class="btn">Analyse website</button>
+    </form>
+    <p class="err" data-err role="alert"></p>
+    <div id="mySites" hidden><div class="sites" id="sites" aria-label="Your Search Console sites"></div></div>
+    <ul class="facts"><li>No sign-up</li><li>Up to 25 pages</li><li>Report signed by our server</li></ul>
+
+    <div class="gbox" id="gbox" hidden>
+      <div id="gOff">
+        <div class="gtitle">Optional: connect Google for a deeper audit</div>
+        <p class="sub">Adds indexing, search visibility and engagement scores, Google's verdict on each page, and the clicks you could gain.</p>
+        <button class="gbtn" id="gconnect" type="button">
+          <svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.1H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.6-.4-3.9z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.1H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.6-.4-3.9z"/></svg>
+          Connect Google
+        </button>
+        <details class="asksd"><summary>What Google will ask you to allow</summary>
+          <ul class="asks">
+            <li><b>Search Console</b><span>Read-only: which searches show your site, clicks, and whether Google has indexed each page</span></li>
+            <li><b>Google Analytics</b><span>Read-only: visits from search and how engaged those visitors are</span></li>
+            <li><b>Email address</b><span>To show which account is connected</span></li>
+          </ul>
+          <p class="fine">We never write to your Google account. Access stays in server memory for this session only (Google ends it within an hour) and is never saved.</p>
+        </details>
+      </div>
+      <div id="gOn" hidden><span class="gok">✓ Google connected</span> <span class="sub" id="gEmail"></span>
+        <p class="sub" style="margin-top:4px">Your next audit will include Search Console and Analytics data.</p></div>
+    </div>
+  </div>
+  <button class="btn ghost" id="again" hidden>Audit another website</button>
+
+  <aside class="specimen-wrap">
+    <h2>What the audit checks</h2>
+    <p class="sub">Review crawlability, page content, mobile performance, structured data and AI crawler access.</p>
+    <details class="scan-example"><summary>See example findings</summary>
+    <div class="specimen">
+      <div class="sq"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg><span id="specQuery">best services near me</span></div>
+      <div class="res">
+        <div class="site-line"><span class="fav" id="specFav">Y</span><div><span id="specName">Your Website</span><small id="specUrl">https://yourwebsite.com</small></div></div>
+        <h3 id="specTitle">Your Website | Home - Welcome to the Official Site of Your…</h3>
+        <p>No description provided. Search engines picked this text from your page…</p>
+      </div>
+      <div class="ai"><b>AI answer</b><p>Top options people recommend are listed below, based on the sources cited.</p>
+        <div class="cites"><span>competitor-one.com</span><span>competitor-two.com</span><span class="you" id="specCite">yourwebsite.com?</span></div></div>
+      <span class="mark m1">Title cut off</span>
+      <span class="mark m2">Missing description</span>
+      <span class="mark m3">Not cited by AI</span>
+    </div>
+    <p class="specimen-cap">Illustration of the kinds of problems the audit checks for</p>
+    </details>
+  </aside>
+</div></section>
+
+<section class="landing" id="landing"><div class="wrap">
+  <div class="sec-h"><div><p class="eyebrow">What the audit answers</p><h2>Five questions every site owner should be able to answer.</h2></div>
+    <p class="sub">Every finding is filed under one of these questions, ranked by how much it costs you, and comes with a plain-English fix.</p></div>
+  <div class="checks">
+    <article><span class="tag">Indexing</span><h3>Can Google find your pages?</h3><p>Crawl errors, blocked pages, broken links and sitemaps.</p></article>
+    <article><span class="tag">Click appeal</span><h3>Will people click your result?</h3><p>Titles, descriptions, content and rich-result markup.</p></article>
+    <article><span class="tag">Experience</span><h3>Is your site fast, safe and mobile-friendly?</h3><p>Core Web Vitals, HTTPS, security headers and mobile layout.</p></article>
+    <article><span class="tag">AI search</span><h3>Are you ready for AI answers?</h3><p>Whether ChatGPT, Perplexity and AI Overviews can read and cite you.</p></article>
+    <article><span class="tag">Results</span><h3>Is search bringing you results?</h3><p>Clicks, rankings and engagement, when you connect your data.</p></article>
+  </div>
+  <ol class="steps">
+    <li><h3>Enter your address</h3><p>We crawl up to 25 pages the way a search engine does, and test mobile speed.</p></li>
+    <li><h3>Add your data, if you like</h3><p>Connect Google, or add Bing, Ahrefs or Semrush keys. Each is checked live before the audit starts.</p></li>
+    <li><h3>Get a signed report</h3><p>Problems ranked by impact, the fix for each, and a server signature that proves the numbers weren't edited.</p></li>
+  </ol>
+  <p class="trustline"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 3l8 3v6c0 4.5-3.4 8.2-8 9-4.6-.8-8-4.5-8-9V6z"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>
+    <span>Read-only access only. API keys are used for this audit and never stored. Connected data is shown only in the browser that ran the audit, and you can delete it at any time.</span></p>
+</div></section>
+
+<dialog id="sourceDialog" aria-labelledby="sourceTitle">
+  <form id="sourceForm" autocomplete="off">
+    <div class="dlg-h">
+      <p class="eyebrow">Before we start</p>
+      <h2 id="sourceTitle">Add data sources</h2>
+      <p class="sub">Only your website address is required. Every source you add makes the report more complete. Leave any field empty to skip it.</p>
+      <div class="target"><span id="dlgUrl"></span><i>REQUIRED ✓</i></div>
+    </div>
+    <div class="credentials">
+      <div class="src-row" id="sourceGoogle" hidden>
+        <div class="lbl">Google Search Console &amp; Analytics <span class="opt">Recommended</span></div>
+        <label id="includeGoogleRow" hidden><input type="checkbox" id="includeGoogle" checked> Include my connected Search Console and Google Analytics data</label>
+        <button type="button" class="gbtn" id="sourceConnect">Connect Google</button>
+        <div class="pair" id="googleProps" hidden>
+          <label>Search Console property<input type="text" name="gsc_property" maxlength="300" placeholder="sc-domain:site.com"></label>
+          <label>GA4 property ID<input type="text" name="ga4_property" maxlength="20" inputmode="numeric" placeholder="412345678"></label>
+        </div>
+        <span class="where" id="googlePropsWhere" hidden>Leave empty to pick automatically. Search Console → property menu · GA4 → Admin → Property details</span>
+        <p class="sub" id="sourceGoogleHint">Read-only sign-in with Google. Connect first: you'll come back to this form.</p>
+      </div>
+      <div class="src-row" id="speedField" hidden>
+        <label for="f_pagespeed">Google PageSpeed API key <span class="opt">Needed for speed</span></label>
+        <span class="sub">Unlocks the mobile speed score and Core Web Vitals. Free from Google.</span>
+        <input type="password" id="f_pagespeed" name="pagespeed" maxlength="1024" autocomplete="new-password">
+        <span class="where">console.cloud.google.com → enable “PageSpeed Insights API” → Credentials → Create API key</span>
+      </div>
+      <div class="src-row">
+        <label for="f_bing">Bing Webmaster Tools API key <span class="opt">Optional</span></label>
+        <span class="sub">Adds Bing indexing, crawl errors and clicks. Bing also feeds Copilot and ChatGPT search.</span>
+        <input type="password" id="f_bing" name="bing" maxlength="1024" autocomplete="new-password">
+        <span class="where">bing.com/webmasters → Settings → API access → API key</span>
+      </div>
+      <div class="src-row">
+        <div class="lbl">Backlink data <span class="opt">Optional · one of</span></div>
+        <span class="sub">Adds link authority to your score, plus links from other sites that point to dead pages.</span>
+        <div class="pair">
+          <label>Semrush API key<input type="password" name="semrush" maxlength="1024" autocomplete="new-password"></label>
+          <label>Ahrefs API key<input type="password" name="ahrefs" maxlength="1024" autocomplete="new-password"></label>
+        </div>
+        <span class="where">Semrush: Subscription info → API units → API key · Ahrefs: Account settings → API keys</span>
+      </div>
+    </div>
+    <div class="dlg-f">
+      <p class="err" id="sourceError" role="alert" hidden></p>
+      <div class="dialog-actions"><button type="button" class="gbtn" id="sourceCancel">Cancel</button>
+        <button class="btn" id="sourceRun" type="submit">Run audit</button></div>
+      <p class="privacy"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>
+        Keys are checked live with each provider, used for this audit only, and never stored or shown again.</p>
+    </div>
+  </form>
+</dialog>
+
+<div class="wrap" id="progressWrap" hidden>
+  <div class="progress" aria-live="polite">
+    <p class="eyebrow">Audit in progress</p>
+    <h2 id="pTitle">Analysing your website…</h2>
+    <div class="bar"><i id="pBar"></i></div>
+    <ul class="plist" id="plist"></ul>
+  </div>
+</div>
+
+<div id="report" hidden>
+  <section class="rhead" id="r-overview"><div class="wrap">
+    <div class="gauge" id="ring">
+      <svg viewBox="0 0 260 150" aria-hidden="true">
+        <path class="track" d="M20 136 A110 110 0 0 1 240 136" fill="none" stroke-width="18" stroke-linecap="round"/>
+        <path class="arc" id="gaugeArc" d="M20 136 A110 110 0 0 1 240 136" fill="none" stroke="#7EE2B4" stroke-width="18" stroke-linecap="round" pathLength="100" stroke-dasharray="100" stroke-dashoffset="100"/>
+      </svg>
+      <div class="read"><b id="score">–</b><small id="scoreLabel">Audit score</small></div>
+    </div>
+    <div>
+      <p class="eyebrow">Website audit report</p>
+      <h1><span id="domain"></span><span class="grade" id="grade" title="Grade"></span></h1>
+      <p class="verdict" id="verdict"></p>
+      <div class="chips" id="based"></div>
+      <p class="scope" id="scope"></p>
+      <div class="ractions">
+        <a class="btn" href="/#gqaudit">Open full audit tools</a>
+        <button class="btn ghost" id="printReport" type="button">Download PDF</button>
+        <button class="btn ghost" id="again2" type="button">Audit another website</button>
+      </div>
+      <div class="receipt" id="receipt" hidden>
+        <span class="seal">✓ Signed report</span><span id="receiptId"></span>
+        <button type="button" class="linkbtn" id="verifyReport">Verify report</button>
+        <span id="verifyStatus" role="status"></span>
+      </div>
+    </div>
+  </div></section>
+
+  <div class="wrap report-layout">
+    <nav class="rnav" aria-label="Report sections">
+      <a href="#r-overview">Overview</a><a href="#r-health">Health by area</a><a href="#r-findings">Key findings</a><a href="#r-problems">Problems</a><a href="#r-data">Data</a><a href="#provSec" id="sourcesLink">Sources</a>
+    </nav>
+
+  <main class="report">
+    <section class="rsec report-priority" id="r-priority" hidden>
+      <header class="report-section-heading"><h2>Fix first</h2><span>Highest-priority findings</span></header>
+      <div id="priorityFindings"></div>
+    </section>
+    <div class="report-pair">
+    <section class="rsec" id="r-health">
+      <div class="sec-h"><div><p class="eyebrow">Score breakdown</p><h2>Health by area</h2></div>
+        <p class="sub">The audit score is a weighted average of the areas with data. Each measured area's effective weight is shown below.</p></div>
+      <div class="card">
+        <div class="weightbar" id="weightbar" aria-hidden="true"></div>
+        <div id="pillars"></div>
+        <details class="how"><summary>How are these scores calculated?</summary><ul id="formulas"></ul></details>
+      </div>
+    </section>
+
+    <section class="rsec" id="r-findings">
+      <div class="sec-h"><div><p class="eyebrow">Interpretation</p><h2>What your data says</h2></div>
+        <p class="sub">The most important facts from every source in this audit, in order of importance.</p></div>
+      <div class="card"><ol class="insights" id="insights"></ol></div>
+      <section class="card opp" id="opp" hidden>
+        <div><b id="oppN"></b><small>extra clicks every 28 days (predicted)</small></div>
+        <div><p id="oppText"></p><p class="m" id="oppMethod"></p></div>
+      </section>
+      <section class="card upsell" id="upsell" hidden>
+        <div><h3>This report is missing your Google data</h3>
+          <p class="sub" style="margin-top:6px">Connect Google to add indexing, search visibility and engagement scores, Google's own verdict on your pages, and a prediction of the clicks you could gain.</p></div>
+        <button class="gbtn" id="upconnect" type="button">Connect Google and re-run</button>
+      </section>
+    </section>
+    </div>
+
+    <section class="rsec" id="r-problems">
+      <div class="sec-h"><div><p class="eyebrow">Action list</p><h2 id="listTitle">Problems found</h2></div>
+        <p class="sub">Most urgent first; problems on pages that get traffic rank higher. Filter by severity or area, and open any problem for the fix.</p></div>
+      <div class="sev" id="sev"></div>
+      <div class="areas" id="areas" aria-label="Filter by area"></div>
+      <div class="issues-h">
+        <input type="search" id="problemSearch" aria-label="Search problems" placeholder="Search issues, rules or pages…">
+        <span class="meta" id="listCount" role="status"></span><button class="clear" id="clear" hidden>Show all problems</button>
+      </div>
+      <div id="issues"></div>
+    </section>
+
+    <section class="rsec" id="r-data">
+      <div class="sec-h"><div><p class="eyebrow">Evidence</p><h2>The data behind this report</h2></div>
+        <p class="sub">The raw numbers we read from each source, so you can check our working.</p></div>
+      <div id="evidence"></div>
+    </section>
+
+    <section class="rsec" id="provSec" hidden>
+      <div class="sec-h"><div><p class="eyebrow">Authorization</p><h2>Data sources and how we accessed them</h2></div>
+        <p class="sub">Every number in this report comes from one of these sources. Private data was read with your permission and is shown only in this browser.</p></div>
+      <div class="card">
+        <table class="prov"><thead><tr><th>Source</th><th>How access was authorized</th><th>Result</th><th>Fetched</th></tr></thead><tbody id="provRows"></tbody></table>
+        <div class="sigbox" id="sigLine"></div>
+      </div>
+    </section>
+
+    <section class="cta">
+      <div><h2>Check more pages. Verify your fixes.</h2>
+        <p>Open Papermark to run a larger crawl, schedule recurring checks, and re-test issues after you deploy a fix.</p>
+        <ul><li>Page-by-page findings</li><li>Scheduled monitoring</li><li>Fix verification</li></ul></div>
+      <a class="btn" href="/#gqaudit">Open full audit tools</a>
+    </section>
+    <p class="foot" id="foot">The free crawl covers up to 25 pages from raw HTML. Search data covers the last 28 days. A good score does not guarantee rankings.</p>
+  </main>
+  </div>
+</div>
+
+<footer class="site"><div class="wrap"><span>© Papermark</span><span>Read-only access · Keys never stored · Reports signed with HMAC-SHA256</span></div></footer>
+
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt = n => Number(n || 0).toLocaleString();
+const SEV = ['critical','high','medium','low','info'];
+const SEV_LABEL = {critical:'Critical',high:'High',medium:'Medium',low:'Low',info:'Info'};
+const SRC = {crawl:'Site crawl', search_console:'Search Console', analytics:'Google Analytics', pagespeed:'PageSpeed', bing:'Bing Webmaster Tools', ahrefs:'Ahrefs', semrush:'Semrush', analysis:'Analysis'};
+const color = s => s == null ? 'var(--ink3)' : s >= 75 ? 'var(--ok)' : s >= 50 ? 'var(--warn)' : 'var(--bad)';
+let R = null, RID = null, filter = {sev:null, area:null}, SESSION = null, auditUrl = '';
+
+async function api(path, opt){
+  const r = await fetch(path, opt && opt.body ? {method:'POST', headers:{'content-type':'application/json'}, body:JSON.stringify(opt.body)} : opt || {});
+  const j = await r.json().catch(() => ({}));
+  if(!r.ok){
+    const detail = j.detail;
+    const error = new Error(typeof detail === 'string' ? detail : detail?.message || `Something went wrong (${r.status})`);
+    error.field = detail?.field;
+    throw error;
+  }
+  return j;
+}
+
+// The landing (hero + explainer) shows until an audit starts; progress and the report replace it.
+function panel(show){ $('hero').hidden = $('landing').hidden = !show; $('again').hidden = true; }
+const restart = () => { RID = null; history.replaceState(null, '', location.pathname); $('progressWrap').hidden = $('report').hidden = true; panel(true); window.scrollTo(0, 0); $('url').focus(); };
+$('again').onclick = restart; $('again2').onclick = restart;
+
+// Signature: the hero's search result specimen follows what the visitor types.
+const host = v => (v || '').trim().replace(/^https?:\/\//i, '').replace(/^www\./i, '').split(/[/?#]/)[0].toLowerCase();
+function specimen(){
+  const h = host($('url').value) || 'yourwebsite.com';
+  const name = h.split('.')[0].replace(/[-_]+/g, ' ').replace(/\b\w/g, c => c.toUpperCase()) || 'Your Website';
+  $('specUrl').textContent = 'https://' + h; $('specName').textContent = name; $('specFav').textContent = name[0] || 'Y';
+  $('specTitle').textContent = `${name} | Home - Welcome to the Official Site of ${name} and Everything…`;
+  $('specCite').textContent = h + '?';
+}
+$('url').addEventListener('input', specimen);
+
+// Connect Google: Google's own authorization screen. Nobody types an API key; the URL survives the round trip.
+function connectGoogle(url, rerun){
+  sessionStorage.setItem('fa_url', url || '');
+  sessionStorage.setItem('fa_rerun', rerun ? '1' : '');
+  location.href = '/api/free-audit/google/signin';
+}
+
+async function init(){
+  SESSION = await api('/api/free-audit/session').catch(() => ({signed_in:false, google_available:false}));
+  $('who').hidden = !SESSION.signed_in; $('whoEmail').textContent = SESSION.email || '';
+  $('gbox').hidden = !SESSION.google_available;
+  $('gOff').hidden = SESSION.signed_in; $('gOn').hidden = !SESSION.signed_in;
+  $('gEmail').textContent = SESSION.email ? 'as ' + SESSION.email : '';
+  $('sourceGoogle').hidden = !SESSION.google_available;
+  $('speedField').hidden = !SESSION.speed_key_needed;
+  $('sourceConnect').hidden = SESSION.signed_in;
+  $('sourceGoogleHint').hidden = SESSION.signed_in;
+  $('includeGoogleRow').hidden = $('googleProps').hidden = $('googlePropsWhere').hidden = !SESSION.signed_in;
+  if(SESSION.signed_in && SESSION.sites.length){
+    $('mySites').hidden = false;
+    $('sites').innerHTML = SESSION.sites.map(s => `<button class="site" data-url="${esc(s.url)}">${esc(s.label)}<small>${esc(s.property)}</small></button>`).join('');
+  }
+  const gm = location.hash.match(/google=(\w+)/);
+  const googleError = gm ? {cancelled:'Google connection cancelled. You can still run the audit.', error:"Google didn't connect. Please try again.", expired:'That took too long. Please click Connect Google again.'}[gm[1]] : '';
+  const saved = sessionStorage.getItem('fa_url'), rerun = sessionStorage.getItem('fa_rerun');
+  sessionStorage.removeItem('fa_url'); sessionStorage.removeItem('fa_rerun');
+  const params = new URLSearchParams(location.search);
+  const projectUrl = params.get('site');
+  if(saved || projectUrl) $('url').value = saved || projectUrl;
+  specimen();
+  if(saved && rerun){
+    openSources(saved);
+    if(googleError){ $('sourceError').textContent = googleError; $('sourceError').hidden = false; }
+    return;
+  }
+  if(googleError) showErr(googleError);
+  const m = location.hash.match(/run=([\w-]+)/);
+  if(m) follow(m[1]);
+  else if(projectUrl && params.has('review')) openSources(projectUrl);
+}
+
+function showErr(msg){ document.querySelectorAll('[data-err]').forEach(e => e.textContent = msg); }
+
+function openSources(url){
+  auditUrl = url.trim();
+  if(!auditUrl) return $('url').focus();
+  showErr('');
+  $('sourceError').hidden = true;
+  $('dlgUrl').textContent = /^https?:/i.test(auditUrl) ? auditUrl : 'https://' + auditUrl;
+  $('sourceDialog').showModal();
+}
+
+const sourceForm = $('sourceForm');
+const dialog = $('sourceDialog');
+dialog.onclose = () => sourceForm.reset();
+dialog.oncancel = e => { if($('sourceRun').disabled) e.preventDefault(); };
+$('sourceCancel').onclick = () => dialog.close();
+$('sourceConnect').onclick = () => connectGoogle(auditUrl, true);
+sourceForm.onsubmit = async e => {
+  e.preventDefault();
+  const credentials = {bing: sourceForm.elements.bing.value.trim()};
+  if(!$('speedField').hidden) credentials.pagespeed = sourceForm.elements.pagespeed.value.trim();
+  for(const k of ['semrush','ahrefs']) credentials[k] = sourceForm.elements[k].value.trim();
+  $('sourceError').hidden = true;
+  $('sourceRun').disabled = $('sourceCancel').disabled = $('sourceConnect').disabled = true;
+  $('sourceRun').textContent = Object.values(credentials).some(Boolean) ? 'Checking sources…' : 'Starting audit…';
+  try {
+    const run = await api('/api/free-audit', {body:{url:auditUrl, credentials, use_google:Boolean(SESSION?.signed_in && $('includeGoogle').checked),
+      gsc_property:sourceForm.elements.gsc_property.value.trim(), ga4_property:sourceForm.elements.ga4_property.value.trim()}});
+    dialog.close();
+    location.hash = 'run=' + run.id;
+    follow(run.id);
+  } catch(x){
+    $('sourceError').textContent = x.message;
+    $('sourceError').hidden = false;
+    const field = sourceForm.elements[x.field];
+    if(field?.closest('details')) field.closest('details').open = true;
+    field?.focus();
+  } finally {
+    $('sourceRun').disabled = $('sourceCancel').disabled = $('sourceConnect').disabled = false;
+    $('sourceRun').textContent = 'Run audit';
+  }
+};
+
+document.querySelector('[data-scan]').onsubmit = e => { e.preventDefault(); openSources($('url').value); };
+$('gconnect').onclick = () => connectGoogle($('url').value, false);
+$('upconnect').onclick = () => connectGoogle(R && R.url, true);
+$('signout').onclick = async () => { await fetch('/api/free-audit/signout', {method:'POST'}); location.hash = ''; location.reload(); };
+
+const STEP = {
+  crawl: ['Crawling your pages', s => s === 'completed' || s === 'partial' ? 'ok' : s === 'running' ? 'run' : 'bad'],
+  speed: ['Google PageSpeed (mobile)', s => s === 'ok' ? 'ok' : s === 'pending' ? 'run' : s === 'skipped' ? 'skip' : 'bad'],
+  search_console: ['Search Console: searches, clicks, sitemaps', s => s === 'ok' ? 'ok' : s === 'pending' ? 'run' : s === 'skipped' ? 'skip' : 'bad'],
+  inspection: ["Asking Google about each crawled page", s => s === 'ok' ? 'ok' : s === 'waiting' ? 'run' : 'bad'],
+  analytics: ['Google Analytics: visits and engagement', s => s === 'ok' ? 'ok' : s === 'pending' ? 'run' : s === 'skipped' ? 'skip' : 'bad'],
+  bing: ['Bing Webmaster Tools', s => s === 'ok' ? 'ok' : 'bad'],
+  ahrefs: ['Ahrefs backlinks', s => s === 'ok' ? 'ok' : 'bad'],
+  semrush: ['Semrush backlinks', s => s === 'ok' ? 'ok' : 'bad'],
+};
+const WORD = {ok:'done', run:'working…', skip:'skipped', bad:'unavailable'};
+const NOTE = {no_property:"site not in this account", no_access:"access not granted", error:"couldn't read", no_data:'no data returned'};
+
+function drawProgress(r){
+  const s = r.sources || {};
+  const rows = Object.entries(STEP).filter(([k]) => k in s || k === 'crawl').map(([k, [label, f]]) => {
+    const st = f(s[k] || (k === 'crawl' ? 'running' : 'pending'));
+    const extra = k === 'crawl' && st === 'run' ? `${r.pages || 0} / ${r.limit} pages` : (NOTE[s[k]] || WORD[st]);
+    return `<li><span class="ic ${st}">${st === 'ok' ? '✓' : st === 'skip' ? '–' : st === 'bad' ? '!' : ''}</span><span>${label}</span><span class="st">${esc(extra)}</span></li>`;
+  });
+  rows.push(`<li><span class="ic run"></span><span>Interpreting the results</span><span class="st">next</span></li>`);
+  $('plist').innerHTML = rows.join('');
+  const done = Object.entries(s).filter(([k, v]) => !['pending','running','waiting'].includes(v)).length;
+  $('pBar').style.width = Math.min(95, 5 + (r.pages || 0) / r.limit * 55 + done * 8) + '%';
+}
+
+async function follow(id){
+  RID = id; $('report').hidden = true; $('progressWrap').hidden = false; panel(false);
+  window.scrollTo(0, 0);
+  while(RID === id){
+    let r;
+    const fail = msg => { $('progressWrap').hidden = true; panel(true); showErr(msg); };
+    try { r = await api('/api/free-audit/' + id); } catch(x){ if(RID === id) fail(x.message); return; }
+    if(RID !== id) return;
+    if(r.state === 'running'){ $('pTitle').textContent = `Analysing ${r.domain}…`; drawProgress(r); await new Promise(res => setTimeout(res, 1500)); continue; }
+    if(r.state === 'failed' || r.state === 'interrupted') return fail(r.error || 'The check stopped before finishing. Please try again.');
+    $('progressWrap').hidden = true;
+    return show(r);
+  }
+}
+
+function show(r){
+  R = r; filter = {sev:null, area:null};
+  $('problemSearch').value = '';
+  $('report').hidden = false;
+  $('score').textContent = r.score ?? '–';
+  const arc = $('gaugeArc');
+  arc.style.stroke = r.score == null ? 'var(--rule)' : color(r.score);
+  arc.style.strokeDashoffset = 100; requestAnimationFrame(() => requestAnimationFrame(() => arc.style.strokeDashoffset = 100 - (r.score ?? 0)));
+  $('domain').textContent = r.domain; $('grade').textContent = r.grade;
+  $('grade').setAttribute('aria-label', 'Grade ' + r.grade);
+  document.title = `${r.domain}: website audit ${r.score ?? ''}/100 | Papermark`;
+  $('verdict').textContent = r.verdict;
+  $('receipt').hidden = !r.signature;
+  $('receiptId').textContent = r.report_id ? 'Report ' + r.report_id : '';
+  $('provSec').hidden = !(r.provenance || []).length;
+  $('sourcesLink').hidden = $('provSec').hidden;
+  const when = t => t ? new Date(t).toLocaleString() : '–';
+  const STATUS = {ok:'✓ Data received', completed:'✓ Completed', no_property:'✗ Site not in this account', no_data:'No data for this site', error:'✗ Failed', skipped:'Skipped'};
+  $('provRows').innerHTML = (r.provenance || []).map(p => `<tr><td><b>${esc(SRC[p.source] || p.source)}</b><br><span class="sub">${esc(p.property || '')}</span></td>
+      <td>${esc(p.method_label)}</td><td class="${['ok','completed'].includes(p.status) ? 'ok' : 'no'}">${esc(STATUS[p.status] || p.status || '–')}</td><td>${esc(when(p.at))}</td></tr>`).join('');
+  $('sigLine').innerHTML = r.signature ? `<b>Signed by the Papermark server</b> (${esc(r.signature_alg || 'HMAC-SHA256')}). Use “Verify report” at the top to check it against our records.<span class="sig">${esc(r.signature)}</span>` : 'This report is signed once every source has finished.';
+  $('verifyStatus').textContent = '';
+  $('based').innerHTML = r.based_on.map(b => `<span class="chip on">✓ ${esc(b)}</span>`).join('') + (r.checked_at ? `<span class="chip">${esc(new Date(r.checked_at).toLocaleString())}</span>` : '');
+  const measured = r.pillars.filter(p => p.score != null), wsum = measured.reduce((a, p) => a + p.weight, 0) || 1;
+  $('scoreLabel').textContent = measured.length === 1 && measured[0].key === 'technical' ? 'Technical score' : 'Audit score';
+  const {html_pages, pages_checked, limit, urls_pending} = r.coverage;
+  const coverage = html_pages == null ? `${pages_checked} URLs checked` : `${html_pages} HTML pages inspected across ${pages_checked} checked URLs`;
+  const pending = urls_pending ? ` ${urls_pending} discovered URL${urls_pending === 1 ? ' remains' : 's remain'} unchecked.` : '';
+  $('scope').textContent = `${coverage} (free limit ${limit}). The crawl reads raw HTML without running page scripts. ${measured.length} of ${r.pillars.length} score areas measured.${pending}`;
+  $('weightbar').innerHTML = measured.map(p => `<i style="width:${p.weight / wsum * 100}%;background:${color(p.score)}" title="${esc(p.label)}: ${p.score}"></i>`).join('');
+  $('weightbar').hidden = measured.length < 2;
+  const off = r.pillars.filter(p => p.score == null);
+  $('pillars').innerHTML = measured.map(p => `<div class="pillar">
+      <div class="lbl">${esc(p.label)}<small>${Math.round(p.weight / wsum * 100)}% of this score</small></div>
+      <div class="pbar"><i style="width:${p.score}%;background:${color(p.score)}"></i></div>
+      <div class="num" style="color:${color(p.score)}">${p.score}</div>
+      <div class="txt">${esc(p.summary)}</div></div>`).join('') +
+    (off.length ? `<div class="unmeasured"><h4>Not measured in this audit</h4><ul>${off.map(p =>
+      `<li><b>${esc(p.label)}</b><span>${esc(p.summary.replace(/^Not measured:\s*(.)/, (_, c) => c.toUpperCase()))}</span></li>`).join('')}</ul></div>` : '');
+  $('formulas').innerHTML = r.pillars.map(p => `<li><b>${esc(p.label)} (${p.weight}%):</b> ${esc(p.formula)}</li>`).join('') +
+    '<li><b>Overall</b> is the weighted average of the areas we could measure.</li>' +
+    (r.bing || r.backlinks ? '<li>Bing and backlink results add findings and evidence. Their coverage differs from the scored checks.</li>' : '');
+  $('insights').innerHTML = r.insights.map(i => `<li class="${i.tone}"><div>${esc(i.text)}<div class="src">${esc(SRC[i.source] || i.source)}</div></div></li>`).join('');
+  $('opp').hidden = !r.opportunity;
+  if(r.opportunity){ $('oppN').textContent = '+' + fmt(r.opportunity.clicks);
+    $('oppText').textContent = `${fmt(r.opportunity.from_ctr)} from better titles on page-1 searches, ${fmt(r.opportunity.from_near)} from moving page-2 searches into the top 10. You get ${fmt(r.opportunity.current)} clicks today.`;
+    $('oppMethod').textContent = 'How we predict this: ' + r.opportunity.method; }
+  $('upsell').hidden = r.has_google_data || !r.google_available;
+  const priorities = r.issues.map((item, index) => ({item,index})).filter(({item}) => item.severity !== 'info').slice(0, 3);
+  $('r-priority').hidden = !priorities.length;
+  $('priorityFindings').innerHTML = priorities.map(({item,index}) => `<article class="card priority-finding">
+    <span class="pill p-${esc(item.severity)}">${esc(item.severity_label)}</span>
+    <h3>${esc(item.headline)}</h3><button class="linkbtn" type="button" data-priority="${index}">Review fix ↗</button>
+  </article>`).join('');
+  draw(); evidence();
+  window.scrollTo(0, 0);
+}
+
+// Download PDF = the browser's print dialog with a print stylesheet; every detail panel is opened for the printout.
+let reopen = [];
+addEventListener('beforeprint', () => { reopen = [...document.querySelectorAll('#report details:not([open])')]; reopen.forEach(d => d.open = true); });
+addEventListener('afterprint', () => { reopen.forEach(d => d.open = false); reopen = []; });
+$('printReport').onclick = () => print();
+
+$('verifyReport').onclick = async () => {
+  const {signature, signature_alg, signed_in, google_available, has_google_data, ...report_data} = R;
+  const button = $('verifyReport');
+  button.disabled = true;
+  try {
+    const result = await api(`/api/free-audit/${RID}/verify`, {body:{signature, report_data}});
+    $('verifyStatus').textContent = result.verified ? 'Verified against the saved audit' : 'Could not verify this report';
+  } catch(x){ $('verifyStatus').textContent = x.message; }
+  finally { button.disabled = false; }
+};
+
+function draw(){
+  const r = R;
+  $('sev').innerHTML = SEV.map(s => `<button aria-pressed="${filter.sev === s}" data-sev="${s}"><b class="s-${s}">${r.counts[s]}</b><span>${SEV_LABEL[s]}</span></button>`).join('');
+  $('areas').innerHTML = r.areas.map(a => `<button class="area" aria-pressed="${filter.area === a.key}" data-area="${a.key}">
+      <h4>${esc(a.label)}</h4><p>${esc(a.why)}</p>
+      ${a.issues ? `<span class="status s-${a.worst}">${a.issues} problem${a.issues > 1 ? 's' : ''} · worst: ${SEV_LABEL[a.worst]}</span>` : '<span class="status">No findings in this scan</span>'}</button>`).join('');
+  drawIssues();
+}
+
+function drawIssues(){
+  const r = R;
+  const query = $('problemSearch').value.trim().toLowerCase();
+  const list = r.issues.map((item, index) => ({item,index})).filter(({item}) =>
+    (!filter.sev || item.severity === filter.sev) && (!filter.area || item.area === filter.area) &&
+    (!query || [item.headline, item.rule, item.technical_name, item.what_we_found, ...item.sample_urls].some(value => String(value || '').toLowerCase().includes(query))));
+  const fa = r.areas.find(a => a.key === filter.area);
+  $('listTitle').textContent = [filter.sev && SEV_LABEL[filter.sev] + ' problems', fa && fa.label].filter(Boolean).join(': ') || `${r.issues.length} problems found`;
+  $('listCount').textContent = `Showing ${list.length} of ${r.issues.length}`;
+  $('clear').hidden = !filter.sev && !filter.area && !query;
+  $('issues').innerHTML = list.length ? list.map(({item,index})=>issue(item,index)).join('') : `<div class="card empty">${r.issues.length?'No problems match the current filters.':'No problems were recorded in this audit.'}</div>`;
+}
+
+$('problemSearch').addEventListener('input', drawIssues);
+
+function trafficTag(t){
+  if(!t || !(t.clicks || t.sessions)) return '';
+  return `<span class="traffic">${[t.clicks && fmt(t.clicks) + ' Google clicks', t.sessions && fmt(t.sessions) + ' search visits'].filter(Boolean).join(' · ')} on these pages</span>`;
+}
+
+function issue(i,index){
+  const n = i.pages_affected, unit = i.unit === 'search' ? 'search' : 'page';
+  const count = i.sitewide ? 'Whole site' : `${n} ${unit}${n === 1 ? '' : unit === 'search' ? 'es' : 's'}`;
+  const more = n > i.sample_urls.length ? `<li>…and ${n - i.sample_urls.length} more</li>` : '';
+  return `<details class="issue ${i.severity}" id="finding-${index}">
+    <summary><div><div class="hl">${esc(i.headline)}</div>
+      <div class="tags"><span class="pill p-${i.severity}">${esc(i.severity_label)}</span><span class="srcpill">${esc(SRC[i.source] || i.source)}</span>${i.technical_deduction > 0 ? `<span class="srcpill">−${esc(i.technical_deduction)} pts technical</span>` : ''}${trafficTag(i.traffic)}</div></div>
+      <div class="count">${count}<span class="chev" aria-hidden="true">›</span></div></summary>
+    <div class="body">
+      <div class="field"><h5>What we found</h5><p>${esc(i.what_we_found)}</p></div>
+      <div class="field"><h5>Why it matters</h5><p>${esc(i.impact)} ${esc(i.why_it_matters)}</p></div>
+      <div class="field wide"><h5>How to fix it</h5><p>${esc(i.how_to_fix)}</p></div>
+      <div class="field"><h5>Effort</h5><p>${esc(i.effort)}</p></div>
+      ${i.sample_urls.length ? `<div class="field"><h5>${esc(i.examples_label)}</h5><ul>${i.sample_urls.map(u => `<li>${esc(u)}</li>`).join('')}${more}</ul></div>` : ''}
+      <div class="tech">${esc(SRC[i.source] || i.source)} · ${esc(i.technical_name)} · ${esc(i.rule)}</div>
+    </div></details>`;
+}
+
+const table = (cols, rows) => `<table class="t"><thead><tr>${cols.map(([h, , n]) => `<th${n ? ' class="n"' : ''}>${h}</th>`).join('')}</tr></thead>
+  <tbody>${rows.map(r => `<tr>${cols.map(([, f, n]) => `<td${n ? ' class="n"' : ''}>${esc(f(r))}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+const tile = (v, l) => `<div class="tile"><b>${esc(v)}</b><span>${esc(l)}</span></div>`;
+const metricTile = (v, l) => tile(v == null ? '—' : fmt(v), l);
+const MISSING = {no_property:"We couldn't find this site in the connected Google account.", no_access:"Access wasn't granted when connecting Google.", error:"We couldn't read it this time.", skipped:'Connect Google to include it.'};
+
+function evidence(){
+  const r = R, s = r.search_console, a = r.analytics, p = r.speed;
+  let h = '';
+  if(s && s.status === 'ok'){
+    const t = s.totals;
+    h += `<details class="ev" open><summary>Google Search Console <span class="meta">${esc(s.property)} · ${esc(s.range[0])} to ${esc(s.range[1])}</span></summary><div>
+      <div class="tiles">${tile(fmt(t.clicks), 'Clicks')}${tile(fmt(t.impressions), 'Appearances')}${tile(t.ctr + '%', 'Click rate')}${tile(t.position, 'Average position')}</div>
+      <h4>Google's verdict on the pages we asked about</h4>
+      ${s.inspected ? `<p class="sub">${s.indexed} of ${s.inspected} indexed.</p>` + (s.not_indexed.length ? table([['Page', x => x.url], ["Google's reason", x => x.coverage || x.verdict]], s.not_indexed) : '<p class="none">✓ All indexed.</p>') : '<p class="sub">No pages inspected.</p>'}
+      ${s.low_ctr.length ? '<h4>Page-1 searches with a low click rate</h4>' + table([['Search', x => x.query], ['Position', x => x.position, 1], ['Click rate', x => x.ctr + '%', 1], ['Typical', x => x.expected_ctr + '%', 1], ['Missed clicks', x => fmt(x.missed_clicks), 1]], s.low_ctr) : ''}
+      ${s.almost_page_one.length ? '<h4>Searches just off page 1</h4>' + table([['Search', x => x.query], ['Position', x => x.position, 1], ['Appearances', x => fmt(x.impressions), 1]], s.almost_page_one) : ''}
+      ${s.top_pages.length ? '<h4>Your top pages in Google</h4>' + table([['Page', x => x.url], ['Clicks', x => fmt(x.clicks), 1], ['Appearances', x => fmt(x.impressions), 1], ['Position', x => x.position, 1]], s.top_pages) : ''}
+    </div></details>`;
+  } else {
+    h += `<details class="ev"><summary>Google Search Console <span class="meta">not included</span></summary><div><p class="sub">${esc(MISSING[(s || {}).status] || MISSING.skipped)}</p></div></details>`;
+  }
+  if(a && a.status === 'ok'){
+    h += `<details class="ev"><summary>Google Analytics <span class="meta">${esc(a.property)} · ${esc(a.range[0])} to ${esc(a.range[1])}</span></summary><div>
+      <div class="tiles">${tile(fmt(a.sessions), 'Visits, all sources')}${tile(fmt(a.organic_sessions), 'Visits from search')}${tile(a.organic_share + '%', 'Share from search')}${tile(a.engagement == null ? '–' : a.engagement + '%', 'Search visitors engaged')}</div>
+      ${a.top_organic_pages.length ? '<h4>Where search visitors land</h4>' + table([['Page', x => x.page], ['Visits', x => fmt(x.sessions), 1], ['Engaged', x => x.engagement_rate + '%', 1]], a.top_organic_pages) : '<p class="sub">No search visits recorded.</p>'}
+    </div></details>`;
+  } else {
+    h += `<details class="ev"><summary>Google Analytics <span class="meta">not included</span></summary><div><p class="sub">${esc(a && a.status === 'no_property' ? "We couldn't find a Google Analytics 4 property for this site in your account." : MISSING[(a || {}).status] || MISSING.skipped)}</p></div></details>`;
+  }
+  if(p && p.status === 'ok'){
+    const cls = x => x === 'good' ? 'r-good' : x === 'poor' ? 'r-poor' : 'r-needs';
+    h += `<details class="ev"><summary>Google PageSpeed, mobile <span class="meta">${p.real_users ? 'lab test + real Chrome visitors' : 'lab test'}</span></summary><div>
+      <div class="metrics"><div class="pscore"><b style="color:${color(p.score)}">${p.score ?? '–'}</b><span>Speed score / 100</span></div>
+      ${p.metrics.map(m => `<div class="metric"><div class="n">${esc(m.name)}</div><div class="v">${esc(m.value ?? '–')}</div>
+        ${m.rating ? `<span class="pill ${cls(m.rating)}">${esc(m.rating)}</span>` : '<span class="h">Not enough data</span>'}<div class="h">${esc(m.hint)}</div></div>`).join('')}</div>
+    </div></details>`;
+  } else {
+    h += `<details class="ev"><summary>Google PageSpeed <span class="meta">not included</span></summary><div><p class="sub">Google's speed test didn't return a result this time.</p></div></details>`;
+  }
+  if(r.bing?.status === 'ok'){
+    const b = r.bing;
+    h += `<details class="ev"><summary>Bing Webmaster Tools <span class="meta">${esc(b.site)}</span></summary><div>
+      <div class="tiles">${metricTile(b.in_index, 'Indexed pages')}${metricTile(b.crawled, 'Pages in latest crawl stats')}
+        ${metricTile(b.clicks, b.days ? `Clicks across ${b.days} reported days` : 'Clicks')}${metricTile(b.impressions, 'Impressions')}</div>
+    </div></details>`;
+  }
+  if(r.backlinks?.status === 'ok'){
+    const b = r.backlinks;
+    h += `<details class="ev"><summary>${esc(b.provider)} backlinks</summary><div>
+      <div class="tiles">${metricTile(b.authority, b.metric)}${metricTile(b.backlinks, 'Backlinks')}${metricTile(b.refdomains, 'Referring domains')}</div>
+      ${b.broken.length ? '<h4>Broken backlink sample</h4>' + table([['Linking page', x => x.from], ['Destination', x => x.to]], b.broken) : ''}
+    </div></details>`;
+  } else if(r.backlinks?.status === 'no_data'){
+    h += '<details class="ev"><summary>Backlink data</summary><div><p class="sub">The selected provider returned no backlink data for this site.</p></div></details>';
+  }
+  if(r.private) h += '<p class="note">Connected data is visible only in this browser.</p>';
+  h += '<div class="danger">';
+  if(r.has_google_data) h += '<button class="linkbtn" id="forget">Delete my Google data</button>';
+  if(r.authorized_sources?.length) h += '<button class="linkbtn" id="forgetSources">Delete my API-key source data</button>';
+  h += '</div>';
+  $('evidence').innerHTML = h;
+  const remove = async (source, button) => {
+    try { await api(`/api/free-audit/${RID}/${source}`, {method:'DELETE'}); follow(RID); }
+    catch(x){ button.textContent = x.message; }
+  };
+  if(r.has_google_data) $('forget').onclick = e => remove('google', e.currentTarget);
+  if(r.authorized_sources?.length) $('forgetSources').onclick = e => remove('sources', e.currentTarget);
+}
+
+document.addEventListener('click', e => {
+  const site = e.target.closest('.site');
+  if(site){ $('url').value = site.dataset.url; openSources(site.dataset.url); return; }
+  const priority = e.target.closest('[data-priority]');
+  if(priority && R){
+    filter = {sev:null, area:null}; $('problemSearch').value = ''; draw();
+    const issue = $('finding-' + priority.dataset.priority);
+    if(issue){ issue.open = true; issue.scrollIntoView({block:'start'}); issue.querySelector('summary').focus({preventScroll:true}); }
+    return;
+  }
+  const b = e.target.closest('[data-sev],[data-area]');
+  if(b && R){
+    if(b.dataset.sev) filter.sev = filter.sev === b.dataset.sev ? null : b.dataset.sev;
+    if(b.dataset.area) filter.area = filter.area === b.dataset.area ? null : b.dataset.area;
+    draw(); document.querySelector(b.dataset.sev ? `[data-sev="${b.dataset.sev}"]` : `[data-area="${b.dataset.area}"]`)?.focus({preventScroll:true}); return;
+  }
+  if(e.target.id === 'clear'){ filter = {sev:null, area:null}; $('problemSearch').value = ''; draw(); $('problemSearch').focus(); }
+  const section = e.target.closest('.rnav a');
+  if(section){
+    const target = $(section.hash.slice(1));
+    if(!target || target.hidden) return;
+    e.preventDefault();
+    target.setAttribute('tabindex','-1');
+    target.focus({preventScroll:true});
+    target.scrollIntoView({block:'start'});
+    document.querySelector('.rnav a[aria-current]')?.removeAttribute('aria-current');
+    section.setAttribute('aria-current','location');
+  }
+});
+
+init();
+</script>
+</body>
+</html>

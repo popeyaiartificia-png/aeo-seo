@@ -1,0 +1,15 @@
+{% extends "base.html" %}{% block title %}{{ (report.brand if report else branding.company_name) or 'Shared report' }}{% endblock %}
+{% block content %}
+{% if locked %}
+<section class="narrow card auth-card"><h1>{{ branding.company_name or 'Shared report' }}</h1><p class="page-intro">This report is password protected.</p>
+<form method="post"><input type="hidden" name="csrf" value="{{ form_csrf }}"><label>Password <input type="password" name="password" required autocomplete="off"></label>
+<button name="format" value="html">View report</button> <button class="secondary" name="format" value="pdf">Download PDF</button></form></section>
+{% else %}
+<div class="page-header"><div><p class="eyebrow">{{ report.brand }}</p><h1>Search visibility report</h1><p class="page-intro">{{ report.site.domain }} · {{ report.period.start }} to {{ report.period.end }}</p><p>{{ report.claims }}</p></div><a class="button secondary" href="?format=pdf">Download PDF</a></div>
+<section class="card"><h2>Measured outcomes</h2>{% for g in report.metrics %}<dl class="kv">{% for k, v in g.totals.items() %}<dt>{{ k }}</dt><dd>{{ v }}</dd>{% endfor %}</dl>{% if g.attribution_note %}<p class="field-help">{{ g.attribution_note }}</p>{% endif %}{% else %}<p class="muted">External measurements unavailable for this period.</p>{% endfor %}</section>
+{% if report.technical %}<section class="card"><h2>Technical audit</h2>{% set th = report.technical.scorecard.technical_health or {} %}<p>Technical health: {{ th.value }}% ({{ th.numerator }}/{{ th.denominator }} pages)</p></section>{% endif %}
+<section class="card"><h2>Answer-engine visibility</h2>{% for b in report.visibility %}{% for g in b.groups %}<h3>{{ g.platform }} · {{ g.country }}/{{ g.language }}</h3><div class="table"><table><thead><tr><th>Brand</th><th>Mention rate</th><th>Citation rate</th><th>Avg. position</th></tr></thead><tbody>{% for name, v in g.brands.items() %}<tr><td>{{ name }}</td><td>{{ '%.0f%%'|format(100 * v.mention_rate) if v.mention_rate is not none else '—' }}</td><td>{{ '%.0f%%'|format(100 * v.citation_rate) if v.citation_rate is not none else '—' }}</td><td>{{ v.average_mention_position or '—' }}</td></tr>{% endfor %}</tbody></table></div>{% endfor %}{% else %}<p class="muted">No answer-engine benchmark in this report.</p>{% endfor %}</section>
+<section class="card"><h2>Next actions</h2><ul class="list">{% for a in report.next_actions %}<li><strong>{{ a.title }}</strong>: {{ a.recommendation }}</li>{% endfor %}</ul><p class="field-help">{{ report.attribution }}</p></section>
+{% if branding.footer %}<p class="muted">{{ branding.footer }}</p>{% endif %}
+{% endif %}
+{% endblock %}

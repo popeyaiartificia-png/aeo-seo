@@ -1,0 +1,14 @@
+{% extends "base.html" %}{% block title %}Create account{% endblock %}
+{% block content %}
+<section class="narrow card auth-card"><p class="eyebrow">Get started</p><h1>Create your workspace</h1>
+<p class="page-intro">A workspace keeps your websites, reports and team together. Add your first website after signing up.</p>
+<form method="post" action="/signup"><input type="hidden" name="csrf" value="{{ form_csrf }}">
+<label>Your name <input name="name" value="{{ name or '' }}" autocomplete="name"></label>
+<label>Organisation / agency <input name="org" value="{{ org or '' }}" required minlength="2"></label>
+<label>Email address <input type="email" name="email" value="{{ email or '' }}" required autocomplete="username" aria-describedby="email-help"><span class="field-help" id="email-help">Use an email you can access. This is your sign-in address.</span></label>
+<label>Password (12+ characters) <input type="password" name="password" required minlength="12" autocomplete="new-password"></label>
+{% if ref %}<input type="hidden" name="ref" value="{{ ref }}"><p class="field-help">Referred by partner code <strong>{{ ref }}</strong>.</p>{% endif %}
+<label class="check"><input type="checkbox" name="terms" value="true" required><span>I agree to the terms and the <a href="/help#privacy">privacy notice</a>.</span></label>
+<button>Create account</button></form>
+<p>Already registered? <a href="/login">Sign in</a></p></section>
+{% endblock %}

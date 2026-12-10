@@ -1,0 +1,32 @@
+{% extends "base.html" %}{% block title %}{{ tool.title if tool else 'Free SEO tools' }}{% endblock %}
+{% macro show(v) %}{% if v is mapping %}<dl class="defs">{% for k, x in v.items() %}<dt>{{ k|replace('_', ' ')|capitalize }}</dt><dd>{{ show(x) }}</dd>{% endfor %}</dl>{% elif v is string and v.startswith('data:image/svg+xml') %}<img src="{{ v }}" alt="Generated QR code" width="240" height="240">{% elif v is string and ('\n' in v or v|length > 120) %}<pre>{{ v }}</pre>{% elif v is iterable and v is not string %}{% if v|length == 0 %}<span class="muted">None</span>{% else %}<ul class="list">{% for x in v %}<li>{{ show(x) }}</li>{% endfor %}</ul>{% endif %}{% elif v is none %}<span class="muted">Not available</span>{% else %}{{ v }}{% endif %}{% endmacro %}
+{% block content %}
+{% if tool %}
+<p class="crumbs"><a href="/tools">{{ t('Free SEO tools') }}</a> / {{ tool.category }}</p>
+<div class="page-header"><div><p class="eyebrow">{{ tool.category }}{% if tool.network %} · live check{% endif %}</p><h1>{{ tool.title }}</h1>
+<p class="page-intro">{{ tool.help or 'Results are evidence for review, not a ranking guarantee.' }}</p></div><a class="button secondary" href="/tools">All tools</a></div>
+<div class="tool-workspace">
+  <section class="card" aria-labelledby="tool-in"><h2 id="tool-in">Input</h2>
+  <form method="post" action="/tools/{{ tool.name }}"><input type="hidden" name="csrf" value="{{ form_csrf }}">
+  {% for f in tool.fields %}<label>{{ f.label }}
+  {% if f.kind == 'textarea' %}<textarea name="{{ f.name }}" rows="6">{{ values.get(f.name, '') }}</textarea>
+  {% elif f.kind.startswith('select:') %}<select name="{{ f.name }}">{% for o in f.kind[7:].split(',') %}<option value="{{ o }}" {% if values.get(f.name) == o %}selected{% endif %}>{{ o|replace('_', ' ') }}</option>{% endfor %}</select>
+  {% else %}<input name="{{ f.name }}" value="{{ values.get(f.name, '') }}">{% endif %}</label>{% endfor %}
+  <button>Run {{ tool.title|lower }}</button></form>
+  {% if tool.network %}<p class="field-help">Runs from this server against public addresses only, with rate limits.</p>{% endif %}</section>
+  <section aria-live="polite" aria-labelledby="tool-out">
+    <h2 id="tool-out">Result</h2>
+    {% if tool_error %}<p class="error" role="alert">{{ tool_error }}</p>{% endif %}
+    {% if result is defined and result is not none %}<div class="card">{{ show(result) }}</div>
+    {% elif not tool_error %}<p class="tool-result-empty">Fill in the input and run the tool. The result appears here.</p>{% endif %}
+  </section>
+</div>
+{% else %}
+<header class="public-hero"><p class="eyebrow">Artificia · {{ total }} tools</p><h1>{{ t('Free SEO tools') }}</h1>
+<p>Metadata, crawling, domains, text and YouTube utilities. Network checks run from this server against public addresses and respect rate limits.</p></header>
+<form method="get" class="tools-search" role="search"><label>{{ t('Search') }} tools <input type="search" name="q" value="{{ q }}" placeholder="e.g. redirect, schema, robots, YouTube"></label><button>{{ t('Search') }}</button>{% if q %}<a href="/tools">Clear</a>{% endif %}</form>
+{% if groups %}<div class="tool-index">
+{% for category, items in groups.items() %}<section class="tool-group"><h2>{{ category }}</h2><ul>{% for x in items %}<li><a href="/tools/{{ x.name }}"><span>{{ x.title }}</span>{% if x.network %}<small>live</small>{% endif %}</a></li>{% endfor %}</ul></section>{% endfor %}
+</div>{% else %}<div class="card empty-state"><h2>No tools match “{{ q }}”</h2><p>Try a broader word such as “meta”, “DNS” or “links”.</p><a class="button secondary" href="/tools">Show all tools</a></div>{% endif %}
+{% endif %}
+{% endblock %}

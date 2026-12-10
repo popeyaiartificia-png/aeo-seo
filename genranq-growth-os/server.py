@@ -1,0 +1,542 @@
+"""Papermark local backend: serves the app + Google Search Console, Semrush, Ahrefs, DataForSEO, and ASV (sve) engine.
+
+Run:  ..\\.venv\\Scripts\\python server.py   ->  http://127.0.0.1:8787
+Server-wide keys can go in .env next to this file (same names as the app's API keys page).
+Free audit at /audit uses PSI_KEY for shared PageSpeed quota. Set FREE_AUDIT_SIGNING_KEY for deployments that share reports.
+"""
+import base64, csv, io, json, os, secrets, time
+from datetime import date, timedelta
+from hashlib import sha256
+from pathlib import Path
+from urllib.parse import quote
+
+import db
+import httpx
+from cryptography.hazmat.primitives import hashes, serialization
+from cryptography.hazmat.primitives.asymmetric import padding, rsa
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.concurrency import run_in_threadpool
+from fastapi.responses import FileResponse, RedirectResponse
+
+HERE = Path(__file__).parent
+KEYS_FILE = HERE / "data" / "keys.json"  # ponytail: plain JSON on this machine; move to a secret store if it ever leaves localhost
+ONBOARD_MAP = {"semrush": "SEMRUSH_KEY", "ahrefs": "AHREFS_KEY", "gsc": "GSC_SITE", "ga4": "GA4_PROPERTY"}
+
+def env_keys():
+    out = {}
+    f = HERE / ".env"
+    if f.exists():
+        for line in f.read_text(encoding="utf-8").splitlines():
+            if "=" in line and not line.lstrip().startswith("#"):
+                k, v = line.split("=", 1)
+                out[k.strip()] = v.strip().strip('"')
+    return out
+
+def store():
+    if db.enabled():
+        return db.load("keys", KEYS_FILE) or {"company": {}, "project": {}}
+    return json.loads(KEYS_FILE.read_text(encoding="utf-8")) if KEYS_FILE.exists() else {"company": {}, "project": {}}
+
+def save_store(s):
+    if db.enabled():
+        return db.save("keys", s)
+    KEYS_FILE.parent.mkdir(exist_ok=True)
+    KEYS_FILE.write_text(json.dumps(s, indent=1), encoding="utf-8")
+
+def ids(req: Request):
+    return req.headers.get("x-company", ""), req.headers.get("x-project", "")
+
+def keys_for(req: Request):
+    """Project keys override company keys, which override server (.env) keys."""
+    co, pr = ids(req)
+    s = store()
+    return {**env_keys(), **s["company"].get(co, {}), **s["project"].get(pr, {})}
+
+def need(k, name):
+    if not k.get(name):
+        raise HTTPException(400, f"{name} is not set — add it in API keys")
+    return k[name]
+
+def country(k):
+    return (k.get("SEO_COUNTRY") or "au").lower()  # AU site by default
+
+app = FastAPI()
+
+# ---------------- keys ----------------
+def mask(k, v):
+    return v if k in ("GSC_SITE", "GA4_PROPERTY", "GOOGLE_EMAIL", "WP_URL", "SEO_COUNTRY", "DATAFORSEO_LOCATIONS") else "…" + v[-4:]
+
+@app.get("/api/keys/status")
+def keys_status(req: Request):
+    co, pr = ids(req)
+    s = store()
+    return {
+        "company": {k: mask(k, v) for k, v in s["company"].get(co, {}).items()},
+        "project": {k: mask(k, v) for k, v in s["project"].get(pr, {}).items()},
+        "server": sorted(k for k, v in env_keys().items() if v and k.endswith(("_KEY", "_SITE", "_ACCOUNT", "_PROPERTY", "_COUNTRY"))),
+    }
+
+@app.post("/api/keys")
+async def keys_save(req: Request):
+    body = await req.json()
+    co, pr = ids(req)
+    if "level" in body:
+        level, keys = body["level"], body.get("keys") or {}
+    else:  # onboarding form: {project, keys:{semrush, ahrefs, gsc, ...}}
+        level, pr = "project", body.get("project") or pr
+        keys = {ONBOARD_MAP[k]: v for k, v in (body.get("keys") or {}).items() if k in ONBOARD_MAP and v}
+    owner = co if level == "company" else pr
+    if not owner:
+        raise HTTPException(400, "no company/project id")
+    if keys.get("GSC_SERVICE_ACCOUNT"):
+        google_credentials(keys["GSC_SERVICE_ACCOUNT"])
+    s = store()
+    bucket = s["company" if level == "company" else "project"].setdefault(owner, {})
+    for k, v in keys.items():
+        if v:
+            bucket[k] = str(v).strip()
+        else:
+            bucket.pop(k, None)
+    save_store(s)
+    return {"ok": True}
+
+# ---------------- workspace state: companies, projects, tasks (the browser keeps a copy; this is the source of truth) ----------------
+STATE_FILE = HERE / "data" / "workspace_root.json"
+STATE_MAX = 50 * 1024 * 1024  # with DATABASE_URL each project is its own row; without it, one JSON file
+
+@app.get("/api/state")
+def state_get():
+    if db.enabled():
+        root = db.load("root", STATE_FILE)
+        return {"root": root, "savedAt": (root or {}).get("savedAt", 0)}
+    if not STATE_FILE.exists():
+        return {"root": None, "savedAt": 0}
+    root = json.loads(STATE_FILE.read_text(encoding="utf-8"))
+    return {"root": root, "savedAt": root.get("savedAt", 0)}
+
+@app.post("/api/state")
+async def state_put(req: Request):
+    raw = await req.body()
+    if len(raw) > STATE_MAX:
+        raise HTTPException(413, "Workspace is larger than 50 MB")
+    root = json.loads(raw)
+    if not isinstance(root, dict) or not isinstance(root.get("agencies"), list):
+        raise HTTPException(422, "Not a workspace")
+    stored = (await run_in_threadpool(state_get)).get("savedAt") or 0
+    if root.get("savedAt") and root["savedAt"] < stored:  # a stale tab must not overwrite newer work saved elsewhere
+        raise HTTPException(409, "This workspace was changed in another tab or by the server. Reload the page to get the latest copy.")
+    if db.enabled():
+        await run_in_threadpool(db.save, "root", root)
+        return {"ok": True, "savedAt": root.get("savedAt", 0), "bytes": len(raw)}
+    STATE_FILE.parent.mkdir(exist_ok=True)
+    if STATE_FILE.exists():
+        STATE_FILE.replace(STATE_FILE.with_suffix(".bak.json"))  # one previous copy to recover from a bad save
+    tmp = STATE_FILE.with_suffix(".tmp")
+    tmp.write_bytes(raw)
+    tmp.replace(STATE_FILE)
+    return {"ok": True, "savedAt": root.get("savedAt", 0), "bytes": len(raw)}
+
+@app.get("/api/ai-context")
+def ai_context(req: Request):
+    """Prompt-ready project grounding (brand facts, banned claims, keywords, posts, latest audits). Needs DATABASE_URL."""
+    if not db.enabled():
+        raise HTTPException(501, "Set DATABASE_URL to use the database")
+    return db.ai_context(sve_routes._ws_key(req))
+
+@app.post("/api/keys/test")
+async def keys_test(req: Request):
+    prov = (await req.json()).get("provider", "")
+    k = keys_for(req)
+    try:
+        if prov == "semrush":
+            r = httpx.get("https://www.semrush.com/users/countapiunits.html", params={"key": need(k, "SEMRUSH_KEY")}, timeout=20)
+            r.raise_for_status()
+            return {"ok": True, "model": f"{r.text.strip()} API units left · database {country(k)}"}
+        if prov == "ahrefs":
+            r = httpx.get("https://api.ahrefs.com/v3/subscription-info/limits-and-usage", headers=ahrefs_h(k), timeout=20)
+            r.raise_for_status()
+            return {"ok": True, "model": f"connected · country {country(k)}"}
+        if prov == "gsc":
+            site = need(k, "GSC_SITE")
+            end = date.today() - timedelta(days=3)
+            await run_in_threadpool(gsc_query, k, end - timedelta(days=6), end, [], row_limit=1)
+            return {"ok": True, "model": f"{site} · country {country(k)}"}
+        if prov == "dataforseo":
+            login, pw = need(k, "DATAFORSEO_LOGIN"), need(k, "DATAFORSEO_PASSWORD")
+            r = httpx.get("https://api.dataforseo.com/v3/appendix/user_data", auth=(login, pw), timeout=20)
+            r.raise_for_status()
+            return {"ok": True, "model": f"connected · {login}"}
+        if prov == "moz":
+            aid, sec = need(k, "MOZ_ACCESS_ID"), need(k, "MOZ_SECRET")
+            r = httpx.post("https://lsapi.seomoz.com/v2/url_metrics", auth=(aid, sec), json={"targets": ["example.com"]}, timeout=20)
+            r.raise_for_status()
+            return {"ok": True, "model": "Moz v2 connected"}
+        if prov == "bing":
+            key = need(k, "BING_API_KEY")
+            r = httpx.get("https://ssl.bing.com/webmaster/api.svc/json/GetUserSites", params={"apikey": key}, timeout=20)
+            r.raise_for_status()
+            return {"ok": True, "model": "Bing Webmaster connected"}
+        if prov == "wordpress":
+            wp_url = need(k, "WP_URL").rstrip("/")
+            wp_user, wp_pass = need(k, "WP_USER"), need(k, "WP_APP_PASSWORD")
+            r = httpx.get(f"{wp_url}/wp-json/wp/v2/users/me", auth=(wp_user, wp_pass), timeout=20)
+            r.raise_for_status()
+            return {"ok": True, "model": f"WP user: {r.json().get('name', wp_user)}"}
+        if (res := growth_routes.provider_test(k, prov)) is not None:
+            return res
+        return {"ok": False, "error": f"no test for {prov}"}
+    except HTTPException as e:
+        return {"ok": False, "error": e.detail}
+    except httpx.HTTPStatusError as e:
+        return {"ok": False, "error": f"HTTP {e.response.status_code}: {e.response.text[:150]}"}
+    except httpx.RequestError:
+        return {"ok": False, "error": "Could not reach the provider. Try again."}
+
+# ---------------- Google Search Console ----------------
+_tok = {}
+
+def google_credentials(raw):
+    try:
+        account = json.loads(raw)
+        email = account["client_email"].strip()
+        key = serialization.load_pem_private_key(account["private_key"].encode(), None)
+        if email and isinstance(key, rsa.RSAPrivateKey):
+            return email, key
+    except (AttributeError, KeyError, TypeError, ValueError):
+        pass
+    raise HTTPException(400, "Use the Google Cloud service account JSON file containing client_email and an RSA private_key.")
+
+def google_ready(k):
+    return bool(k.get("GOOGLE_REFRESH_TOKEN") or k.get("GSC_SERVICE_ACCOUNT"))
+
+def gtoken(k):
+    """Access token for Search Console + GA4: from the project's Google sign-in (Setup → Connect), else a service account."""
+    raw = k.get("GOOGLE_REFRESH_TOKEN") or k.get("GSC_SERVICE_ACCOUNT")
+    if not raw:
+        raise HTTPException(400, "Google isn't connected. Click Connect on Google Search Console in Setup & Connections.")
+    credential_id = sha256(raw.encode()).digest()
+    hit = _tok.get(credential_id)
+    if hit and hit[1] > time.time() + 60:
+        return hit[0]
+    if k.get("GOOGLE_REFRESH_TOKEN"):
+        env = env_keys()
+        r = httpx.post("https://oauth2.googleapis.com/token", timeout=20, data={
+            "grant_type": "refresh_token", "refresh_token": raw,
+            "client_id": env.get("GOOGLE_CLIENT_ID", ""), "client_secret": env.get("GOOGLE_CLIENT_SECRET", "")})
+        if r.status_code != 200:
+            raise HTTPException(401, "Google access expired or was removed. Click Connect on Google Search Console in Setup & Connections again.")
+        token = r.json()["access_token"]
+        _tok[credential_id] = (token, time.time() + r.json().get("expires_in", 3600))
+        return token
+    email, key = google_credentials(raw)
+    b64 = lambda d: base64.urlsafe_b64encode(d).rstrip(b"=")
+    now = int(time.time())
+    claims = {"iss": email,
+              "scope": "https://www.googleapis.com/auth/webmasters.readonly https://www.googleapis.com/auth/analytics.readonly",
+              "aud": "https://oauth2.googleapis.com/token", "iat": now, "exp": now + 3600}
+    msg = b64(b'{"alg":"RS256","typ":"JWT"}') + b"." + b64(json.dumps(claims).encode())
+    jwt = msg + b"." + b64(key.sign(msg, padding.PKCS1v15(), hashes.SHA256()))
+    r = httpx.post("https://oauth2.googleapis.com/token", timeout=20,
+                   data={"grant_type": "urn:ietf:params:oauth:grant-type:jwt-bearer", "assertion": jwt.decode()})
+    if r.status_code != 200:
+        raise HTTPException(502, f"Google rejected the service account credentials (HTTP {r.status_code}). Check that the account and key are active.")
+    token = r.json()["access_token"]
+    _tok[credential_id] = (token, now + r.json().get("expires_in", 3600))
+    return token
+
+def gpost(k, url, body):
+    r = httpx.post(url, json=body, headers={"Authorization": "Bearer " + gtoken(k)}, timeout=60)
+    if r.status_code != 200:
+        if r.status_code in (403, 404) and "searchAnalytics" in url:
+            raise HTTPException(502, "Check that the Search Console API is enabled, the property identifier matches exactly, and the connected Google account has access to that property.")
+        raise HTTPException(502, f"Search Console HTTP {r.status_code}: {r.text[:200]}")
+    return r.json()
+
+def gsc_query(k, start, end, dims, filters=(), *, row_limit=5000):
+    site = need(k, "GSC_SITE")
+    f = list(filters)
+    if "country" not in dims and country(k) != "all":
+        f.append({"dimension": "country", "expression": {"au": "aus"}.get(country(k), country(k))})
+    body = {"startDate": str(start), "endDate": str(end), "dimensions": dims, "rowLimit": row_limit}
+    if f:
+        body["dimensionFilterGroups"] = [{"filters": f}]
+    url = f"https://www.googleapis.com/webmasters/v3/sites/{quote(site, safe='')}/searchAnalytics/query"
+    return gpost(k, url, body).get("rows", [])
+
+def windows(days):
+    end = date.today() - timedelta(days=3)  # GSC data lags ~2-3 days
+    start = end - timedelta(days=days - 1)
+    return (start, end), (start - timedelta(days=days), start - timedelta(days=1))
+
+@app.get("/api/gsc/compare")
+def gsc_compare(req: Request, dimension: str = "query", days: int = 28):
+    k = keys_for(req)
+    cur, prev = windows(days)
+    a = {r["keys"][0]: r for r in gsc_query(k, *cur, [dimension])}
+    b = {r["keys"][0]: r for r in gsc_query(k, *prev, [dimension])}
+    g = lambda r, f, m=1: round(r[f] * m, 2) if r else None
+    rows = [{"key": key,
+             "clicks": g(a.get(key), "clicks") or 0, "clicks_prev": g(b.get(key), "clicks") or 0,
+             "impressions": g(a.get(key), "impressions") or 0, "impressions_prev": g(b.get(key), "impressions") or 0,
+             "position": g(a.get(key), "position"), "position_prev": g(b.get(key), "position"),
+             "ctr": g(a.get(key), "ctr", 100), "ctr_prev": g(b.get(key), "ctr", 100)}
+            for key in a.keys() | b.keys()]
+    rows.sort(key=lambda r: -(r["clicks"] + r["clicks_prev"]))
+    return {"current": [str(d) for d in cur], "previous": [str(d) for d in prev], "rows": rows}
+
+@app.get("/api/gsc/page")
+def gsc_page(req: Request, url: str):
+    k = keys_for(req)
+    (s, e), _ = windows(28)
+    rows = gsc_query(k, s, e, ["page"], [{"dimension": "page", "operator": "equals", "expression": url}])
+    r = rows[0] if rows else {"impressions": 0, "clicks": 0, "position": 0}
+    return {"impressions": r["impressions"], "clicks": r["clicks"], "position": r["position"],
+            "range": f"{s} → {e} · {country(k).upper()} searches"}
+
+@app.get("/api/gsc/inspect")
+def gsc_inspect(req: Request, url: str):
+    k = keys_for(req)
+    j = gpost(k, "https://searchconsole.googleapis.com/v1/urlInspection/index:inspect",
+              {"inspectionUrl": url, "siteUrl": need(k, "GSC_SITE")})
+    return j.get("inspectionResult", {}).get("indexStatusResult", {})
+
+# ---------------- Semrush / Ahrefs ----------------
+def semrush(k, url, params):
+    r = httpx.get(url, params={"key": need(k, "SEMRUSH_KEY"), **params}, timeout=60)
+    if r.status_code != 200 or r.text.startswith("ERROR"):
+        if "NOTHING FOUND" in r.text:
+            return []
+        raise HTTPException(502, f"Semrush: {r.text[:200]}")
+    return list(csv.DictReader(io.StringIO(r.text), delimiter=";"))
+
+def ahrefs_h(k):
+    return {"Authorization": "Bearer " + need(k, "AHREFS_KEY"), "Accept": "application/json"}
+
+def ahrefs(k, path, params):
+    r = httpx.get("https://api.ahrefs.com/v3/site-explorer/" + path, params=params, headers=ahrefs_h(k), timeout=60)
+    if r.status_code != 200:
+        raise HTTPException(502, f"Ahrefs HTTP {r.status_code}: {r.text[:200]}")
+    return r.json()
+
+def num(v):
+    try:
+        return float(v)
+    except (TypeError, ValueError):
+        return None
+
+@app.get("/api/backlinks/refdomains")
+def refdomains(req: Request, target: str, provider: str = "semrush"):
+    k = keys_for(req)
+    if provider == "semrush":
+        rows = semrush(k, "https://api.semrush.com/analytics/v1/", {
+            "type": "backlinks_refdomains", "target": target, "target_type": "root_domain",
+            "export_columns": "domain_ascore,domain", "display_limit": 500})
+        return {"rows": [{"domain": r.get("domain"), "authority": num(r.get("domain_ascore"))} for r in rows]}
+    if provider == "ahrefs":
+        j = ahrefs(k, "refdomains", {"target": target, "mode": "subdomains", "select": "domain,domain_rating",
+                                     "order_by": "domain_rating:desc", "limit": 500})
+        return {"rows": [{"domain": r["domain"], "authority": r.get("domain_rating")} for r in j.get("refdomains", [])]}
+    raise HTTPException(400, f"{provider} is not connected in this backend (Semrush or Ahrefs)")
+
+@app.get("/api/positions")
+def positions(req: Request, target: str, provider: str = "semrush"):
+    """Organic rankings in the AU database (or SEO_COUNTRY)."""
+    k = keys_for(req)
+    if provider == "semrush":
+        rows = semrush(k, "https://api.semrush.com/", {
+            "type": "domain_organic", "domain": target, "database": country(k), "display_limit": 500,
+            "display_sort": "tr_desc", "export_columns": "Ph,Po,Pp,Ur,Nq"})
+        return {"rows": [{"keyword": r.get("Keyword"), "position": num(r.get("Position")),
+                          "previous": num(r.get("Previous Position")) or None, "url": r.get("Url"),
+                          "volume": num(r.get("Search Volume"))} for r in rows]}
+    if provider == "ahrefs":
+        j = ahrefs(k, "organic-keywords", {
+            "target": target, "mode": "subdomains", "country": country(k), "date": str(date.today()),
+            "select": "keyword,best_position,best_position_url,volume", "order_by": "volume:desc", "limit": 500})
+        return {"rows": [{"keyword": r["keyword"], "position": r.get("best_position"), "previous": None,
+                          "url": r.get("best_position_url"), "volume": r.get("volume")} for r in j.get("keywords", [])]}
+    raise HTTPException(400, f"{provider} is not connected in this backend (Semrush or Ahrefs)")
+
+import sys  # noqa: E402
+
+import aeo_routes  # noqa: E402  crawl, sitemap, status, images, PSI, GA4 and the AEO toolkit (reuses the sve engine)
+import sve_routes  # noqa: E402  full ASV (sve) feature parity routes
+import blog_routes  # noqa: E402  hosted blogs: free subdomain, custom domain, SEO + speed defaults
+import rank_routes  # noqa: E402  rank tracker, backlink + index monitoring, live reports
+import growth_routes  # noqa: E402  AI providers, server audit, benchmarks, reports, alerts, scheduler, push, billing records
+
+aeo_routes.srv = sys.modules[__name__]  # key lookup + Google token helpers, without a circular import
+sve_routes.srv = sys.modules[__name__]
+growth_routes.srv = sys.modules[__name__]
+rank_routes.srv = sys.modules[__name__]
+blog_routes.srv = sys.modules[__name__]
+app.include_router(aeo_routes.router)
+app.include_router(sve_routes.router)
+app.include_router(growth_routes.router)
+app.include_router(rank_routes.router)
+app.include_router(blog_routes.router)
+import onboard_routes  # noqa: E402  onboarding autofill: site + connected tools -> LLM -> every setup field
+
+onboard_routes.srv = sys.modules[__name__]
+app.include_router(onboard_routes.router)
+import free_audit_routes  # noqa: E402  public pre-purchase health check at /audit
+
+app.include_router(free_audit_routes.router)
+
+# ---------------- Connect Google (Search Console + GA4) with one click ----------------
+# The client signs in with Google; we keep a read-only refresh token per project and pick the property matching the site.
+# Setup once per server (.env): GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, and {PUBLIC_URL or this server}/api/google/callback
+# as an authorised redirect URI on that OAuth client, with the Search Console + Analytics Data/Admin APIs enabled.
+import free_audit_google as fg  # noqa: E402
+
+GOOGLE_SCOPES = "openid email https://www.googleapis.com/auth/webmasters.readonly https://www.googleapis.com/auth/analytics.readonly"
+_gpending = {}  # ponytail: in-memory sign-in state (10 min), same single-process limit as the free audit
+
+def _gcfg(req: Request):
+    k = env_keys()
+    base = (k.get("PUBLIC_URL") or str(req.base_url)).rstrip("/")
+    return k.get("GOOGLE_CLIENT_ID"), k.get("GOOGLE_CLIENT_SECRET"), base + "/api/google/callback"
+
+def _gback(req: Request, back: str):
+    """Only send the browser back to this server's host (the app may run on another local port)."""
+    ok = fg.host_of(back) and fg.host_of(back) in {fg.host_of(str(req.base_url)), fg.host_of(env_keys().get("PUBLIC_URL", ""))}
+    return (back if ok else "/").split("#")[0].split("?")[0]
+
+@app.get("/api/google/connect")
+def google_connect(req: Request, company: str = "", project: str = "", domain: str = "", back: str = ""):
+    cid, _, redirect = _gcfg(req)
+    back = _gback(req, back)
+    if not cid:
+        return RedirectResponse(back + "?google=notsetup#setup")
+    if not project:
+        return RedirectResponse(back + "?google=error#setup")
+    nonce = secrets.token_urlsafe(24)
+    now = time.time()
+    for n in [n for n, v in _gpending.items() if v["exp"] < now]:
+        _gpending.pop(n)
+    _gpending[nonce] = {"exp": now + 600, "company": company, "project": project, "domain": fg.host_of(domain), "back": back}
+    q = {"client_id": cid, "redirect_uri": redirect, "response_type": "code", "scope": GOOGLE_SCOPES, "state": nonce,
+         "access_type": "offline", "prompt": "consent select_account", "include_granted_scopes": "true"}
+    return RedirectResponse("https://accounts.google.com/o/oauth2/v2/auth?" + fg.urlencode(q))
+
+@app.get("/api/google/callback")
+def google_callback(req: Request, state: str = "", code: str = "", error: str = ""):
+    p = _gpending.pop(state, None)
+    if not p or p["exp"] < time.time():
+        return RedirectResponse("/?google=expired#setup")
+    back = p["back"]
+    if error or not code:
+        return RedirectResponse(back + "?google=cancelled#setup")
+    cid, secret, redirect = _gcfg(req)
+    t = httpx.post("https://oauth2.googleapis.com/token", timeout=20, data={
+        "code": code, "client_id": cid, "client_secret": secret, "redirect_uri": redirect, "grant_type": "authorization_code"})
+    if t.status_code != 200 or not t.json().get("refresh_token"):
+        return RedirectResponse(back + "?google=error#setup")
+    tok = t.json()
+    found = {"GOOGLE_REFRESH_TOKEN": tok["refresh_token"]}
+    with fg._client(tok["access_token"]) as c:
+        u = c.get("https://openidconnect.googleapis.com/v1/userinfo")
+        found["GOOGLE_EMAIL"] = u.json().get("email", "") if u.status_code == 200 else ""
+        try:
+            found["GSC_SITE"] = fg.pick_gsc_property(fg.gsc_sites(c), p["domain"]) or ""
+        except httpx.HTTPError:
+            pass
+        try:
+            ga = fg.ga_property(c, p["domain"])
+            found["GA4_PROPERTY"] = ga if ga and ga != "no_access" else ""
+        except httpx.HTTPError:
+            pass
+    s = store()
+    bucket = s["project"].setdefault(p["project"], {})
+    old = bucket.get("GOOGLE_REFRESH_TOKEN")
+    bucket.update({k: v for k, v in found.items() if v})
+    save_store(s)
+    if old and old != tok["refresh_token"]:
+        fg._revoke(old)
+    return RedirectResponse(back + f"?google=ok&gsc={int(bool(found.get('GSC_SITE')))}&ga4={int(bool(found.get('GA4_PROPERTY')))}#setup")
+
+@app.get("/api/google/status")
+def google_status(req: Request):
+    k = keys_for(req)
+    return {"setup": bool(env_keys().get("GOOGLE_CLIENT_ID")), "connected": bool(k.get("GOOGLE_REFRESH_TOKEN")),
+            "service_account": bool(k.get("GSC_SERVICE_ACCOUNT")), "email": k.get("GOOGLE_EMAIL", ""),
+            "gsc": k.get("GSC_SITE", ""), "ga4": k.get("GA4_PROPERTY", "")}
+
+@app.post("/api/google/disconnect")
+def google_disconnect(req: Request):
+    _, pr = ids(req)
+    s = store()
+    bucket = s["project"].get(pr, {})
+    rt = bucket.pop("GOOGLE_REFRESH_TOKEN", None)
+    bucket.pop("GOOGLE_EMAIL", None)
+    save_store(s)
+    if rt:
+        fg._revoke(rt)
+    return {"ok": True}
+ASSETS = ("xlsx.full.min.js", "fonts.css", "aeo_toolkit.js", "sve_features.js", "vantage_ui.js", "before_audit.js", "onboard_ai.js", "persist.js", "start.js", "growth_backend.js", "rank_ui.js", "blog_ui.js", "portal.js", "portal.css", "theme.css", "atelier.css", "icons.js", "topbar.js")
+PUBLIC_PATHS = {"/audit", "/directory", "/healthz", "/manifest.webmanifest", "/sw.js"} | {"/" + a for a in ASSETS}
+PUBLIC_PREFIXES = ("/b/", "/r/", "/live/", "/embed/", "/free-audit/", "/api/free-audit")  # blogs, token links, free audit
+APP_PASSWORD = os.getenv("APP_PASSWORD") or env_keys().get("APP_PASSWORD", "")
+
+
+class LoginMiddleware:
+    """Every page and API needs APP_PASSWORD (any username) except the public ones above. HTTP Basic auth: the browser
+    shows its own sign-in box and resends it on every same-origin request, so the frontend needs no change.
+    No APP_PASSWORD = open, which only localhost allows (see __main__).
+    ponytail: one shared team password; add per-user accounts (Supabase Auth) when clients get their own logins."""
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        path = scope.get("path", "")
+        if scope["type"] != "http" or not APP_PASSWORD or path in PUBLIC_PATHS or path.startswith(PUBLIC_PREFIXES):
+            return await self.app(scope, receive, send)
+        auth = next((v.decode("latin-1") for k, v in scope.get("headers") or [] if k == b"authorization"), "")
+        try:
+            given = base64.b64decode(auth[6:]).decode().partition(":")[2] if auth.startswith("Basic ") else ""
+        except ValueError:
+            given = ""
+        if given and secrets.compare_digest(given.encode(), APP_PASSWORD.encode()):
+            return await self.app(scope, receive, send)
+        await send({"type": "http.response.start", "status": 401, "headers": [
+            (b"www-authenticate", b'Basic realm="GENRANQ", charset="UTF-8"'), (b"content-type", b"text/plain")]})
+        await send({"type": "http.response.body", "body": b"Sign in required"})
+
+
+app.add_middleware(LoginMiddleware)  # added before the blog host rewrite, so it sees the rewritten /b/<slug> path
+app.add_middleware(blog_routes.BlogHostMiddleware)  # <slug>.BLOG_BASE_DOMAIN and connected domains serve that blog
+from fastapi.middleware.gzip import GZipMiddleware  # noqa: E402
+
+app.add_middleware(GZipMiddleware, minimum_size=1000)
+
+
+@app.api_route("/api/{rest:path}", methods=["GET", "POST"])
+def not_here(rest: str):
+    raise HTTPException(404, f"/api/{rest} is not part of this backend yet")
+
+@app.get("/healthz")
+def healthz():
+    if db.enabled():
+        db._run(lambda c: c.execute("select 1"))
+    return {"ok": True, "database": db.enabled()}
+
+# ---------------- app files ----------------
+@app.get("/")
+def index():
+    return FileResponse(HERE / "index.html")
+
+@app.get("/{name}")
+def asset(name: str):
+    if name not in ASSETS:
+        raise HTTPException(404)
+    return FileResponse(HERE / name)
+
+if __name__ == "__main__":
+    import uvicorn
+    growth_routes.start_scheduler()  # recurring audits, AI collection, reports and alerts (GENRANQ_SCHEDULER=0 disables)
+    host, port = os.getenv("HOST", "127.0.0.1"), int(os.getenv("PORT", "8787"))
+    if host not in ("127.0.0.1", "localhost") and not APP_PASSWORD:
+        raise SystemExit("Set APP_PASSWORD before serving on a public address: without it anyone can read and change all data")
+    # behind the host's HTTPS proxy: trust its X-Forwarded-* so links and redirects use https://
+    uvicorn.run(app, host=host, port=port, proxy_headers=True, forwarded_allow_ips="*")

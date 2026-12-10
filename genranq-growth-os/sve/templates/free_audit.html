@@ -1,0 +1,16 @@
+{% extends "base.html" %}{% block title %}Free website audit · {{ tenant.name }}{% endblock %}
+{% block content %}
+<header class="public-hero"><p class="eyebrow">{{ tenant.name }}</p><h1>Request a free website audit</h1><p>Tell us about your website. {{ tenant.name }} reviews it and replies by email with the main issues and what to fix first.</p></header>
+{% if not enabled %}<section class="card empty-state"><h2>Not accepting requests right now</h2><p>This audit request page is switched off. Contact {{ tenant.name }} directly.</p></section>
+{% elif sent %}<section class="card"><h2>Request received</h2><p>Thank you. {{ tenant.name }} will reply by email.</p></section>
+{% else %}{% set v = values or {} %}
+<section class="card narrow"><form method="post" action="/free-audit/{{ tenant.id }}"><input type="hidden" name="form_csrf" value="{{ form_csrf }}">
+<div class="form-grid"><label>Your name <input name="name" value="{{ v.name or '' }}" required maxlength="200" autocomplete="name"></label>
+<label>{{ t('Email') }} <input type="email" name="email" value="{{ v.email or '' }}" required maxlength="320" autocomplete="email"></label>
+<label>Company <input name="company" value="{{ v.company or '' }}" maxlength="200" autocomplete="organization"></label>
+<label>{{ t('Website') }} <input name="website" value="{{ v.website or '' }}" required maxlength="500" placeholder="example.com" autocomplete="url"></label></div>
+<label>What do you want to improve? <textarea name="goal" rows="3" maxlength="500">{{ v.goal or '' }}</textarea></label>
+<label class="hp" aria-hidden="true">Leave empty <input name="company_url" tabindex="-1" autocomplete="off"></label>
+<label class="check"><input type="checkbox" name="consent" value="yes" required> I agree that {{ tenant.name }} may contact me about this request{% if notice_version %} under its <a href="{{ notice_version }}" rel="noopener">privacy notice</a>{% endif %}.</label>
+<button>Request audit</button></form></section>{% endif %}
+{% endblock %}

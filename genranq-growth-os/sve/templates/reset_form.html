@@ -1,0 +1,8 @@
+{% extends "base.html" %}{% block title %}Choose a new password{% endblock %}
+{% block content %}
+<section class="narrow card auth-card"><p class="eyebrow">Account recovery</p><h1>Choose a new password</h1>
+<p class="page-intro">Use at least 12 characters and a password you do not use elsewhere.</p>
+<form method="post" action="/reset/{{ token }}"><input type="hidden" name="csrf" value="{{ form_csrf }}">
+<label>New password (12+ characters) <input type="password" name="password" required minlength="12" autocomplete="new-password"></label>
+<button>Set password</button></form></section>
+{% endblock %}

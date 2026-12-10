@@ -1,0 +1,19 @@
+{% extends "base.html" %}{% block title %}{{ profile.name if profile else 'Directory' }}{% endblock %}
+{% block content %}
+{% if profile %}
+<p class="crumbs"><a href="/directory">Directory</a> / {{ profile.name }}</p>
+<header class="public-hero"><p class="eyebrow">Listed agency</p><h1>{{ profile.name }}</h1>{% if profile.headline %}<p>{{ profile.headline }}</p>{% endif %}</header>
+<section class="card"><dl class="kv">
+{% if profile.services %}<dt>Services</dt><dd>{{ profile.services|join(', ') }}</dd>{% endif %}
+{% if profile.regions %}<dt>Regions</dt><dd>{{ profile.regions|join(', ') }}</dd>{% endif %}
+{% if profile.website %}<dt>Website</dt><dd><a href="{{ profile.website }}" rel="nofollow noopener">{{ profile.website }}</a></dd>{% endif %}
+{% if profile.contact %}<dt>Contact</dt><dd><a href="{{ profile.contact }}" rel="nofollow noopener">{{ profile.contact }}</a></dd>{% endif %}
+</dl><p class="field-help">The workspace owner chose to list this profile. Artificia does not endorse listed providers.</p></section>
+{% else %}
+<header class="public-hero"><p class="eyebrow">Artificia directory</p><h1>Find an SEO and AEO provider</h1><p>Agencies and consultants who chose to list their workspace. Search by service or region.</p></header>
+<form method="get" class="tools-search" role="search"><label>{{ t('Search') }} <input type="search" name="q" value="{{ q }}" placeholder="Service or name"></label>
+<label>Region <select name="region"><option value="">All regions</option>{% for r in regions %}<option {{ 'selected' if r == region }}>{{ r }}</option>{% endfor %}</select></label><button>{{ t('Search') }}</button></form>
+{% if profiles %}<ul class="profile-list">{% for p in profiles %}<li><a href="/directory/{{ p.slug }}">{{ p.name }}</a><p class="muted">{{ p.headline }}</p><p class="field-help">{{ p.services|join(' · ') }}{% if p.regions %} — {{ p.regions|join(', ') }}{% endif %}</p></li>{% endfor %}</ul>
+{% else %}<div class="card empty-state"><h2>No listings{% if q or region %} match{% endif %}</h2><p>Workspace owners can list themselves from All features → Public directory.</p></div>{% endif %}
+{% endif %}
+{% endblock %}

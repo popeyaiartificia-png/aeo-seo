@@ -1,0 +1,18 @@
+# GENRANQ server. Self-contained: build from this folder.
+#   docker build -t genranq .
+#   docker run -p 8787:8787 -e DATABASE_URL=... -e APP_PASSWORD=... genranq
+# All data lives in Postgres (DATABASE_URL), so the container's disk can be thrown away on every deploy.
+FROM python:3.11-slim
+COPY --from=ghcr.io/astral-sh/uv:0.11.25 /uv /usr/local/bin/uv
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 HOST=0.0.0.0 PORT=8787
+WORKDIR /app
+RUN groupadd --system app && useradd --system --gid app --home /app app
+COPY requirements.txt ./
+RUN uv pip install --system --no-cache -r requirements.txt
+COPY . .
+RUN rm -rf .venv && mkdir -p data && chown app:app data
+USER app
+EXPOSE 8787
+HEALTHCHECK --interval=30s --timeout=5s CMD python -c "import os, urllib.request; urllib.request.urlopen('http://localhost:%s/healthz' % os.environ['PORT'])"
+# one process on purpose: the scheduler (recurring audits, reports, alerts) runs inside it
+CMD ["python", "server.py"]

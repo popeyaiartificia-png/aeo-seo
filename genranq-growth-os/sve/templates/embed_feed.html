@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>{{ feed.name }}</title>
+<link rel="stylesheet" href="/static/embed.css?v=20261207-a1"><meta name="robots" content="noindex"></head>
+<body>
+<section class="timeline" aria-label="{{ feed.name }}">
+<h1>{{ feed.name }}</h1>
+{% for it in items %}<article class="post">{% if it.image %}<img src="{{ it.image }}" alt="" loading="lazy" decoding="async">{% endif %}
+<div><a href="{{ it.url }}" target="_blank" rel="noopener nofollow">{{ it.title or it.url }}</a>{% if it.published %}<time>{{ it.published[:10] }}</time>{% endif %}</div></article>
+{% else %}<p class="empty">No approved posts yet.</p>{% endfor %}
+<p class="by">Shared by {{ tenant.name }}</p>
+</section>
+</body>
+</html>

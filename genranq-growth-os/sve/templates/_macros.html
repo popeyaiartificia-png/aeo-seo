@@ -1,0 +1,3 @@
+{% macro sev(s) %}<span class="sev sev-{{ s }}">{{ s }}</span>{% endmacro %}
+{% macro counts(c) %}{% for s in SEVERITIES %}{% if c.get(s) %}<span class="sev sev-{{ s }}" title="{{ s }}">{{ c[s] }} {{ s }}</span> {% endif %}{% endfor %}{% if not c %}<span class="muted">none open</span>{% endif %}{% endmacro %}
+{% macro state(s) %}<span class="state state-{{ s }}">{{ s.replace('_', ' ') }}</span>{% endmacro %}

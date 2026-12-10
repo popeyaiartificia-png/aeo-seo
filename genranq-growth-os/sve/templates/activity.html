@@ -1,0 +1,10 @@
+{% extends "base.html" %}{% block title %}Activity{% endblock %}
+{% block content %}
+<div class="page-header"><div><p class="eyebrow">Workspace history</p><h1>Activity log</h1><p class="page-intro">See who made changes and when. Expand an event to inspect its recorded details.</p></div></div>
+<p>{% if chain.ok %}<span class="ok">Integrity verified</span>: {{ chain.checked }} event(s), hash chain intact.{% else %}<span class="error-text">Integrity check FAILED at event #{{ chain.broken_at_seq }}</span> - escalate to security.{% endif %}
+<span class="muted">Events are append-only; each one hashes the previous, so edits or deletions are detectable.</span></p>
+<div class="table"><table><thead><tr><th>#</th><th>When</th><th>Actor</th><th>Action</th><th>Object</th><th>Detail</th></tr></thead><tbody>
+{% for e in events %}<tr><td>{{ e.seq }}</td><td>{{ e.created_at|dt }}</td><td>{{ e.actor_type }}{% if e.actor_type == 'service' %}: {{ e.actor_id }}{% endif %}</td><td><code>{{ e.action }}</code></td><td>{{ e.object_type }}</td>
+<td><details><summary>Event details</summary><code class="wrap">{% for k, v in e.detail.items() %}{{ k }}={{ v }}{{ '; ' if not loop.last }}{% endfor %}</code></details></td></tr>{% else %}<tr><td colspan="6">No recorded activity yet. Workspace changes will appear here.</td></tr>{% endfor %}
+</tbody></table></div>
+{% endblock %}

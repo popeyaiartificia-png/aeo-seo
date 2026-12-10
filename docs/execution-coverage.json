@@ -1,0 +1,593 @@
+{
+  "version": 1,
+  "area": "execution, leads, progress and commercial workflows",
+  "status_note": "Local implementation evidence is distinct from human acceptance and live provider verification. No external writes or sends were performed during the build.",
+  "test_command": ".venv/Scripts/python.exe -m pytest tests/test_execution.py -p no:cacheprovider",
+  "items": [
+    {
+      "id": "EXE-001",
+      "status": "implemented_local",
+      "scope": "local",
+      "summary": "Finding evidence persists URL, observation, rule/version, confidence, severity, recommendation and validation.",
+      "implementation": [
+        "sve/models.py:Finding",
+        "sve/rules.py",
+        "sve/execution.py:validate_change"
+      ],
+      "tests": [
+        "tests/test_rules_golden.py:test_finding_evidence_contract"
+      ],
+      "remaining": "Domain acceptance of the rule library remains in the central requirements review."
+    },
+    {
+      "id": "EXE-002",
+      "status": "implemented_local",
+      "scope": "local",
+      "summary": "Priority factors, effort and confidence remain visible and distinct from measured outcomes.",
+      "implementation": [
+        "sve/rules.py",
+        "sve/execution.py:recommend_next_actions"
+      ],
+      "tests": [
+        "tests/test_rules_golden.py:test_finding_evidence_contract",
+        "tests/test_execution.py:test_recommendations_expose_plan_evidence_and_existing_task_dependencies"
+      ],
+      "remaining": "Business-value assumptions need customer/domain review; scores are estimates."
+    },
+    {
+      "id": "EXE-003",
+      "status": "implemented_local",
+      "scope": "local",
+      "summary": "Read-only, recommendation, approval-required and explicitly opted-in green draft creation modes are enforced server-side.",
+      "implementation": [
+        "sve/execution.py:save_policy",
+        "sve/execution.py:policy_errors",
+        "sve/execution.py:queue_change"
+      ],
+      "tests": [
+        "tests/test_execution.py:test_readonly_policy_and_snapshot_bound_approval",
+        "tests/test_execution.py:test_publish_requires_draft_preview_and_independent_approval"
+      ],
+      "remaining": "Production enablement requires recorded pilot evidence and an authorized connection."
+    },
+    {
+      "id": "EXE-004",
+      "status": "implemented_local",
+      "scope": "local",
+      "summary": "Risk classes, immutable approval digest, independent approver and current authority gates apply. Unsupported destructive/configuration actions cannot execute.",
+      "implementation": [
+        "sve/execution.py:ACTION_RISK",
+        "sve/execution.py:approve_change",
+        "sve/execution.py:_gate"
+      ],
+      "tests": [
+        "tests/test_execution.py:test_readonly_policy_and_snapshot_bound_approval",
+        "tests/test_execution.py:test_disabled_approver_and_changed_sensitivity_block_queued_write",
+        "tests/test_execution.py:test_schema_source_revocation_blocks_before_write",
+        "tests/test_execution.py:test_approval_notifications_only_target_independent_reviewers_and_deduplicate_preview"
+      ],
+      "remaining": "No adapter for redirects, robots/canonical configuration, external-profile writes or deletion; these are explicit blocked capabilities, not completed implementations."
+    },
+    {
+      "id": "EXE-005",
+      "status": "implemented_local",
+      "scope": "local",
+      "summary": "WordPress pages/posts support scoped credentials, draft-first writes, readback, JSON-LD deployment and safe uncertainty handling.",
+      "implementation": [
+        "sve/execution.py:WordPressAdapter",
+        "sve/integrations.py:require_connection"
+      ],
+      "tests": [
+        "tests/test_execution.py:test_wordpress_adapter_uses_edit_snapshot_and_never_follows_redirects",
+        "tests/test_execution.py:test_connection_revocation_after_queue_is_recorded_without_write"
+      ],
+      "remaining": "Live WordPress permission/stripping behavior requires an authorized staging pilot. Architecture roadmap section 13 page 21 requires 'One CMS adapter in staging with preview, snapshot, post-check and rollback' and explicitly defers 'Many CMS connectors' until after the pilot (source text lines 1276-1279, 1320, 1325). WordPress satisfies the local first-CMS scope. Other CMS and global plugin/server configuration writes remain unsupported, not claimed as implemented."
+    },
+    {
+      "id": "EXE-006",
+      "status": "implemented_local",
+      "scope": "local",
+      "summary": "Exact before/proposed editable-field diff, snapshots and source evidence are shown before approval.",
+      "implementation": [
+        "sve/execution.py:exact_diff",
+        "sve/execution.py:preview_change",
+        "sve/templates/workflows.html"
+      ],
+      "tests": [
+        "tests/test_execution.py:test_remote_edit_invalidates_preview_without_overwrite",
+        "tests/test_execution.py:test_schema_deployment_requires_approved_exact_facts_and_preserves_visible_content"
+      ],
+      "remaining": "Live pilot should retain reviewed UI diff evidence for each enabled change type."
+    },
+    {
+      "id": "EXE-007",
+      "status": "implemented_local",
+      "scope": "local",
+      "summary": "Supported-field/status/markup/source checks, bounded robots-aware new internal link and current published canonical/index checks, snapshot drift, policy, canaries, ownership and reviewed schema parity are checked before writes.",
+      "implementation": [
+        "sve/execution.py:validate_change",
+        "sve/execution.py:_schema_approval_checks",
+        "sve/execution.py:_gate",
+        "sve/execution.py:publication_preflight"
+      ],
+      "tests": [
+        "tests/test_execution.py:test_content_preflight_blocks_active_hidden_and_index_markup",
+        "tests/test_execution.py:test_schema_deployment_rejects_visible_edits_and_injected_executable_script",
+        "tests/test_execution.py:test_pause_raised_during_preflight_read_prevents_write",
+        "tests/test_execution.py:test_public_preflight_rejects_existing_index_or_canonical_conflicts",
+        "tests/test_execution.py:test_public_preflight_checks_new_internal_targets_and_bounded_redirects",
+        "tests/test_execution.py:test_preflight_never_follows_private_redirects_or_robots_disallowed_targets",
+        "tests/test_execution.py:test_new_draft_defers_public_target_and_preflight_link_budget_needs_no_network",
+        "tests/test_execution.py:test_preflight_respects_customer_no_go_paths",
+        "tests/test_execution.py:test_execution_rechecks_public_preflight_and_preserves_failure_details"
+      ],
+      "remaining": "Validation is limited to supported post/page/JSON-LD operations; human factual review and platform-specific rich-result checks remain required."
+    },
+    {
+      "id": "EXE-008",
+      "status": "live_gate",
+      "scope": "live",
+      "summary": "Independent edit-context field readback, public HTML/index/canonical/schema checks, audit events and follow-up crawl request are implemented.",
+      "implementation": [
+        "sve/execution.py:_postchecks",
+        "sve/execution.py:WordPressAdapter.public_check",
+        "sve/execution.py:execute_change"
+      ],
+      "tests": [
+        "tests/test_execution.py:test_publish_requires_draft_preview_and_independent_approval",
+        "tests/test_execution.py:test_mismatch_restores_snapshot_and_pauses_site"
+      ],
+      "remaining": "Run authorized WordPress staging writes and capture public verification plus follow-up crawl evidence. Follow-up crawls remain subject to plan limits."
+    },
+    {
+      "id": "EXE-009",
+      "status": "live_gate",
+      "scope": "live",
+      "summary": "Snapshots restore existing editable fields and independently verify recovery; newly created drafts are safely retained unpublished.",
+      "implementation": [
+        "sve/execution.py:_rollback",
+        "sve/execution.py:rollback_change"
+      ],
+      "tests": [
+        "tests/test_execution.py:test_mismatch_restores_snapshot_and_pauses_site",
+        "tests/test_execution.py:test_failed_rollback_stops_writes",
+        "tests/test_execution.py:test_schema_deployment_requires_approved_exact_facts_and_preserves_visible_content"
+      ],
+      "remaining": "Real staging rollback drills for each enabled WordPress operation are required; no rollback claims for unsupported adapters."
+    },
+    {
+      "id": "EXE-010",
+      "status": "implemented_local",
+      "scope": "local",
+      "summary": "Tenant idempotency keys, durable pre-write markers, terminal replay suppression and duplicate billing/lead/outbox handling prevent blind repeat writes.",
+      "implementation": [
+        "sve/execution.py:propose_change",
+        "sve/execution.py:execute_change",
+        "sve/execution.py:queue_delivery",
+        "sve/execution.py:apply_billing_event"
+      ],
+      "tests": [
+        "tests/test_execution.py:test_change_idempotency_rejects_different_content",
+        "tests/test_execution.py:test_uncertain_create_never_retries_and_recovery_is_visible",
+        "tests/test_execution.py:test_worker_recovery_after_write_marker_needs_reconciliation",
+        "tests/test_execution.py:test_billing_replays_out_of_order_events_and_failed_payment_grace"
+      ],
+      "remaining": "CRM receivers must honor stable event IDs; SMTP/CMS uncertain writes require human reconciliation rather than retries."
+    },
+    {
+      "id": "EXE-011",
+      "status": "implemented_local",
+      "scope": "local",
+      "summary": "Global/tenant/site/workflow pauses, current policy and connection revocation are enforced immediately before supported writes.",
+      "implementation": [
+        "sve/tenancy.py:is_paused",
+        "sve/execution.py:_gate",
+        "sve/execution.py:WordPressAdapter.write"
+      ],
+      "tests": [
+        "tests/test_execution.py:test_paused_execution_does_not_touch_provider",
+        "tests/test_execution.py:test_pause_raised_during_preflight_read_prevents_write",
+        "tests/test_execution.py:test_connection_revocation_after_queue_is_recorded_without_write"
+      ],
+      "remaining": "An already accepted remote request cannot be recalled; operators must verify in-flight state after an incident."
+    },
+    {
+      "id": "EXE-012",
+      "status": "implemented_local",
+      "scope": "local",
+      "summary": "Durable jobs/outbox expose blocked configuration, bounded retry, dead letter, uncertain send and manual recovery states.",
+      "implementation": [
+        "sve/jobs.py",
+        "sve/execution.py:process_delivery",
+        "sve/execution_api.py:retry_delivery"
+      ],
+      "tests": [
+        "tests/test_execution.py:test_email_timeout_is_never_silently_retried",
+        "tests/test_execution.py:test_unconfigured_delivery_is_blocked_not_falsely_sent",
+        "tests/test_execution.py:test_worker_recovery_after_write_marker_needs_reconciliation"
+      ],
+      "remaining": "Authorized provider fault drills and production alerts remain operational acceptance gates."
+    },
+    {
+      "id": "EXE-013",
+      "status": "implemented_local",
+      "scope": "local",
+      "summary": "Publication caps, canary gates, UTC windows, connection scopes, suppression and bounded adapter retry prevent uncontrolled automation.",
+      "implementation": [
+        "sve/execution.py:policy_errors",
+        "sve/execution.py:_gate",
+        "sve/integrations.py:AdapterHTTP"
+      ],
+      "tests": [
+        "tests/test_execution.py:test_canary_and_daily_budget_are_enforced",
+        "tests/test_execution.py:test_daily_execution_cap_blocks_an_additional_change",
+        "tests/test_execution.py:test_suppression_is_rechecked_at_delivery"
+      ],
+      "remaining": "Provider terms, allowed quotas and actual account capabilities must be approved during live setup."
+    },
+    {
+      "id": "SCH-006",
+      "status": "live_gate",
+      "scope": "live",
+      "summary": "Reviewed source-grounded JSON-LD deploys through the same snapshot/approval/readback/rollback state machine, preserving visible content.",
+      "implementation": [
+        "sve/execution.py:_schema_approval_checks",
+        "sve/execution.py:WordPressAdapter.public_check",
+        "sve/execution.py:_rollback",
+        "sve/workspace.py",
+        "sve/templates/workflows.html"
+      ],
+      "tests": [
+        "tests/test_execution.py:test_schema_deployment_requires_approved_exact_facts_and_preserves_visible_content",
+        "tests/test_execution.py:test_schema_source_revocation_blocks_before_write",
+        "tests/test_execution.py:test_schema_deployment_rejects_visible_edits_and_injected_executable_script",
+        "tests/test_workspaces.py:test_schema_proposal_form_binds_asset_and_named_review"
+      ],
+      "remaining": "Authorized WordPress JSON-LD capability/stripping and real public graph/rollback pilot required. Global SEO-plugin schema metadata is outside this adapter."
+    },
+    {
+      "id": "LED-001",
+      "status": "implemented_local",
+      "scope": "local",
+      "summary": "Read-only retained-HTML form, labeling, required-field and tel/mailto inspection detects observed friction without submitting data.",
+      "implementation": [
+        "sve/execution.py:inspect_conversion_paths",
+        "sve/execution_api.py:conversion_paths"
+      ],
+      "tests": [
+        "tests/test_execution.py:test_conversion_audit_inspects_without_submitting"
+      ],
+      "remaining": "JavaScript form behavior and actual conversion counts require separate observed browser/analytics evidence."
+    },
+    {
+      "id": "LED-002",
+      "status": "human_review",
+      "scope": "human",
+      "summary": "Capture requires owner-approved permitted source, purpose, notice, consent and jurisdiction policy; no scraper or sensitive-trait enrichment is present.",
+      "implementation": [
+        "sve/execution.py:save_lead_policy",
+        "sve/execution.py:capture_lead"
+      ],
+      "tests": [
+        "tests/test_execution.py:test_capture_requires_consent_and_permitted_source"
+      ],
+      "remaining": "An accountable reviewer must approve lawful collection/outreach policy for the actual markets and sources. General prospect-directory discovery is not implemented."
+    },
+    {
+      "id": "LED-003",
+      "status": "implemented_local",
+      "scope": "local",
+      "summary": "Provenance, consent notice version, timestamps, context, confidence, keyed-email dedupe and retained suppression are persisted.",
+      "implementation": [
+        "sve/execution_models.py:Lead",
+        "sve/execution.py:capture_lead",
+        "sve/execution.py:suppress_lead",
+        "sve/workspace.py",
+        "sve/templates/workflows.html"
+      ],
+      "tests": [
+        "tests/test_execution.py:test_capture_deduplicates_verifies_once_and_suppression_survives_delete",
+        "tests/test_execution.py:test_lead_suppression_hash_survives_session_secret_rotation",
+        "tests/test_execution.py:test_production_capture_requires_independent_strong_hash_key",
+        "tests/test_workspaces.py:test_lead_policy_capture_attribution_and_suppression_journey"
+      ],
+      "remaining": "Retention and notice text need customer-specific policy approval."
+    },
+    {
+      "id": "LED-004",
+      "status": "implemented_local",
+      "scope": "local",
+      "summary": "Verified audit-authorized leads use bounded tenant-scoped crawls and report actual findings/scope; reports cannot invent absent evidence.",
+      "implementation": [
+        "sve/execution.py:lead_audit",
+        "sve/execution.py:lead_report",
+        "sve/tenancy.py:request_crawl",
+        "sve/workspace.py",
+        "sve/templates/workflows.html"
+      ],
+      "tests": [
+        "tests/test_execution.py:test_lead_report_refuses_to_invent_an_audit",
+        "tests/test_execution.py:test_authorized_lead_audit_keeps_unverified_site_page_cap",
+        "tests/test_execution.py:test_cross_tenant_changes_leads_tasks_are_invisible",
+        "tests/test_workspaces.py:test_verified_lead_audit_and_crm_controls_queue_without_network"
+      ],
+      "remaining": "Customer-facing branded lead report presentation and live email delivery need configured identity/assets; core sample report API is implemented."
+    },
+    {
+      "id": "LED-005",
+      "status": "implemented_local",
+      "scope": "local",
+      "summary": "Five explained factors weight business context, completeness, goal, verification and observed need without sensitive-trait inference.",
+      "implementation": [
+        "sve/execution.py:lead_score",
+        "sve/execution.py:lead_report"
+      ],
+      "tests": [
+        "tests/test_execution.py:test_lead_scoring_does_not_use_sensitive_fields"
+      ],
+      "remaining": "A domain owner should validate the fit/need weights for the actual sales process; score is not a conversion prediction."
+    },
+    {
+      "id": "LED-006",
+      "status": "live_gate",
+      "scope": "live",
+      "summary": "Configured-field HTTPS CRM webhook handoff has signatures, stable IDs, ownership, current status, suppression and visible bounded delivery states.",
+      "implementation": [
+        "sve/execution.py:route_lead",
+        "sve/execution.py:process_delivery",
+        "sve/workspace.py",
+        "sve/templates/workflows.html"
+      ],
+      "tests": [
+        "tests/test_execution.py:test_suppression_is_rechecked_at_delivery",
+        "tests/test_execution.py:test_crm_retries_are_bounded_and_do_not_duplicate_events",
+        "tests/test_execution.py:test_cross_tenant_changes_leads_tasks_are_invisible",
+        "tests/test_workspaces.py:test_verified_lead_audit_and_crm_controls_queue_without_network"
+      ],
+      "remaining": "CRM endpoint must implement signature checks, deduplication and mapping of the explicit status field. Native bidirectional CRM adapters are not implemented."
+    },
+    {
+      "id": "LED-007",
+      "status": "human_review",
+      "scope": "human",
+      "summary": "Individually approved verified opt-in outreach checks current suppression, sender identity, jurisdiction policy, unsubscribe and frequency at queue and send.",
+      "implementation": [
+        "sve/execution.py:queue_outreach",
+        "sve/execution.py:process_delivery",
+        "sve/execution.py:unsubscribe_lead",
+        "sve/workspace.py",
+        "sve/templates/workflows.html"
+      ],
+      "tests": [
+        "tests/test_execution.py:test_outreach_requires_reviewed_consent_and_frequency_cap",
+        "tests/test_execution.py:test_outreach_rechecks_approval_and_sender_before_delivery",
+        "tests/test_execution.py:test_email_timeout_is_never_silently_retried",
+        "tests/test_workspaces.py:test_lead_form_cannot_omit_consent_or_bypass_verification"
+      ],
+      "remaining": "Actual jurisdiction policy and sender identity need human approval; SMTP delivery is disabled until configured and authorized."
+    },
+    {
+      "id": "LED-008",
+      "status": "implemented_local",
+      "scope": "local",
+      "summary": "Manual evidence-backed audit-signup/booked-call/sale attribution distinguishes sourced, influenced and unknown.",
+      "implementation": [
+        "sve/execution.py:attribute_lead",
+        "sve/execution_api.py:attribution",
+        "sve/workspace.py",
+        "sve/templates/workflows.html"
+      ],
+      "tests": [
+        "tests/test_execution.py:test_attribution_requires_evidence_and_keeps_unknown_distinct",
+        "tests/test_execution.py:test_cross_tenant_changes_leads_tasks_are_invisible",
+        "tests/test_workspaces.py:test_lead_policy_capture_attribution_and_suppression_journey"
+      ],
+      "remaining": "Automatic CRM/analytics event ingestion is not wired to lead attribution; customers must supply supported evidence and timestamps."
+    },
+    {
+      "id": "GAM-001",
+      "status": "implemented_local",
+      "scope": "local",
+      "summary": "Five observable setup steps track website, ownership, goals, baseline and successful integration evidence.",
+      "implementation": [
+        "sve/execution.py:progress_summary",
+        "sve/templates/workflows.html",
+        "sve/workspace.py"
+      ],
+      "tests": [
+        "tests/test_execution.py:test_progress_rewards_observed_work_only",
+        "tests/test_workspaces.py:test_progress_renders_named_usage_and_preferences_without_json_serialization",
+        "tests/test_browser.py:test_chromium_desktop_mobile_labels_skip_link_and_layout"
+      ],
+      "remaining": "User journey and accessibility acceptance belong to the central UI review."
+    },
+    {
+      "id": "GAM-002",
+      "status": "implemented_local",
+      "scope": "local",
+      "summary": "Badges require recorded ownership, completed baselines, re-crawl-proven resolutions or independently verified deployments.",
+      "implementation": [
+        "sve/execution.py:progress_summary"
+      ],
+      "tests": [
+        "tests/test_execution.py:test_progress_rewards_observed_work_only"
+      ],
+      "remaining": "No ranking, traffic or citation achievement is inferred from completed work."
+    },
+    {
+      "id": "GAM-003",
+      "status": "implemented_local",
+      "scope": "local",
+      "summary": "The five-step onboarding formula, factor states and explicit exclusions are returned alongside progress.",
+      "implementation": [
+        "sve/execution.py:progress_summary",
+        "sve/workspace.py",
+        "sve/templates/workflows.html"
+      ],
+      "tests": [
+        "tests/test_execution.py:test_progress_rewards_observed_work_only",
+        "tests/test_workspaces.py:test_progress_renders_named_usage_and_preferences_without_json_serialization"
+      ],
+      "remaining": "Product/domain acceptance of labels remains a human review gate."
+    },
+    {
+      "id": "GAM-004",
+      "status": "human_review",
+      "scope": "human",
+      "summary": "Maintenance streaks reflect completed crawl weeks without loss/penalty; optional daily/weekly digests are preference-controlled.",
+      "implementation": [
+        "sve/execution.py:progress_summary",
+        "sve/execution.py:queue_service_digests",
+        "sve/execution.py:set_notification_preferences"
+      ],
+      "tests": [
+        "tests/test_execution.py:test_weekly_digest_is_idempotent_and_sends_only_with_current_preference",
+        "tests/test_execution.py:test_notification_email_preferences_are_rechecked"
+      ],
+      "remaining": "Product review must assess real notification wording/cadence for dark-pattern concerns; email remains disabled by default."
+    },
+    {
+      "id": "GAM-005",
+      "status": "implemented_local",
+      "scope": "local",
+      "summary": "Prioritized next actions expose evidence, uncertainty, effort, plan deliverables and existing task/dependency status with stable dedupe keys.",
+      "implementation": [
+        "sve/execution.py:recommend_next_actions",
+        "sve/execution.py:create_task"
+      ],
+      "tests": [
+        "tests/test_execution.py:test_recommendations_expose_plan_evidence_and_existing_task_dependencies"
+      ],
+      "remaining": "Impact heuristics and actual customer dependencies need domain review; dependencies are explicit records, not inferred promises."
+    },
+    {
+      "id": "GAM-006",
+      "status": "implemented_local",
+      "scope": "local",
+      "summary": "Baseline, verified findings, verified changes and sourced business outcomes remain separate milestones.",
+      "implementation": [
+        "sve/execution.py:progress_summary"
+      ],
+      "tests": [
+        "tests/test_execution.py:test_progress_rewards_observed_work_only"
+      ],
+      "remaining": "Actual measured business changes need connected analytics evidence and causal limitations."
+    },
+    {
+      "id": "BIZ-001",
+      "status": "human_review",
+      "scope": "human",
+      "summary": "Plan matrix exposes sites/pages/seats/daily crawl limits, self-service/managed scope, approvals, deliverables and response hours.",
+      "implementation": [
+        "sve/execution.py:SERVICE_PLANS",
+        "sve/tenancy.py:PLANS",
+        "sve/execution_api.py:subscription"
+      ],
+      "tests": [
+        "tests/test_execution.py:test_recommendations_expose_plan_evidence_and_existing_task_dependencies"
+      ],
+      "remaining": "The product owner must approve real prices, sold scope, staffing capacity and commercial service levels before offering them."
+    },
+    {
+      "id": "BIZ-002",
+      "status": "implemented_local",
+      "scope": "local",
+      "summary": "Idempotent usage ledger, monthly fetched URLs, model units/cost-source labels and seat/integration gauges are exposed.",
+      "implementation": [
+        "sve/execution.py:meter_usage",
+        "sve/execution.py:usage_summary",
+        "sve/intelligence.py",
+        "sve/integrations.py",
+        "sve/workspace.py",
+        "sve/templates/workflows.html"
+      ],
+      "tests": [
+        "tests/test_execution.py:test_usage_is_idempotent_and_costs_are_not_invented",
+        "tests/test_workspaces.py:test_progress_renders_named_usage_and_preferences_without_json_serialization"
+      ],
+      "remaining": "Provider cost reconciliation and infrastructure allocation need live records. Imported query observations must not be mislabeled purchased rank requests."
+    },
+    {
+      "id": "BIZ-003",
+      "status": "live_gate",
+      "scope": "live",
+      "summary": "Signed raw-body events, replay/stale protection, explicit entitlements, trial/grace/expiry, checkout/portal and ambiguous-event reconciliation are implemented.",
+      "implementation": [
+        "sve/execution.py:verify_stripe_signature",
+        "sve/execution.py:apply_billing_event",
+        "sve/execution.py:subscription_entitlement",
+        "sve/execution.py:reconcile_subscription",
+        "sve/workspace.py",
+        "sve/templates/workflows.html"
+      ],
+      "tests": [
+        "tests/test_execution.py:test_stripe_signature_checks_exact_raw_body_and_replay_window",
+        "tests/test_execution.py:test_billing_replays_out_of_order_events_and_failed_payment_grace",
+        "tests/test_execution.py:test_checkout_completion_alone_never_grants_paid_access",
+        "tests/test_execution.py:test_nonpaying_states_have_no_paid_entitlement",
+        "tests/test_execution.py:test_grace_and_period_expiration",
+        "tests/test_execution.py:test_equal_timestamp_billing_events_need_current_provider_reconciliation",
+        "tests/test_workspaces.py:test_billing_ui_requires_configuration_explicit_intent_and_safe_provider_url",
+        "tests/test_workspaces.py:test_viewer_cannot_access_leads_or_change_billing_and_never_sees_usage"
+      ],
+      "remaining": "Stripe prices/portal/test-mode webhook delivery and commercial policy need authorized live setup; billing is not active without configuration."
+    },
+    {
+      "id": "BIZ-004",
+      "status": "implemented_local",
+      "scope": "local",
+      "summary": "Scoped tasks track assignee, due time, response SLA, dependencies, evidence, independent acceptance and communication.",
+      "implementation": [
+        "sve/execution.py:create_task",
+        "sve/execution.py:update_task",
+        "sve/execution.py:task_sla"
+      ],
+      "tests": [
+        "tests/test_execution.py:test_task_requires_dependencies_evidence_and_independent_acceptance",
+        "tests/test_execution.py:test_cross_tenant_changes_leads_tasks_are_invisible"
+      ],
+      "remaining": "Named account owners, contracted due dates and real operational capacity must be configured."
+    },
+    {
+      "id": "BIZ-005",
+      "status": "human_review",
+      "scope": "human",
+      "summary": "Support-response/deliverable descriptions explicitly exclude guarantees of ranking, traffic, revenue and citations.",
+      "implementation": [
+        "sve/execution.py:OUTCOME_NOTE",
+        "sve/execution.py:SERVICE_PLANS",
+        "sve/execution.py:task_sla"
+      ],
+      "tests": [
+        "tests/test_execution.py:test_progress_rewards_observed_work_only"
+      ],
+      "remaining": "Product/legal approval of actual customer-facing terms and service commitments is required."
+    },
+    {
+      "id": "BIZ-006",
+      "status": "implemented_local",
+      "scope": "local",
+      "summary": "Authorized notes/decisions/approvals/risks/next steps retain author/time and client-visible flags with role filtering.",
+      "implementation": [
+        "sve/execution.py:add_note",
+        "sve/execution_api.py:notes",
+        "sve/templates/workflows.html"
+      ],
+      "tests": [
+        "tests/test_execution.py:test_internal_notes_are_hidden_from_client_viewers",
+        "tests/test_execution.py:test_task_requires_dependencies_evidence_and_independent_acceptance",
+        "tests/test_execution.py:test_cross_tenant_changes_leads_tasks_are_invisible"
+      ],
+      "remaining": "Customer-specific communication permissions and retention policy need acceptance."
+    }
+  ],
+  "browser_evidence": {
+    "artifacts": "output/browser/checks.json",
+    "surfaces": [
+      "leads",
+      "progress",
+      "delivery"
+    ],
+    "limits": "Synthetic local fixtures in Chromium at 1440px and 390px; labels, skip links and horizontal page overflow, not a full accessibility audit."
+  }
+}

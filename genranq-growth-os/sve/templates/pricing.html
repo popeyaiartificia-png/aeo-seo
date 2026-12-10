@@ -1,0 +1,8 @@
+{% extends "base.html" %}{% block title %}Pricing{% endblock %}
+{% block content %}
+<header class="public-hero"><p class="eyebrow">Artificia · Plans</p><h1>Plans by number of websites</h1><p>Every plan includes the full audit rulebook, evidence for every finding, AI visibility tracking and the free tools. Limits differ by size.</p></header>
+<div class="plans">{% for name, p in plans.items() %}<section aria-labelledby="plan-{{ name }}"><h2 id="plan-{{ name }}">{{ name|capitalize }}</h2>
+<dl class="kv"><dt>Websites</dt><dd>{{ p.sites }}</dd><dt>Pages per audit</dt><dd>{{ '{:,}'.format(p.max_pages) }}</dd><dt>Audits per day</dt><dd>{{ p.crawls_per_day }}</dd><dt>Team members</dt><dd>{{ p.members }}</dd></dl>
+<a class="button {{ '' if name == 'pro' else 'secondary' }}" href="/signup">{{ 'Start free' if name == 'free' else 'Choose ' ~ name|capitalize }}</a></section>{% endfor %}</div>
+<p class="field-help">Prices are shown at checkout. Promotion codes are accepted at checkout. Refunds are reviewed by our team.</p>
+{% endblock %}

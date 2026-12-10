@@ -1,0 +1,22 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+build/
+dist/
+.env
+/genranq-growth-os/data/
+.pgdata/
+tmp/
+output/
+.local/
+
+# Local backups, research captures, and generated review materials
+/backups/
+/*-review/
+/system-design-doc/
+/Papermark Growth OS.html
+/Papermark Growth OS_files/
+/lecture-video-paths.txt
