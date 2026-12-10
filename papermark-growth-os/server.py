@@ -108,8 +108,8 @@ STATE_MAX = 50 * 1024 * 1024  # with DATABASE_URL each project is its own row; w
 @app.get("/api/state")
 def state_get(req: Request = None):
     if req is not None:  # a client sees only their own projects
-        j = state_get()
-        return {**j, "root": accounts.scope_root(j["root"], accounts.current(req))}
+        j, user = state_get(), accounts.current(req)
+        return {**j, "root": accounts.scope_root(j["root"], user), "role": user["role"]}
     if db.enabled():
         root = db.load("root", STATE_FILE)
         return {"root": root, "savedAt": (root or {}).get("savedAt", 0)}

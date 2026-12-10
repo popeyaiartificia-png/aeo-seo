@@ -555,6 +555,11 @@
 
   // ================================================================ ENHANCEMENTS TO EXISTING GENQ VIEWS
 
+  // VIEWS (and the module frames) captured the original view functions before this file loaded; remember them so the
+  // enhanced versions below can be routed in afterwards.
+  const ENH = ['vAiVis', 'vMaster', 'vReports', 'vApiKeys', 'vBacklinks', 'vKwi', 'vGmb'];
+  const viewFn = n => { try{ return eval(n); }catch(_){ return null; } };
+  const ENH_ORIG = Object.fromEntries(ENH.map(n => [n, viewFn(n)]));
   // A) AI Visibility: Sentiment/Recommendation, Citation URL Verification, GA4 AI Referrals
   if(typeof vAiVis === 'function'){
     const _origAiVis = vAiVis;
@@ -645,6 +650,10 @@
   if(typeof vBacklinks === 'function'){ const _ob = vBacklinks; vBacklinks = function(){ return _ob.apply(this, arguments) + searchDataPanel('unlinked'); }; }
   if(typeof vKwi === 'function'){ const _okw = vKwi; vKwi = function(){ return _okw.apply(this, arguments) + searchDataPanel('keywords'); }; }
   if(typeof vGmb === 'function'){ const _og = vGmb; vGmb = function(){ return _og.apply(this, arguments) + searchDataPanel('local_grid'); }; }
+
+  ENH.forEach(n => { const o = ENH_ORIG[n], w = viewFn(n); if(!o || !w || o === w) return;
+    if(typeof VIEWS === 'object') for(const k in VIEWS) if(VIEWS[k] === o) VIEWS[k] = w;
+    if(typeof MF_ORIG === 'object') for(const k in MF_ORIG) if(MF_ORIG[k] === o) MF_ORIG[k] = w; });
 
   // ================================================================ ACTIONS & CHANGE HANDLERS
   Object.assign(ACT, {

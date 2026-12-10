@@ -3,9 +3,9 @@
 //   Client view – a calm, visual portal: results, progress, AI visibility, approvals, reports. No tools, keys or internals.
 //   Team view   – every tool, regrouped into ten clear sections that fold away.
 // Switch in the top bar. Open the app with ?client to show ONLY the client view (for presenting / sharing a screen).
-// ponytail: ?client is a presentation lock, not access control; real client logins need server-side auth.
+// ?client is a presentation lock only. A client *login* (accounts.py) is locked here too, and the server sends it only its own projects.
 (function(){
-  const LOCKED = new URLSearchParams(location.search).has('client');
+  let LOCKED = new URLSearchParams(location.search).has('client'), LOGIN = null; // LOGIN: /api/me when signed in
   const mode = () => LOCKED ? 'client' : (localStorage.getItem('gq_mode') || 'team');
   const isClient = () => mode() === 'client';
   const fmt = n => n == null || isNaN(n) ? '—' : Math.round(n).toLocaleString('en-IN');
@@ -307,7 +307,7 @@
     }
     if(!isClient()) return prevTop();
     const projects = typeof curAgency === 'function' ? curAgency().projects : [];
-    const pick = !LOCKED && projects.length > 1 ? `<select data-ch="proj2" aria-label="Client" class="cl-proj">${projects.map(p => opt(p.id, p.name, ROOT.cur.p)).join('')}</select>` : '';
+    const pick = (!LOCKED || LOGIN?.role === 'client') && projects.length > 1 ? `<select data-ch="proj2" aria-label="Client" class="cl-proj">${projects.map(p => opt(p.id, p.name, ROOT.cur.p)).join('')}</select>` : '';
     return `<button class="btn menu" data-a="menu" aria-label="Menu">${ico('menu')}</button><div class="cl-top-t"><b>${esc((CV.find(c => c[0] === S.view) || CV[0])[1])}</b><span>${esc(S.project.name)} · updated ${new Date().toLocaleDateString('en-IN', {day: 'numeric', month: 'short'})}</span></div>
       <span class="sp"></span>${pick}<button class="cl-btn" data-a="clPrint">${ico('list')} Download report</button>${switcher()}`;
   };
@@ -393,4 +393,49 @@
   window.addEventListener('keydown', e => { if(isClient() && ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k')){ e.stopImmediatePropagation(); e.preventDefault(); } }, true);
   if(LOCKED) document.title = (S.project?.name || 'Client') + ' · Client portal';
   render();
+
+  // ---------------------------------------------------------------- real logins (accounts.py)
+  const be = () => (typeof gqBackend === 'function' && gqBackend() || (/^https?:$/.test(location.protocol) ? location.origin : '')).replace(/\/+$/, '');
+  const api = async (path, body, method) => { const r = await fetch(be() + path, body === undefined && !method ? {} : {method: method || 'POST', headers: {'Content-Type': 'application/json'}, body: body === undefined ? undefined : JSON.stringify(body)});
+    const j = await r.json().catch(() => ({})); if(!r.ok) throw new Error(typeof j.detail === 'string' ? j.detail : 'HTTP ' + r.status); return j; };
+  let logins = null; // owner only: [{email, role, active, invited_at}]
+  const loadLogins = async () => { try{ logins = (await api('/api/users')).users; }catch(_){ logins = null; } };
+  if(be()) api('/api/me').then(me => {
+    LOGIN = me;
+    if(me.role === 'client'){ LOCKED = true; document.title = (S.project?.name || 'Client') + ' · Client portal'; }
+    if(me.role === 'owner') loadLogins().then(() => S.view === 'agency' && render());
+    render();
+  }).catch(() => {});
+
+  // Agency admin → Users & roles: inviting a member also creates their login; removing them removes it.
+  const LOGIN_ROLE = r => ['owner', 'admin'].includes(r) ? 'owner' : r === 'client' ? 'client' : 'team';
+  const loginProjects = (ag, proj) => (proj === 'all' ? ag.projects.map(p => p.id) : [proj]).map(id => `${ag.id}::${id}`);
+  async function makeLogin(m, ag){
+    if(!be() || LOGIN?.role !== 'owner' || !/@/.test(m.email) || /\.example$/.test(m.email)) return;
+    try{
+      const j = await api('/api/users', {email: m.email, name: m.name, role: LOGIN_ROLE(m.role), projects: loginProjects(ag, m.projects === 'all' ? 'all' : (m.projects || [])[0])});
+      if(!j.emailed && j.invite_url){ S.ui.loginLink = {email: m.email, url: j.invite_url}; try{ await navigator.clipboard.writeText(j.invite_url); }catch(_){} }
+      toast(j.emailed ? `Login invite emailed to ${m.email}` : `Login created. No SMTP set, so send ${m.email} the set-password link (copied).`);
+      await loadLogins(); render();
+    }catch(e){ toast('Login not created: ' + e.message); }
+  }
+  const _inv = ACT.inviteUser, _rm = ACT.agRemove;
+  ACT.inviteUser = function(){ const ag = curAgency(), n = ag.members.length; const out = _inv.apply(this, arguments); if(ag.members.length > n) makeLogin(ag.members[ag.members.length - 1], ag); return out; };
+  ACT.agRemove = function(d){ const m = curAgency().members[+d.i]; const out = _rm.apply(this, arguments);
+    if(m && !curAgency().members.includes(m) && logins?.some(u => u.email === m.email?.toLowerCase())) api('/api/users/' + encodeURIComponent(m.email), undefined, 'DELETE').then(loadLogins).then(render).catch(e => toast('Login not removed: ' + e.message));
+    return out; };
+  ACT.loginInvite = d => { const ag = curAgency(), m = ag.members.find(x => x.email === d.x); if(m) makeLogin(m, ag); return 'norender'; };
+
+  const _vAgency = VIEWS.agency;
+  VIEWS.agency = function(){
+    const html = _vAgency.apply(this, arguments);
+    if((S.ui.agTab || 'projects') !== 'users' || !logins) return html;
+    const ag = curAgency(), by = Object.fromEntries(logins.map(u => [u.email, u])), link = S.ui.loginLink;
+    const rows = ag.members.filter(m => m.type !== 'ai' && m.email).map(m => { const u = by[m.email.toLowerCase()];
+      return `<tr><td><b>${esc(m.name)}</b></td><td class="mono" style="font-size:11.5px">${esc(m.email)}</td><td>${u ? pill(u.role, u.role === 'client' ? 'acc' : '') : '<span class="faint">—</span>'}</td><td>${!u ? '<span class="faint">No login</span>' : u.active ? pill('Active', 'ok') : pill('Invited ' + (u.invited_at || ''), 'warn')}</td>
+        <td><button class="btn sm ghost" data-a="loginInvite" data-x="${esc(m.email)}">${u ? (u.active ? 'Reset password' : 'Resend invite') : 'Create login'}</button></td></tr>`; }).join('');
+    return html + `<div class="card col"><h3>Logins</h3><p class="faint" style="font-size:12px;margin:0">Each person signs in with their own email and password. Clients only see the client portal for their projects. Removing a member removes their login.</p>
+      ${link ? `<div class="row" style="gap:6px"><span>Set-password link for <b>${esc(link.email)}</b>:</span><input type="text" readonly value="${esc(link.url)}" style="flex:1;min-width:260px" onfocus="this.select()" aria-label="Set-password link"></div>` : ''}
+      <div class="tbl"><table><thead><tr><th>Member</th><th>Email</th><th>Login role</th><th>Status</th><th></th></tr></thead><tbody>${rows || '<tr><td colspan="5" class="faint">Invite members above to give them logins.</td></tr>'}</tbody></table></div></div>`;
+  };
 })();

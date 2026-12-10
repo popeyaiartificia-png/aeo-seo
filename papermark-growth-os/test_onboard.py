@@ -71,7 +71,7 @@ def test_autofill(tmp_path, monkeypatch):
 def test_workspace_state(tmp_path, monkeypatch):
     monkeypatch.setattr(server, "STATE_FILE", tmp_path / "root.json")
     c = TestClient(server.app)
-    assert c.get("/api/state").json() == {"root": None, "savedAt": 0}
+    assert c.get("/api/state").json() == {"root": None, "savedAt": 0, "role": "owner"}
     assert c.post("/api/state", json={"nope": 1}).status_code == 422  # not a workspace: refused, nothing written
     root = {"v": 5, "savedAt": 111, "agencies": [{"id": "AG1", "projects": [{"id": "P1", "name": "Orkay"}]}]}
     assert c.post("/api/state", json=root).json()["savedAt"] == 111

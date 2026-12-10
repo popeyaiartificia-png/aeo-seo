@@ -32,7 +32,7 @@
     try{
       const j = await (await fetch(be() + '/api/state')).json();
       const server = j.root, local = ROOT;
-      const useServer = realProjects(server) > 0 && (!realProjects(local) || (server.savedAt || 0) > (local?.savedAt || 0));
+      const useServer = realProjects(server) > 0 && (j.role === 'client' || !realProjects(local) || (server.savedAt || 0) > (local?.savedAt || 0)); // a client never sees a cached team copy
       if(useServer){
         ROOT = server; S = null;
         const ag = ROOT.agencies.find(a => a.id === ROOT.cur?.a) || ROOT.agencies[0];
