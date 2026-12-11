@@ -539,15 +539,18 @@ def healthz():
     return {"ok": True, "database": db.enabled()}
 
 # ---------------- app files ----------------
+# no-cache = the browser re-checks each load (a 304 when unchanged), so an update shows without a hard refresh
+FRESH = {"Cache-Control": "no-cache"}
+
 @app.get("/")
 def index():
-    return FileResponse(HERE / "index.html")
+    return FileResponse(HERE / "index.html", headers=FRESH)
 
 @app.get("/{name}")
 def asset(name: str):
     if name not in ASSETS:
         raise HTTPException(404)
-    return FileResponse(HERE / name)
+    return FileResponse(HERE / name, headers=FRESH)
 
 if __name__ == "__main__":
     import uvicorn

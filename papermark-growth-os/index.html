@@ -224,7 +224,7 @@ label.row{flex-wrap:nowrap!important;align-items:center}label.row>input[type=che
 
 
 
-<link rel="stylesheet" href="./portal.css">
+<link rel="stylesheet" href="./portal.css?v=black">
 </head><body><div id="root"></div><script>
 // ===================== CORE: utils, seed data, state =====================
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -6060,6 +6060,11 @@ function aivOverview(A,run){
   const prevRows=days?windowRuns(days,2*days).flatMap(selectRows):[];
   const m=aivMetrics(rows);
   const h2h=aivH2HAll(rows);
+  const ourK=ourHost();
+  const citedNotNamed=rows.filter(r=>r.citedBrands.includes(ourK)&&!r.mentioned.includes(ourK));
+  const cnnPages=[...new Set(citedNotNamed.flatMap(r=>r.citations.filter(u=>hostOf(u).endsWith(ourK))))];
+  const openGround=rows.filter(r=>!r.mentioned.length).length;
+  const avgPos=k=>{ const ms=rows.filter(r=>r.rank[k]); return ms.length?'#'+(Math.round(ms.reduce((a,r)=>a+r.rank[k],0)/ms.length*10)/10):'—'; };
   const delta=(now,prev)=>{ if(!prevRows.length||!rows.length) return ''; const d=Math.round(100*now/rows.length)-Math.round(100*prev/prevRows.length); return ` · ${d>=0?'+':''}${d} pts vs prior ${days} days`; };
   const sources=aivSources(rows);
   const seriesMode=S.ui.aivTrend==='citations'?'citations':'mentions';
@@ -6093,6 +6098,8 @@ function aivOverview(A,run){
         ['Prompt coverage',allPrompts?`${allPrompts} prompt${allPrompts===1?'':'s'} ready to track.`:'Add the questions your customers ask.','prompts','Manage prompts'],
         ['Competitive gaps',run?`${compare.length} prompt${compare.length===1?'':'s'} where only competitors appeared.`:'Collect answers to see which competitors appear.','results','Review answers'],
         ['Citation gaps',run?`Sources cited in answers that omit your brand: ${aivGaps({results:rows}).length}.`:'Source opportunities appear after tracking.','gaps','Review citation gaps'],
+        ['Cited but not named',run?(citedNotNamed.length?`${citedNotNamed.length} answer${citedNotNamed.length===1?'':'s'} use your page as a source without naming you. Put your brand name and key facts in plain text on: ${cnnPages.slice(0,3).map(u=>esc(u.replace(/^https?:\/\/(www\.)?/,''))).join(', ')}${cnnPages.length>3?' …':''}.`:'No answers cite your site without naming you.'):'Appears after tracking.','sources','See cited pages'],
+        ['Open ground',run?`${openGround} answer${openGround===1?'':'s'} name none of the tracked brands. Nobody owns these prompts yet, so they are the easiest to win.`:'Appears after tracking.','results','Review answers'],
       ].map(([title,copy,key,cta])=>`<article><strong>${title}</strong><p>${copy}</p>${aivTabButton(key,cta+' ↗','ghost')}</article>`).join('')}</div></section>
     <div class="insight-grid">
       <section class="card insight-panel"><header class="insight-heading"><h2>Visibility trend</h2><span>${history.length} observed runs</span></header>
@@ -6106,7 +6113,7 @@ function aivOverview(A,run){
     <div class="insight-grid">
       <section class="card insight-panel"><header class="insight-heading"><h2>Citation sources</h2><span>${sources.length} domains</span></header>${aivSourceTable(sources.slice(0,5))}<footer>${aivTabButton('sources','Explore citation sources ↗','ghost')}</footer></section>
       <section class="card insight-panel"><header class="insight-heading"><h2>Competitor analysis</h2></header>
-        ${rows.length&&S.competitors.length?`<div class="tbl"><table><thead><tr><th>Brand</th><th>Mention rate</th><th>Answers citing</th><th title="You vs this brand, per answer">Wins / ties / losses</th><th>Your win rate</th></tr></thead><tbody>${aivBrands().map(b=>{ const x=b.ours?null:aivH2H(rows,b.key); return `<tr><td><strong>${esc(b.label)}</strong></td><td>${aivPercent(rows.filter(row=>row.mentioned.includes(b.key)).length,rows.length)}</td><td>${rows.filter(row=>row.citedBrands.includes(b.key)).length}</td><td>${x?`${x.w} / ${x.t} / ${x.l}`:'—'}</td><td>${x?x.rate:'—'}</td></tr>`; }).join('')}</tbody></table></div>`:`<p class="insight-empty">${S.competitors.length?'Run tracking to compare brand mentions.':'Add competitors to compare who appears in AI answers.'}</p>`}
+        ${rows.length&&S.competitors.length?`<div class="tbl"><table><thead><tr><th>Brand</th><th>Mention rate</th><th>Answers citing</th><th title="Average position when named (1 = named first)">Avg position</th><th title="You vs this brand, per answer">Wins / ties / losses</th><th>Your win rate</th></tr></thead><tbody>${aivBrands().map(b=>{ const x=b.ours?null:aivH2H(rows,b.key); return `<tr><td><strong>${esc(b.label)}</strong></td><td>${aivPercent(rows.filter(row=>row.mentioned.includes(b.key)).length,rows.length)}</td><td>${rows.filter(row=>row.citedBrands.includes(b.key)).length}</td><td>${avgPos(b.key)}</td><td>${x?`${x.w} / ${x.t} / ${x.l}`:'—'}</td><td>${x?x.rate:'—'}</td></tr>`; }).join('')}</tbody></table></div>`:`<p class="insight-empty">${S.competitors.length?'Run tracking to compare brand mentions.':'Add competitors to compare who appears in AI answers.'}</p>`}
         <footer><button class="btn ghost" data-a="go" data-x="competitors">Manage competitors ↗</button></footer>
       </section>
     </div>
