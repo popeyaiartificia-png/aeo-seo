@@ -5,8 +5,7 @@
 (function(){
   const MERGE = {
     // core features (sidebar top, see portal.js PRIMARY)
-    hblog:     [['hblog', 'Posts & publishing'], ['studio90', '90-day plan & writer'], ['content', 'Content tasks'], ['contentqa', 'Content QA'], ['gqintel', 'Content intelligence'], ['svefacts', 'Brand facts']],
-    aivis:     [['aivis', 'Tracking'], ['aisearch', 'GEO strategy & tasks'], ['gqvis', 'Answer-engine benchmarks'], ['vmatrix', 'Share of model & simulator'], ['aeotools', 'AEO toolkit']],
+    hblog:     [['hblog', 'Posts & publishing'], ['aivblog', 'From AI questions'], ['studio90', '90-day plan & writer'], ['content', 'Content tasks'], ['contentqa', 'Content QA'], ['gqintel', 'Content intelligence'], ['svefacts', 'Brand facts']],
     keywords:  [['keywords', 'Keywords & ranks'], ['rktrack', 'Live Google ranks'], ['rkresearch', 'Research & clusters'], ['kwi', 'Keyword gaps']],
     technical: [['technical', 'Technical health'], ['gqaudit', 'Full site audit'], ['baudit', 'Before audit'], ['checklist', 'Page checklist'], ['images', 'Images'], ['vcwv', 'Speed budget'], ['rkindex', 'Index status']],
     tasks:     [['tasks', 'Tasks & board'], ['approvals', 'Approvals']],
@@ -23,6 +22,9 @@
     gqauto:    [['gqauto', 'Automation & alerts'], ['svealerts', 'Alert channels']],
     setup:     [['setup', 'Setup & connections'], ['datahub', 'Data uploads'], ['apikeys', 'API keys'], ['svegov', 'Governance & security'], ['activity', 'Activity log']],
   };
+  // AI visibility has its own section bar; its old pages open the section that replaced them.
+  const AIV_SUB = {aisearch: 'strategy', vmatrix: 'prompts', gqvis: 'settings', aeotools: 'readiness'};
+  if(typeof vBlogPipe === 'function') VIEWS.aivblog = vBlogPipe;
   const HOST = {}, ORIG = {};
   Object.entries(MERGE).forEach(([host, tabs]) => tabs.forEach(([id]) => { if(id !== host) HOST[id] = host; ORIG[id] = VIEWS[id]; }));
 
@@ -60,14 +62,15 @@
     const [hid, hl] = MERGE[host][0];
     for(const g of NAV){ const i = g[1].findIndex(e => HOST[e[0]] === host); if(i >= 0){ g[1][i] = [hid, hl, g[1][i][2]]; break; } }
   });
-  NAV.forEach(g => { g[1] = g[1].filter(e => !HOST[e[0]]); });
+  NAV.forEach(g => { g[1] = g[1].filter(e => !HOST[e[0]] && !AIV_SUB[e[0]]); });
   for(let k = NAV.length - 1; k >= 0; k--) if(!NAV[k][1].length) NAV.splice(k, 1);
-  if(typeof MF_MODS !== 'undefined') for(let k = MF_MODS.length - 1; k >= 0; k--) if(HOST[MF_MODS[k][0]]) MF_MODS.splice(k, 1);
+  if(typeof MF_MODS !== 'undefined') for(let k = MF_MODS.length - 1; k >= 0; k--) if(HOST[MF_MODS[k][0]] || AIV_SUB[MF_MODS[k][0]]) MF_MODS.splice(k, 1);
 
   // any route to an old page id opens the host page on that tab;
   // arriving at a host from another page (sidebar, dashboard card) opens its first tab
   const prev = render; let last = null;
   render = function(){
+    if(S && AIV_SUB[S.view]){ S.ui.aivTab = AIV_SUB[S.view]; S.view = 'aivis'; }
     if(S && HOST[S.view]){ mtab()[HOST[S.view]] = S.view; S.view = HOST[S.view]; }
     else if(S && MERGE[S.view] && last && S.view !== last) mtab()[S.view] = S.view;
     if(S) last = S.view;

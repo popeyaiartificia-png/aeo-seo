@@ -1940,7 +1940,8 @@ function vHome(){
     ['Implement + verify on live site', done.length>0, 'tasks'],
     ['Turn on Autopilot and get the report', S.runs.length>0, 'home'] ];
   const r = S.runs[0], health = projectHealth();
-  const p0 = open.filter(i=>i.prio==='P0').length, p1 = open.filter(i=>i.prio==='P1').length;
+  const PRC={P0:'var(--bad)',P1:'#E8590C',P2:'var(--warn)',P3:'var(--ink3)'}, prio=['P0','P1','P2','P3'].map(p=>[p,open.filter(i=>i.prio===p).length]);
+  const share=(a,b)=>b?Math.round(100*a/b):0, apPct=share(appr.length,open.length), donePct=share(done.length,S.items.length);
   const stat = (label, value, note, extra='') => `<div class="ov-stat"><span class="ov-stat-l">${label}</span><span class="ov-stat-v">${value}</span>${extra}<span class="ov-stat-n">${note}</span></div>`;
   const studios = [['onpage','page','On-Page Intel','Headings, meta, competitors, keyword gaps'],['checklist','list','Page Checklist','All pages, page-type checks, auto tasks'],['content','pen','Content Studio','Brief → write → schema → publish'],['technical','tool','Technical SEO','Error inbox with 8-step chain'],['backlinks','link','Backlinks','Excel grid, competitor gap, paid approvals'],['linkintel','graph','Link Intel','Orphans, opportunities, link graph'],['keywords','key','Keywords & Ranks','Drops, striking distance, AIO'],['social','social','Social / GMB / Ads','Posts, review replies, ad fixes']];
   return `${gate()}
@@ -1948,11 +1949,12 @@ function vHome(){
   <div class="ov">
   <section class="ov-stats" aria-label="Project at a glance">
     ${stat('Project health', `${health}<small>/100</small>`, 'Weighted page checks minus open issues', `<span class="ov-meter" role="meter" aria-label="Project health" aria-valuenow="${health}" aria-valuemin="0" aria-valuemax="100"><i style="width:${health}%"></i></span>`)}
-    ${stat('Open tasks', open.length, `${p0} P0 · ${p1} P1`)}
-    ${stat('Awaiting approval', appr.length, 'Human sign-off needed')}
-    ${stat('Closed & verified', done.length, 'Re-checked on live site')}
+    ${stat('Open tasks', open.length, prio.map(([p,n])=>`${n} ${p}`).join(' · '), `<span class="ov-split" role="img" aria-label="Open tasks by priority: ${prio.map(([p,n])=>p+' '+n).join(', ')}">${prio.map(([p,n])=>n?`<i style="flex:${n};background:${PRC[p]}" title="${p}: ${n}"></i>`:'').join('')}</span>`)}
+    ${stat('Awaiting approval', appr.length, `${apPct}% of open work · human sign-off`, `<span class="ov-meter warn" role="meter" aria-label="Share of open work awaiting approval" aria-valuenow="${apPct}" aria-valuemin="0" aria-valuemax="100"><i style="width:${apPct}%"></i></span>`)}
+    ${stat('Closed & verified', done.length, `${donePct}% of ${S.items.length} tasks · re-checked live`, `<span class="ov-meter" role="meter" aria-label="Share of tasks closed" aria-valuenow="${donePct}" aria-valuemin="0" aria-valuemax="100"><i style="width:${donePct}%"></i></span>`)}
   </section>
   <!-- home-capabilities -->
+  <!-- home-insights -->
   <div class="ov-grid">
     <div class="ov-col">
       ${ovPanel('Needs approval', appr.length, ovLink('approvals','All approvals'), ovRows(appr.slice(0,5),'No approvals pending.'))}
@@ -5271,9 +5273,15 @@ function digestCard(compact){ const D=S.digest||{}; const day=new Date().toISOSt
   const tiles=[[t.new.length,'New today','bad'],[t.fixed.length,'Fixed today','ok'],[open.length,'Open',''],[open.filter(i=>i.sev==='P1').length,'Urgent (P1)','bad'],[open.filter(i=>i.status==='tasks').length,'Being fixed','ai']];
   const live=tlS().files.length||tlS().sync.at||(S.pages||[]).length;
   if(!tiles.some(x=>x[0])) return `<div class="card td-card td-clear"><span class="td-ok${live?'':' warn'}">${live?'✓':'!'}</span><div class="col" style="gap:4px;flex:1"><span class="jr-eyebrow">Today</span><b>${live?'All clear — nothing needs attention':'Daily checks are not running yet'}</b><span class="faint">${live?'No new or open issues for '+esc(S.project.name)+'.':'Connect tools or upload exports and new issues will appear here every day.'}</span></div><button class="btn" data-a="go" data-x="issues">Issues & Fixes →</button></div>`;
-  return `<div class="card col td-card"><div class="row" style="justify-content:space-between;flex-wrap:wrap;gap:6px"><div class="col" style="gap:4px"><span class="jr-eyebrow">Today</span><b class="td-h">Issues for ${esc(S.project.name)}</b></div><button class="btn" data-a="go" data-x="issues">Issues & Fixes →</button></div>
-   <div class="td-tiles">${tiles.map(([n,l,c])=>`<div class="td-tile ${c}${n?' on':''}"><b>${n}</b><span>${l}</span></div>`).join('')}</div>
-   ${Object.keys(by).length?`<div class="row" style="gap:8px;flex-wrap:wrap">${Object.entries(by).map(([k,n])=>`<button class="pill td-pill" data-a="isFilter" data-x="${k}">${ISSUE_CATS[k].ic} ${esc(ISSUE_CATS[k].n)} · ${n}</button>`).join('')}</div>`:''}
+  const sev=[['P1','Urgent','var(--bad)'],['P2','Medium','var(--warn)'],['P3','Low','var(--ink3)']].map(([k,l,c])=>[k,l,c,open.filter(i=>i.sev===k).length]);
+  const fixing=open.filter(i=>i.status==='tasks').length, cats=Object.entries(by).sort((a,b)=>b[1]-a[1]), cmax=cats[0]?.[1]||1;
+  return `<div class="card td2"><header class="td2-h"><div><span class="jr-eyebrow">Today</span><b class="td-h">Issues for ${esc(S.project.name)}</b></div><button class="btn sm" data-a="go" data-x="issues">Issues & Fixes →</button></header>
+   <div class="td2-body"><div class="td2-sum">
+     <div class="td2-top"><div class="td2-total"><b>${open.length}</b><span>open issues</span></div>
+      <dl class="td2-kv"><div><dt>New today</dt><dd class="${t.new.length?'bad':''}">${t.new.length?'+':''}${t.new.length}</dd></div><div><dt>Fixed today</dt><dd class="${t.fixed.length?'ok':''}">${t.fixed.length}</dd></div><div><dt>Being fixed</dt><dd>${fixing}</dd></div></dl></div>
+     <div class="td2-bar" role="img" aria-label="Open issues by severity: ${sev.map(([k,l,c,n])=>l+' '+n).join(', ')}">${sev.map(([k,l,c,n])=>n?`<i style="flex:${n};background:${c}" title="${l} (${k}): ${n}"></i>`:'').join('')}</div>
+     <ul class="td2-leg">${sev.map(([k,l,c,n])=>`<li><i style="background:${c}" aria-hidden="true"></i>${l}<span>${k}</span><b>${n}</b></li>`).join('')}</ul></div>
+    ${cats.length?`<div class="td2-cats"><span class="td2-sub">By type</span>${cats.slice(0,6).map(([k,n])=>`<button class="td2-cat" data-a="isFilter" data-x="${k}"><span>${esc(ISSUE_CATS[k]?.n||k)}</span><span class="t" aria-hidden="true"><i style="width:${Math.max(4,100*n/cmax)}%"></i></span><b>${n}</b></button>`).join('')}</div>`:''}</div>
    ${!compact&&t.new.length?`<div class="col" style="gap:6px">${t.new.slice(0,6).map(id=>L.find(i=>i.id===id)).filter(Boolean).map(i=>`<a href="#" data-a="isOpen" data-x="${i.id}" style="font-size:14px;color:inherit">${ISSUE_CATS[i.cat].ic} <span class="pill ${SEVC[i.sev]}">${i.sev}</span> ${esc(i.title)}</a>`).join('')}</div>`:''}</div>`; }
 function cwCard(){ const L=issList().filter(i=>['comp_content','comp_links','comp_kw'].includes(i.cat)&&i.status!=='ignored'); const by={}; L.forEach(i=>{ const d=i.comp||'?'; by[d]=by[d]||{content:0,links:0,kw:0,items:[]}; const n=(i.rows||[]).length; if(i.cat==='comp_content') by[d].content+=n; if(i.cat==='comp_links' && !/^comp_links:gap/.test(i.key)) by[d].links+=n; if(i.cat==='comp_kw') by[d].kw+=n; by[d].items.push(i); });
   const comps=(S.competitors||[]).map(c=>hostOf(c.domain)); Object.keys(by).forEach(d=>{ if(!comps.includes(d)) comps.push(d); }); const msg=`Check my competitors' new blogs, backlinks and keywords for ${cbProjHost()} for Papermark`; const last=S.compStrat?.[0];
@@ -6067,8 +6075,9 @@ function aivSources(rows){
   return [...domains.values()].sort((a,b)=>b.count-a.count||a.domain.localeCompare(b.domain));
 }
 function aivSourceTable(sources){
-  return sources.length?`<div class="tbl"><table><thead><tr><th>Domain</th><th>Occurrences</th><th>Pages</th><th>AI models</th><th>Example prompt</th></tr></thead><tbody>${sources.map(s=>`<tr><td><a href="${esc([...s.pages][0])}" target="_blank" rel="noopener noreferrer">${esc(s.domain)} ↗</a></td><td>${s.count}</td><td>${s.pages.size}</td><td>${esc([...s.model].join(', '))}</td><td>${esc(s.prompt)}</td></tr>`).join('')}</tbody></table></div>`:'<p class="insight-empty">No citation URLs recorded for this run.</p>';
+  return sources.length?`<table class="av-table"><colgroup><col style="width:28%"><col style="width:11%"><col style="width:9%"><col style="width:18%"><col></colgroup><thead><tr><th>Domain</th><th class="num">Citations</th><th class="num">Pages</th><th>Engines</th><th>Example prompt</th></tr></thead><tbody>${sources.map(s=>`<tr><td><a href="${esc([...s.pages][0])}" target="_blank" rel="noopener noreferrer"><b>${esc(s.domain)}</b> ↗</a></td><td class="num">${s.count}</td><td class="num">${s.pages.size}</td><td>${esc([...s.model].join(', '))}</td><td class="av-dim">${esc(s.prompt)}</td></tr>`).join('')}</tbody></table>`:'<div class="av-empty"><b>No citations in this run</b>Engines that answer from memory (like Claude here) return no source links. Add Perplexity or a Claude web check in Settings to see sources.</div>';
 }
+const aivSourceType=d=>/reddit|quora|youtube|linkedin|medium|wikipedia/.test(d)?'Community':/indiamart|tradeindia|justdial|g2|clutch|yelp|directory|goodfirms|capterra/.test(d)?'Directory':'Publisher';
 // Head-to-head per answer: win = we rank ahead of the competitor (or only we appear), loss = the reverse, tie = neither appears.
 function aivH2H(rows,comp){ const our=ourHost(); let w=0,t=0,l=0; rows.forEach(r=>{ const o=r.rank[our], k=r.rank[comp]; if(!o&&!k) t++; else if(o&&(!k||o<k)) w++; else l++; }); return {w,t,l,rate:aivPercent(w,w+t+l)}; }
 function aivH2HAll(rows){ return aivBrands().filter(b=>!b.ours).map(b=>aivH2H(rows,b.key)).reduce((a,x)=>({w:a.w+x.w,t:a.t+x.t,l:a.l+x.l}),{w:0,t:0,l:0}); }
@@ -6083,66 +6092,69 @@ function aivOverview(A,run){
   const selectRows=r=>r.results.filter(row=>!model||row.prov===model);
   const rows=scope.flatMap(selectRows);
   const prevRows=days?windowRuns(days,2*days).flatMap(selectRows):[];
-  const m=aivMetrics(rows);
-  const h2h=aivH2HAll(rows);
-  const ourK=ourHost();
-  const citedNotNamed=rows.filter(r=>r.citedBrands.includes(ourK)&&!r.mentioned.includes(ourK));
-  const cnnPages=[...new Set(citedNotNamed.flatMap(r=>r.citations.filter(u=>hostOf(u).endsWith(ourK))))];
-  const openGround=rows.filter(r=>!r.mentioned.length).length;
-  const avgPos=k=>{ const ms=rows.filter(r=>r.rank[k]); return ms.length?'#'+(Math.round(ms.reduce((a,r)=>a+r.rank[k],0)/ms.length*10)/10):'—'; };
-  const delta=(now,prev)=>{ if(!prevRows.length||!rows.length) return ''; const d=Math.round(100*now/rows.length)-Math.round(100*prev/prevRows.length); return ` · ${d>=0?'+':''}${d} pts vs prior ${days} days`; };
-  const sources=aivSources(rows);
+  const our=ourHost(), n=rows.length, name=esc(S.project.name);
+  const m=aivMetrics(rows), h2h=aivH2HAll(rows), comps=aivBrands().filter(b=>!b.ours);
+  const named=m.hits, rivalOnly=rows.filter(r=>!r.mentioned.includes(our)&&r.mentioned.length).length, open=n-named-rivalOnly;
+  const citedNotNamed=rows.filter(r=>r.citedBrands.includes(our)&&!r.mentioned.includes(our)).length;
+  const pct=(a,b)=>b?Math.round(100*a/b):0;
+  const filters=`<div class="av-filters">
+      <label>Period <select data-ch="aivOverviewUi" data-k="aivDays" ${!A.runs.length?'disabled':''}>${[['','One run'],['7','Last 7 days'],['30','Last 30 days'],['90','Last 90 days']].map(([v,l])=>opt(v,l,S.ui.aivDays||'')).join('')}</select></label>
+      <label>Run <select data-ch="aivOverviewUi" data-k="aivOverviewRun" ${!A.runs.length||days?'disabled':''}>${A.runs.length?[opt('','Latest',S.ui.aivOverviewRun||''),...A.runs.slice(1).map(r=>opt(r.id,fmtT(r.at),S.ui.aivOverviewRun))].join(''):'<option>No runs yet</option>'}</select></label>
+      <label>Engine <select data-ch="aivOverviewUi" data-k="aivOverviewModel" ${!models.length?'disabled':''}>${opt('','All engines',model)}${models.map(key=>opt(key,aivModelName(key),model)).join('')}</select></label>
+    </div>`;
+  if(!run){ const active=A.prompts.filter(p=>p.active).length, eng=A.settings.providers.filter(p=>p!=='claudeweb').length;
+    return `<section class="av-card av-hero"><span class="av-eyebrow">No answers collected yet</span>
+      <p class="av-thesis">Find out whether AI assistants recommend ${name}.</p>
+      <ol class="av-start">
+        <li class="${active?'done':''}"><b>Add the questions your buyers ask</b><span>${active?`${active} prompts ready`:'Write them, import a file or generate them'}</span><button class="av-link" data-a="aivTab" data-x="prompts">Open prompts →</button></li>
+        <li class="${eng?'done':''}"><b>Choose the AI engines to ask</b><span>${eng?A.settings.providers.filter(p=>p!=='claudeweb').map(aivModelName).join(', '):'None selected'}</span><button class="av-link" data-a="aivTab" data-x="settings">Open settings →</button></li>
+        <li><b>Run tracking</b><span>Every prompt goes to every engine. Results show here.</span></li>
+      </ol></section>`; }
+  const prevM=aivMetrics(prevRows);
+  const delta=prevRows.length&&n?pct(named,n)-pct(prevM.hits,prevRows.length):null;
+  const kpis=[
+    ['Mention rate',pct(named,n)+'%',`${named} of ${n} answers`,delta],
+    ['Cite your site',pct(m.cited,n)+'%',`${m.cited} answers link to ${esc(our)}`],
+    ['Share of voice',m.mentions?pct(named,m.mentions)+'%':'—','of all tracked brand mentions'],
+    ['Head-to-head',comps.length?aivPercent(h2h.w,h2h.w+h2h.t+h2h.l):'—',comps.length?`${h2h.w} won · ${h2h.l} lost vs competitors`:'Add competitors in Settings'],
+  ];
+  const fails=days?0:(run.errors||[]).length;
+  const hero=`<section class="av-card av-hero">
+      <div class="av-hero-top"><span class="av-eyebrow">${days?`Last ${days} days`:`Run of ${esc(fmtT(run.at))}`} · ${esc(market)} · ${esc((model?[model]:models).map(aivModelName).join(', '))}</span>${fails?`<span class="av-tag miss" title="${esc([...new Set(run.errors)].slice(0,3).join(' · '))}">${fails} request${fails===1?'':'s'} failed: results are partial</span>`:''}</div>
+      <p class="av-thesis">AI assistants named ${name} in <b>${named} of ${n}</b> answers.</p>
+      <div class="av-ribbon" role="img" aria-label="${named} answers name you, ${rivalOnly} name only competitors, ${open} name no tracked brand">${named?`<i class="you" style="width:${100*named/n}%"></i>`:''}${rivalOnly?`<i class="rival" style="width:${100*rivalOnly/n}%"></i>`:''}${open?`<i class="open" style="width:${100*open/n}%"></i>`:''}</div>
+      <div class="av-legend"><span><i class="you"></i>Names you <b>${named}</b></span><span><i class="rival"></i>Names only competitors <b>${rivalOnly}</b></span><span><i class="open"></i>Names no tracked brand <b>${open}</b></span></div>
+      <div class="av-kpis">${kpis.map(([l,v,s,d])=>`<div><span class="av-eyebrow">${l}</span><strong>${v}</strong><small>${s}${d!=null?` <em class="${d>=0?'up':'down'}">${d>=0?'+':''}${d} pts vs previous ${days} days</em>`:''}</small></div>`).join('')}</div>
+    </section>`;
+  const lost=aivMissing({results:rows}).length, gaps=aivGaps({results:rows}).length;
+  const next=[
+    [lost,'Prompts you lose to competitors','A competitor is named and you are not. Write the page that answers these directly.','answers|lost','See prompts'],
+    [open,'Answers with no brand named','Nobody owns these prompts yet, so they are the easiest to win.','answers|open','See answers'],
+    [gaps,'Sources to get listed on','Sites AI cites in answers that leave you out. Get mentioned there.','sources|gaps','See sources'],
+    [citedNotNamed,'Cited but not named','AI uses your page as a source but credits no one. Put your brand name and key facts in plain text on those pages.','sources|all','See pages'],
+  ].sort((a,b)=>(b[0]>0)-(a[0]>0));
+  const nextCard=`<section class="av-card"><header><h2>What to do next</h2></header><div class="av-list">${next.map(([c,t,d,go,cta])=>`<div class="av-row"><span class="n ${c?'':'zero'}">${c}</span><div><b>${t}</b><p>${d}</p></div>${c?`<button class="av-link" data-a="aivGo" data-x="${go}">${cta} →</button>`:'<span class="av-tag ok">Clear</span>'}</div>`).join('')}</div></section>`;
+  const engines=models.filter(k=>!model||k===model).map(k=>{ const a=rows.filter(r=>r.prov===k), x=aivMetrics(a), p=pct(x.hits,a.length);
+    return `<div class="av-bar"><span><b>${esc(aivModelName(k))}</b><small>${a.length} answers · cites you ${pct(x.cited,a.length)}%</small></span><span class="track"><i style="width:${p}%"></i></span><span class="v">${p}%</span></div>`; }).join('');
+  const engCard=`<section class="av-card"><header><div><h2>By AI engine</h2><p>Share of each engine’s answers that name you.</p></div></header><div class="av-bars">${engines}</div></section>`;
   const seriesMode=S.ui.aivTrend==='citations'?'citations':'mentions';
   const history=A.runs.slice(Math.max(0,A.runs.indexOf(run))).filter(r=>r.country===market&&selectRows(r).length).slice(0,12).reverse();
-  const trend=history.map(r=>{ const data=selectRows(r); const h=aivMetrics(data); return Math.round(100*(seriesMode==='citations'?h.cited:h.hits)/data.length); });
-  const compare=aivMissing({results:rows});
-  const allPrompts=A.prompts.filter(p=>p.active).length;
-  const modelsTable=models.filter(key=>!model||key===model).map(key=>{
-    const answers=rows.filter(row=>row.prov===key);
-    const n=aivMetrics(answers);
-    return `<tr><td><strong>${esc(aivModelName(key))}</strong></td><td>${answers.length}</td><td>${aivPercent(n.hits,answers.length)}</td><td>${aivPercent(n.cited,answers.length)}</td></tr>`;
-  }).join('');
-  const metrics=[
-    ['Answers collected',run?rows.length:'—',run?'Responses in this selection':'Run tracking to collect data','message'],
-    ['Share of voice',aivPercent(m.hits,m.mentions),'Share of tracked brand mentions','chart'],
-    ['Brand mention rate',aivPercent(m.hits,rows.length),run?`${m.hits} of ${rows.length} answers${delta(m.hits,aivMetrics(prevRows).hits)}`:'Your brand in collected answers','spark'],
-    ['Head-to-head win rate',S.competitors.length?aivPercent(h2h.w,h2h.w+h2h.t+h2h.l):'—',S.competitors.length?`${h2h.w} wins · ${h2h.t} ties · ${h2h.l} losses`:'Add competitors to compare','team'],
-    ['Owned citation rate',aivPercent(m.cited,rows.length),run?`${m.cited} of ${rows.length} cite your site`:'Answers citing your website','link'],
-    ['Prompts observed',run?m.prompts:'—',`${allPrompts} active prompt${allPrompts===1?'':'s'} in project`,'layers'],
-  ];
-  return `<div class="insight-filters row">
-      <label class="insight-filter">Period <select data-ch="aivOverviewUi" data-k="aivDays" ${!A.runs.length?'disabled':''}>${[['','One run'],['7','Last 7 days'],['30','Last 30 days'],['90','Last 90 days']].map(([v,l])=>opt(v,l,S.ui.aivDays||'')).join('')}</select></label>
-      <label class="insight-filter">Analysis run <select data-ch="aivOverviewUi" data-k="aivOverviewRun" ${!A.runs.length||days?'disabled':''}>${A.runs.length?[opt('','Latest run',S.ui.aivOverviewRun||''),...A.runs.slice(1).map(r=>opt(r.id,fmtT(r.at),S.ui.aivOverviewRun))].join(''):'<option>No runs yet</option>'}</select></label>
-      <label class="insight-filter">AI model <select data-ch="aivOverviewUi" data-k="aivOverviewModel" ${!models.length?'disabled':''}>${opt('','All models',model)}${models.map(key=>opt(key,aivModelName(key),model)).join('')}</select></label>
-      <span class="insight-market">${esc(market)}</span>
-    </div>
-    <section class="card insight-snapshot"><header class="insight-heading"><h2>Performance snapshot</h2><span>${run?esc(fmtT(run.at)):'Awaiting first run'}</span></header>
-      <div class="insight-metrics">${metrics.map(([label,value,note,icon])=>`<div class="card insight-metric"><div><span class="nav-glyph" aria-hidden="true">${window.gqIcon?.(icon)||ico('chart')}</span>${label}</div><strong>${value}</strong><small>${note}</small></div>`).join('')}</div></section>
-    <section class="card insight-action"><header class="insight-heading"><h2>Insights &amp; next actions</h2></header>
-      <div class="insight-links">${[
-        ['Prompt coverage',allPrompts?`${allPrompts} prompt${allPrompts===1?'':'s'} ready to track.`:'Add the questions your customers ask.','prompts','Manage prompts'],
-        ['Competitive gaps',run?`${compare.length} prompt${compare.length===1?'':'s'} where only competitors appeared.`:'Collect answers to see which competitors appear.','results','Review answers'],
-        ['Citation gaps',run?`Sources cited in answers that omit your brand: ${aivGaps({results:rows}).length}.`:'Source opportunities appear after tracking.','gaps','Review citation gaps'],
-        ['Cited but not named',run?(citedNotNamed.length?`${citedNotNamed.length} answer${citedNotNamed.length===1?'':'s'} use your page as a source without naming you. Put your brand name and key facts in plain text on: ${cnnPages.slice(0,3).map(u=>esc(u.replace(/^https?:\/\/(www\.)?/,''))).join(', ')}${cnnPages.length>3?' …':''}.`:'No answers cite your site without naming you.'):'Appears after tracking.','sources','See cited pages'],
-        ['Open ground',run?`${openGround} answer${openGround===1?'':'s'} name none of the tracked brands. Nobody owns these prompts yet, so they are the easiest to win.`:'Appears after tracking.','results','Review answers'],
-      ].map(([title,copy,key,cta])=>`<article><strong>${title}</strong><p>${copy}</p>${aivTabButton(key,cta+' ↗','ghost')}</article>`).join('')}</div></section>
-    <div class="insight-grid">
-      <section class="card insight-panel"><header class="insight-heading"><h2>Visibility trend</h2><span>${history.length} observed runs</span></header>
-        <div class="row insight-tabs" role="group" aria-label="Trend metric">${[['mentions','Brand mentions'],['citations','Owned citations']].map(([key,label])=>`<button class="tab ${seriesMode===key?'on':''}" data-a="ui" data-k="aivTrend" data-x="${key}" aria-pressed="${seriesMode===key}">${label}</button>`).join('')}</div>
-        ${trend.length>1?lineChart(history.map(r=>new Date(r.at).toLocaleDateString('en-IN',{day:'numeric',month:'short'})),[{name:seriesMode==='mentions'?'Brand mention rate':'Owned citation rate',color:'var(--accent)',vals:trend}],{width:640,h:180,max:100,unit:'%',label:'AI visibility rate by run'}):'<p class="insight-empty">Collect at least two runs in this market to see a trend.</p>'}
-      </section>
-      <section class="card insight-panel"><header class="insight-heading"><h2>AI model performance</h2></header>
-        ${modelsTable?`<div class="tbl"><table><thead><tr><th>Model</th><th>Answers</th><th>Mention rate</th><th>Owned citation rate</th></tr></thead><tbody>${modelsTable}</tbody></table></div>`:'<p class="insight-empty">Model performance appears after the first run.</p>'}
-      </section>
-    </div>
-    <div class="insight-grid">
-      <section class="card insight-panel"><header class="insight-heading"><h2>Citation sources</h2><span>${sources.length} domains</span></header>${aivSourceTable(sources.slice(0,5))}<footer>${aivTabButton('sources','Explore citation sources ↗','ghost')}</footer></section>
-      <section class="card insight-panel"><header class="insight-heading"><h2>Competitor analysis</h2></header>
-        ${rows.length&&S.competitors.length?`<div class="tbl"><table><thead><tr><th>Brand</th><th>Mention rate</th><th>Answers citing</th><th title="Average position when named (1 = named first)">Avg position</th><th title="You vs this brand, per answer">Wins / ties / losses</th><th>Your win rate</th></tr></thead><tbody>${aivBrands().map(b=>{ const x=b.ours?null:aivH2H(rows,b.key); return `<tr><td><strong>${esc(b.label)}</strong></td><td>${aivPercent(rows.filter(row=>row.mentioned.includes(b.key)).length,rows.length)}</td><td>${rows.filter(row=>row.citedBrands.includes(b.key)).length}</td><td>${avgPos(b.key)}</td><td>${x?`${x.w} / ${x.t} / ${x.l}`:'—'}</td><td>${x?x.rate:'—'}</td></tr>`; }).join('')}</tbody></table></div>`:`<p class="insight-empty">${S.competitors.length?'Run tracking to compare brand mentions.':'Add competitors to compare who appears in AI answers.'}</p>`}
-        <footer><button class="btn ghost" data-a="go" data-x="competitors">Manage competitors ↗</button></footer>
-      </section>
-    </div>
-    <section class="card insight-action"><header class="insight-heading"><h2>Evidence &amp; activity</h2></header><div class="insight-footer">${aivTabButton('results','Prompt answers')}${aivTabButton('sources','Cited pages')}${aivTabButton('history','Run history')}${aivTabButton('reports','Reports')}</div></section>`;
+  const trend=history.map(r=>{ const d=selectRows(r), h=aivMetrics(d); return pct(seriesMode==='citations'?h.cited:h.hits,d.length); });
+  const trendCard=`<section class="av-card"><header><div><h2>Trend</h2><p>${history.length} run${history.length===1?'':'s'} in ${esc(market)}. AI answers vary from run to run, so read the direction, not one point.</p></div><div class="av-seg" role="group" aria-label="Trend metric">${[['mentions','Mentions'],['citations','Citations']].map(([k,l])=>`<button class="${seriesMode===k?'on':''}" data-a="ui" data-k="aivTrend" data-x="${k}" aria-pressed="${seriesMode===k}">${l}</button>`).join('')}</div></header>
+    ${trend.length>1?lineChart(history.map(r=>new Date(r.at).toLocaleDateString('en-IN',{day:'numeric',month:'short'})),[{name:seriesMode==='mentions'?'Mention rate':'Citation rate',color:'var(--accent)',vals:trend}],{width:640,h:180,max:100,unit:'%',label:'AI visibility by run'}):'<div class="av-empty"><b>One run so far</b>The trend appears after the next run.</div>'}</section>`;
+  const stages=['Awareness','Consideration','Comparison','Decision'];
+  const stageOfQ=q=>{ const s=String(q||'').toLowerCase(); return /\bvs\b|compare|alternative|better/.test(s)?'Comparison':/price|cost|book|near me|quote|buy|hire/.test(s)?'Decision':/best|top|review|provider|compan|agenc|who /.test(s)?'Consideration':'Awareness'; };
+  const cols=models.filter(k=>!model||k===model);
+  const heat=`<section class="av-card"><header><div><h2>Buyer journey</h2><p>Mention rate by question stage and engine. Empty cells had no questions at that stage.</p></div></header>
+    <div class="av-heat" style="--cols:${cols.length}"><div class="r"><span></span>${cols.map(k=>`<span class="h">${esc(aivModelName(k))}</span>`).join('')}</div>
+    ${stages.map(st=>`<div class="r"><span class="l">${st}</span>${cols.map(k=>{ const a=rows.filter(r=>r.prov===k&&stageOfQ(r.q)===st); if(!a.length) return '<span class="c na">—</span>'; const p=pct(a.filter(r=>r.mentioned.includes(our)).length,a.length); return `<span class="c ${p>=55?'hi':''}" style="--p:${Math.max(p,4)}" title="${st} · ${esc(aivModelName(k))}: ${p}% of ${a.length} answers">${p}%</span>`; }).join('')}</div>`).join('')}</div></section>`;
+  const avgPos=k=>{ const ms=rows.filter(r=>r.rank[k]); return ms.length?'#'+(Math.round(ms.reduce((a,r)=>a+r.rank[k],0)/ms.length*10)/10):'—'; };
+  const brandRows=aivBrands().map(b=>({b,rate:pct(rows.filter(r=>r.mentioned.includes(b.key)).length,n),x:b.ours?null:aivH2H(rows,b.key)})).sort((a,b)=>b.rate-a.rate);
+  const compCard=`<section class="av-card"><header><div><h2>You and your competitors</h2><p>How often each brand is named, and who comes first when both are.</p></div><button class="av-link" data-a="aivTab" data-x="settings">Edit competitors →</button></header>
+    ${comps.length?`<table class="av-table"><colgroup><col style="width:30%"><col><col style="width:16%"><col style="width:20%"></colgroup><thead><tr><th>Brand</th><th>Mention rate</th><th class="num" title="Average position when named; 1 = named first">Avg position</th><th class="num">You won / lost</th></tr></thead><tbody>
+      ${brandRows.map(({b,rate,x})=>`<tr class="${b.ours?'me':''}"><td><b>${esc(b.label)}</b>${b.ours?' <span class="av-tag you">You</span>':''}</td><td><div class="av-bar mini"><span class="track"><i class="${b.ours?'':'rival'}" style="width:${rate}%"></i></span><span class="v">${rate}%</span></div></td><td class="num">${avgPos(b.key)}</td><td class="num">${x?`${x.w} / ${x.l}`:'—'}</td></tr>`).join('')}</tbody></table>`
+      :`<div class="av-empty"><b>No competitors yet</b>Add the brands you lose deals to, and this compares you with them in every answer.</div>`}</section>`;
+  return `${filters}${hero}<div class="av-grid">${nextCard}${engCard}</div><div class="av-grid">${trendCard}${heat}</div>${compCard}`;
 }
 function aivSelectedRun(A){ return A.runs.find(r=>r.id===S.ui.aivOverviewRun)||A.runs[0]; }
 function aivSelectedRows(run){
@@ -6207,19 +6219,17 @@ function aivFixToIssue(f){ const L=issList(), key='aivfix:'+f.title; if(L.some(i
   L.unshift({id:'ISS-'+(++S.seq),key,cat:'content',title:`AI visibility fix: ${f.title}`,sev:(f.priority||9)<=3?'P1':'P2',src:'AI strategy · Fix pack',rows:[{page:f.page,asset:f.asset,prompts:(f.prompts||[]).join(' | '),why:f.why,draft:f.draft}],status:'new',first:nowIso(),last:nowIso(),chat:[],tasks:[],log:[]}); return 1; }
 function aivStrategy(A){ const run=aivSelectedRun(A), busy=S.ui.aivPlayBusy;
   const I=aivIdentity();
-  const who=`<section class="card col" style="gap:8px;margin-bottom:10px"><header class="insight-heading"><h2>What the AI receives</h2><span>${esc(I.domain)} · ${esc(I.country)}</span></header>
-    <p class="faint" style="font-size:12.5px;margin:0">Every prompt on this page is filled from these fields. Check them before you run anything; change them here or in Project setup.</p>
+  const who=`<section class="av-card"><header><div><h2>What the AI is told about you</h2><p>Every step below starts from these details. Check them before you run anything.</p></div><span class="av-mono">${esc(I.domain)} · ${esc(I.country)}</span></header>
     <div class="fields"><label class="f">Brand name<input type="text" id="aivIdName" value="${esc(I.name)}" placeholder="Business name as customers say it"></label>
     <label class="f">Industry<input type="text" id="aivIdInd" value="${esc(I.industry)}" placeholder="e.g. AI automation agency"></label></div>
     <label class="f">Services (comma separated)<textarea id="aivIdSvc" rows="2" placeholder="What you sell, in the words buyers use">${esc(I.services)}</textarea></label>
-    <div class="row" style="gap:6px"><button class="btn pri" data-a="aivIdSave">Save</button></div></section>`;
-  return who+`<section class="card col" style="gap:10px"><header class="insight-heading"><h2>AI strategy</h2><span>${run?'Latest run '+fmtT(run.at)+' · '+run.stats.answers+' answers':'No tracking run yet'}</span></header>
-    <p class="faint" style="font-size:12.5px;margin:0">Run them in order: <b>1</b> builds what you test, <b>2</b> explains the results, <b>3</b> turns lost prompts into fixes. The numbers come from your recorded AI answers; the AI only interprets them.</p>
-    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px">${AIV_PLAYS.map(([k,t,skill,d,out,needRun],i)=>{ const p=A.play?.[k];
-      return `<div class="card flat col" style="gap:6px;padding:12px"><b style="font-size:14px">${i+1}. ${t}</b><span style="font-size:12.5px">${d}</span><span class="faint" style="font-size:11.5px">You get: ${out} · method: ${skill}</span>
-        <div class="row" style="gap:6px;margin-top:auto"><button class="btn ai" data-a="aivPlay" data-x="${k}" ${busy||(needRun&&!run)?'disabled':''}>${busy===k?'⏳ Working…':p?'↻ Run again':'✨ Run'}</button>${p?`<button class="btn ghost" data-a="ui" data-k="aivPlayOpen" data-x="${k}">View (${fmtT(p.at)})</button>`:''}</div>
-        ${needRun&&!run?'<span class="faint" style="font-size:11.5px">Needs a tracking run first.</span>':''}</div>`; }).join('')}</div></section>
-    ${S.ui.aivPlayOpen&&A.play?.[S.ui.aivPlayOpen]?`<section class="card col" style="gap:4px;margin-top:10px"><header class="insight-heading"><h2>${esc(AIV_PLAYS.find(x=>x[0]===S.ui.aivPlayOpen)[1])}</h2></header>${aivPlayResult(S.ui.aivPlayOpen,A.play[S.ui.aivPlayOpen])}</section>`:''}`; }
+    <div class="av-foot"><button class="btn pri" data-a="aivIdSave">Save details</button></div></section>`;
+  const plays=`<section class="av-card"><header><div><h2>Plan</h2><p>Run the steps in order. Each one reads your recorded answers; the AI explains them and writes the work.</p></div><span class="av-mono">${run?'Uses the run of '+esc(fmtT(run.at)):'No tracking run yet'}</span></header>
+    <ol class="av-plays">${AIV_PLAYS.map(([k,t,skill,d,out,needRun],i)=>{ const p=A.play?.[k], blocked=needRun&&!run;
+      return `<li class="${p?'done':''}"><span class="av-step">${p?'✓':i+1}</span><div><b>${t}</b><p>${d}</p><small>You get: ${out}${blocked?' · needs a tracking run first':''}</small></div>
+        <div class="av-play-act"><button class="btn ${p?'':'ai'}" data-a="aivPlay" data-x="${k}" ${busy||blocked?'disabled':''}>${busy===k?'Working…':p?'Run again':'Run'}</button>${p?`<button class="av-link" data-a="ui" data-k="aivPlayOpen" data-x="${k}">View result · ${esc(fmtT(p.at))}</button>`:''}</div></li>`; }).join('')}</ol></section>`;
+  const res=S.ui.aivPlayOpen&&A.play?.[S.ui.aivPlayOpen]?`<section class="av-card"><header><h2>${esc(AIV_PLAYS.find(x=>x[0]===S.ui.aivPlayOpen)[1])}</h2><button class="av-link" data-a="ui" data-k="aivPlayOpen" data-x="">Close</button></header>${aivPlayResult(S.ui.aivPlayOpen,A.play[S.ui.aivPlayOpen])}</section>`:'';
+  return who+plays+res; }
 // ---------- Blog pipeline: question -> AI draft -> quality gate -> publish to the client's site ----------
 (function(){ if(document.getElementById('aiv-css')) return; const st=document.createElement('style'); st.id='aiv-css'; st.textContent=`
 .aiv-tw{overflow-x:auto;border:1px solid var(--line,#e5e7eb);border-radius:10px}.aiv-t{width:100%;table-layout:fixed;border-collapse:collapse;font-size:13px}
@@ -6302,49 +6312,211 @@ function vBlogPipe(){ const B=blogS(), D=B.dests; if(!D) setTimeout(()=>blogDest
       ${gaps.length?`<button class="btn" data-a="blogGaps">+ Add ${gaps.length} research gaps</button>`:''}<button class="btn pri" data-a="blogRunAll" ${ideas?'':'disabled'}>✍ Draft all ${ideas} idea${ideas===1?'':'s'}</button>
       <span style="flex:1"></span><input type="text" id="bpNew" placeholder="Or type a buyer question to write about…" style="min-width:300px"><button class="btn" data-a="blogNew">Add</button></div>
     <div class="col" style="gap:8px">${items.length?items.map(blogItem).join(''):`<p class="aiv-empty">${B.items.length?'Nothing in this stage.':'No articles yet. Run the Question bank on the AI strategy tab and send its content gaps here, or type a question above.'}</p>`}</div></section>`; }
-function vAiVis(){ const A=aiv(); const tab=S.ui.aivTab||'overview'; const run=aivSelectedRun(A); const r=AIV_RUN;
+function vAiVis(){ const A=aiv(); const run=aivSelectedRun(A); const r=AIV_RUN;
+  const legacy={results:'answers',gaps:'sources',reports:'history',blogs:'overview'}; if(S.ui.aivTab==='gaps') S.ui.aivSrc='gaps'; if(legacy[S.ui.aivTab]) S.ui.aivTab=legacy[S.ui.aivTab];
+  const tab=S.ui.aivTab||'overview', our=ourHost();
   const ready=A.prompts.some(p=>p.active)&&A.settings.providers.some(p=>p!=='claudeweb');
-  const runBar=`<button class="btn pri" data-a="aivRun" ${r||!ready?'disabled':''}>${r?`⏳ Running ${r.done}/${r.total}…`:'Run tracking'}</button>`;
-  const tabs=[['overview','Overview'],['strategy','AI strategy'],['blogs',`Blog pipeline (${blogS().items.length})`],['prompts',`Prompts (${A.prompts.length})`],['results','Results'],['sources','Sources'],['gaps','Citation gaps'],['history',`History (${A.runs.length})`],['reports','Reports'],['settings','Settings']];
+  const runBar=`<button class="btn pri" data-a="aivRun" ${r||!ready?'disabled':''} ${!ready&&!r?'title="Add prompts and choose an engine first"':''}>${r?`Running ${r.done} of ${r.total}…`:'Run tracking'}</button>`;
+  const tabs=[['overview','Overview'],['prompts','Prompts',A.prompts.length],['answers','Answers',run?.results.length],['sources','Sources'],['strategy','Strategy'],['readiness','Site readiness'],['history','History',A.runs.length]];
   let body='';
   if(tab==='overview') body=aivOverview(A,run);
   else if(tab==='strategy') body=aivStrategy(A);
-  else if(tab==='blogs') body=vBlogPipe();
-  else if(tab==='sources') body=`<section class="card insight-panel"><header class="insight-heading"><h2>Citation sources</h2></header>${aivSourceTable(aivSources(aivSelectedRows(run)))}</section>`;
+  else if(tab==='readiness') body=`<p class="av-sub av-lead">Checks on ${esc(S.project.domain)} that decide whether AI engines can read, trust and cite it. Results are evidence to review, not a promise of citations.</p>${typeof vAeoTools==='function'?vAeoTools():''}`;
   else if(tab==='prompts'){
     const query=(S.ui.aivQ||'').toLowerCase();
-    const shown=A.prompts.filter(p=>p.q.toLowerCase().includes(query)).length;
-    body=`<section class="card col prompt-library">
-      <header class="insight-heading"><h2>Base prompts</h2><span>${esc(A.settings.country)}</span></header>
-      <div class="setup-add"><input type="text" id="aivNew" aria-label="New prompt" placeholder="What would your customers ask?"><button class="btn pri" data-a="aivAdd">+ Add prompt</button></div>
-      <div class="row prompt-tools"><button class="btn" data-a="aivPickFile">⬆ Import from file</button><input id="aivImport" type="file" accept=".csv,.txt,.xlsx" data-ch="aivImp" hidden><button class="btn" data-a="aivFromProj">From project keywords</button><button class="btn ghost" data-a="aivPromptsCsv">⬇ Export</button><label><select id="aivMode" aria-label="Business type for generated prompts" data-ch="aivMode">${[['b2b','B2B services'],['local','Local business'],['ecommerce','E-commerce']].map(([v,l])=>opt(v,l,S.ui.aivMode||(S.profile?.goal==='E-commerce sales'?'ecommerce':'b2b'))).join('')}</select></label><label><select id="aivN" aria-label="Number of prompts to generate">${[25,50,100].map(n=>opt(String(n),n+' prompts','50')).join('')}</select></label><button class="btn ai" data-a="aivGen" ${S.ui.aivBusy?'disabled':''}>${S.ui.aivBusy==='gen'?'⏳ Writing…':'✨ Generate buyer questions'}</button></div>
-      <input type="search" id="aivSearch" aria-label="Search prompts" value="${esc(S.ui.aivQ||'')}" placeholder="Search prompts…">
-      <p class="muted" id="aivPromptCount" role="status">Showing ${shown} of ${A.prompts.length} prompts</p>
+    const shown=A.prompts.filter(p=>p.q.toLowerCase().includes(query)).length, active=A.prompts.filter(p=>p.active).length;
+    body=`<section class="av-card prompt-library">
+      <header><div><h2>Tracked prompts</h2><p>${active} of ${A.prompts.length} are asked on every run. Untick a prompt to pause it.</p></div><span class="av-mono">${esc(A.settings.country)}</span></header>
+      <div class="setup-add"><input type="text" id="aivNew" aria-label="New prompt" placeholder="Type a question your buyers would ask an AI assistant"><button class="btn pri" data-a="aivAdd">Add prompt</button></div>
+      <div class="av-toolbar">
+        <div class="av-inline"><select id="aivMode" aria-label="Business type for generated prompts" data-ch="aivMode">${[['b2b','B2B services'],['local','Local business'],['ecommerce','E-commerce']].map(([v,l])=>opt(v,l,S.ui.aivMode||(S.profile?.goal==='E-commerce sales'?'ecommerce':'b2b'))).join('')}</select><select id="aivN" aria-label="Number of prompts to generate">${[25,50,100].map(n=>opt(String(n),n+' prompts','50')).join('')}</select><button class="btn ai" data-a="aivGen" ${S.ui.aivBusy?'disabled':''}>${S.ui.aivBusy==='gen'?'Writing…':'Generate buyer questions'}</button></div>
+        <div class="av-inline"><button class="btn ghost" data-a="aivPickFile">Import file</button><input id="aivImport" type="file" accept=".csv,.txt,.xlsx" data-ch="aivImp" hidden><button class="btn ghost" data-a="aivFromProj">From keywords</button><button class="btn ghost" data-a="aivPromptsCsv">Export</button></div>
+      </div>
+      <input type="search" id="aivSearch" aria-label="Search prompts" value="${esc(S.ui.aivQ||'')}" placeholder="Search prompts">
+      <p class="av-sub" id="aivPromptCount" role="status">Showing ${shown} of ${A.prompts.length} prompts</p>
       <ul class="setup-prompts">${A.prompts.map(p=>{
         const rs=(run?.results||[]).filter(x=>x.pid===p.id||x.q===p.q);
-        const hits=rs.filter(x=>x.mentioned.includes(ourHost())).length;
-        return `<li data-prompt-query="${esc(p.q.toLowerCase())}" ${p.q.toLowerCase().includes(query)?'':'hidden'}><input type="checkbox" data-ch="aivAct" data-x="${p.id}" aria-label="Track ${esc(p.q)}" ${p.active?'checked':''}><div class="setup-item-text"><strong>${esc(p.q)}</strong><div class="row prompt-meta">${[p.intent,p.src,rs.length?`${hits}/${rs.length} answers mentioned your brand`:''].filter(Boolean).map(label=>pill(label)).join('')}</div></div><button class="btn sm ghost" data-a="aivDel" data-x="${p.id}" aria-label="Remove ${esc(p.q)}">✕</button></li>`;
+        const hits=rs.filter(x=>x.mentioned.includes(our)).length;
+        return `<li data-prompt-query="${esc(p.q.toLowerCase())}" ${p.q.toLowerCase().includes(query)?'':'hidden'}><input type="checkbox" data-ch="aivAct" data-x="${p.id}" aria-label="Track ${esc(p.q)}" ${p.active?'checked':''}><div class="setup-item-text"><strong>${esc(p.q)}</strong><div class="av-tags">${p.intent?`<span class="av-tag">${esc(p.intent)}</span>`:''}<span class="av-tag">${esc(p.src)}</span>${rs.length?`<span class="av-tag ${hits?'you':'miss'}">Named in ${hits} of ${rs.length}</span>`:''}</div></div><button class="btn sm ghost" data-a="aivDel" data-x="${p.id}" aria-label="Remove ${esc(p.q)}">✕</button></li>`;
       }).join('')}</ul>
-      <p id="aivPromptEmpty" class="setup-empty" ${shown?'hidden':''}>${A.prompts.length?'No prompts match your search.':'No prompts added yet.'}</p>
-    </section>`; }
-  else if(tab==='results'){ if(!run) body='<span class="faint">Run tracking first.</span>'; else { const pf=S.ui.aivProv||'all'; const rows=run.results.filter(x=>pf==='all'||x.prov===pf);
-    body=`<div class="card col" style="gap:8px"><div class="row" style="gap:6px">${['all',...run.providers].map(p=>`<button class="tab ${pf===p?'on':''}" data-a="ui" data-k="aivProv" data-x="${p}">${p==='all'?'All':esc((AIV_PROV.find(x=>x[0]===p)||[p,p])[1])}</button>`).join('')}</div>
-     <div class="tbl" style="max-height:560px;overflow:auto"><table><tr><th>Prompt</th><th>Provider</th><th>You</th><th>Competitors mentioned</th><th>Citations</th><th></th></tr>${rows.map((x,i)=>`<tr><td style="font-size:12.5px">${esc(x.q)}</td><td style="font-size:12px">${esc(x.prov)}</td><td>${x.rank[ourHost()]?`<span class="pill ok">#${x.rank[ourHost()]}</span>`:'<span class="pill bad">not mentioned</span>'}${x.citedBrands.includes(ourHost())?' <span class="pill ok">cited</span>':''}</td><td style="font-size:12px">${esc(x.mentioned.filter(k=>k!==ourHost()).map(k=>`${k} #${x.rank[k]}`).join(', ')||'—')}</td><td style="font-size:11.5px">${x.citations.length}</td><td><button class="btn sm ghost" data-a="ui" data-k="aivOpen" data-x="${i}">View</button></td></tr>${String(S.ui.aivOpen)===String(i)?`<tr><td colspan="6"><div style="font-size:12.5px;white-space:pre-wrap;max-height:260px;overflow:auto">${esc(x.snippet)}</div>${x.citations.length?`<div style="font-size:11.5px;margin-top:4px">${x.citations.slice(0,12).map(u=>`<a href="${esc(u)}" target="_blank" rel="noopener">${esc(hostOf(u))}</a>`).join(' · ')}</div>`:''}</td></tr>`:''}`).join('')}</table></div>${run.errors.length?`<span class="note" style="font-size:12px">⚠ ${esc([...new Set(run.errors)].slice(0,4).join(' · '))}</span>`:''}</div>`; } }
-  else if(tab==='gaps'){ const g=aivGaps({results:aivSelectedRows(run)});
-    body=`<div class="card col" style="gap:8px"><span class="faint" style="font-size:12px">Sources cited in AI answers on prompts where you are <b>not</b> mentioned. A citation gap is a source cited in the observed answers — it does not mean that source will cite you if contacted or if new content is published.</span>
-     ${!run?'<span class="faint">Run tracking first.</span>':!g.length?`<span class="faint" style="font-size:12.5px">${run.providers.includes('claude')&&run.providers.length===1?'Claude answers from model knowledge without live citations — add Perplexity (backend) or a Claude web check for citations.':'No citation gaps in the last run.'}</span>`:`<div class="tbl"><table><tr><th>Source</th><th>Times cited</th><th>Type</th><th>Competitors in those answers</th><th>Prompts</th><th></th></tr>${g.slice(0,60).map(x=>`<tr><td><b>${esc(x.domain)}</b></td><td>${x.count}</td><td style="font-size:12px">${x.isComp?'Competitor site':/reddit|quora|youtube|linkedin|medium|wikipedia/.test(x.domain)?'Community / UGC':/indiamart|tradeindia|justdial|g2|clutch|yelp|directory|goodfirms/.test(x.domain)?'Directory / marketplace':'Publisher / other'}</td><td style="font-size:12px">${esc(x.comps.join(', ')||'—')}</td><td style="font-size:11.5px">${esc(x.prompts.slice(0,2).join(' · '))}${x.prompts.length>2?' …':''}</td><td>${x.isComp?`<button class="btn sm" data-a="aivGapTask" data-x="${esc(x.domain)}|content">Counter-content</button>`:`<button class="btn sm" data-a="aivGapTask" data-x="${esc(x.domain)}|outreach">Outreach / listing</button>`}</td></tr>`).join('')}</table></div><button class="btn ok sm" data-a="aivGapAll" style="align-self:flex-start">➕ Tasks for the top 10 gaps</button>`}</div>`; }
-  else if(tab==='history'){ body=`<div class="card col" style="gap:8px"><div class="tbl"><table><tr><th>Date</th><th>Trigger</th><th>Providers</th><th>Answers</th><th>Visibility</th><th>Share of voice</th><th>Cited</th><th>Gaps</th></tr>${A.runs.map(r=>`<tr><td style="font-size:12px">${fmtT(r.at)}</td><td style="font-size:12px">${esc(r.why)}</td><td style="font-size:12px">${esc(r.providers.join(', '))}</td><td>${r.stats.answers}</td><td><b>${r.stats.visibility}%</b></td><td>${r.stats.sov}%</td><td>${r.stats.cited}</td><td>${r.stats.gaps}</td></tr>`).join('')||'<tr><td colspan="8" class="faint">No runs yet</td></tr>'}</table></div><span class="faint" style="font-size:11.5px">The last 60 runs are kept for this project. AI answers vary between runs — read trends over several runs, not one.</span></div>`; }
-  else if(tab==='reports'){ body=`<div class="card col" style="gap:8px">${run?`<span style="font-size:13px">Last run ${fmtT(run.at)} · ${run.stats.answers} answers · white-label as <b>${esc(curAgency().brand?.name||curAgency().name)}</b> (change in Agency admin)</span><div class="row" style="gap:6px;flex-wrap:wrap"><button class="btn pri sm" data-a="aivRep" data-x="html">⬇ White-label report (HTML → print to PDF)</button><button class="btn sm" data-a="aivRep" data-x="docx">⬇ Word</button><button class="btn sm" data-a="aivRep" data-x="csv">⬇ CSV (all answers)</button></div>`:'<span class="faint">Run tracking first.</span>'}</div>`; }
+      <p id="aivPromptEmpty" class="setup-empty" ${shown?'hidden':''}>${A.prompts.length?'No prompts match your search.':'No prompts yet. Add one above or generate a set.'}</p>
+    </section>${window.vosSimCard?.()||''}`; }
+  else if(tab==='answers'){ if(!run) body='<div class="av-empty"><b>No answers yet</b>Run tracking to ask every engine your prompts.</div>'; else {
+    const pf=S.ui.aivProv||'all', of=S.ui.aivOut||'all';
+    const byOut={all:()=>true,named:x=>x.mentioned.includes(our),lost:x=>!x.mentioned.includes(our)&&x.mentioned.length>0,open:x=>!x.mentioned.length};
+    const base=run.results.filter(x=>pf==='all'||x.prov===pf), rows=base.filter(byOut[of]||byOut.all);
+    body=`<section class="av-card"><div class="av-toolbar">
+       <div class="av-seg" role="group" aria-label="Engine">${['all',...run.providers].map(p=>`<button class="${pf===p?'on':''}" data-a="ui" data-k="aivProv" data-x="${p}">${p==='all'?'All engines':esc(aivModelName(p))}</button>`).join('')}</div>
+       <div class="av-seg" role="group" aria-label="Outcome">${[['all','All'],['named','Names you'],['lost','Competitor only'],['open','No brand']].map(([k,l])=>`<button class="${of===k?'on':''}" data-a="ui" data-k="aivOut" data-x="${k}">${l} <em>${base.filter(byOut[k]).length}</em></button>`).join('')}</div></div>
+     ${rows.length?`<table class="av-table av-answers-t"><colgroup><col><col style="width:13%"><col style="width:13%"><col style="width:22%"><col style="width:8%"></colgroup><thead><tr><th>Prompt</th><th>Engine</th><th>You</th><th>Competitors named</th><th class="num">Sources</th></tr></thead><tbody>${rows.map((x,i)=>{ const o=String(S.ui.aivOpen)===String(i);
+       return `<tr><td>${esc(x.q)}<br><button class="av-link" data-a="ui" data-k="aivOpen" data-x="${o?'':i}" aria-expanded="${o}">${o?'Hide answer':'Read answer'}</button></td><td>${esc(aivModelName(x.prov))}</td><td>${x.rank[our]?`<span class="av-tag you">#${x.rank[our]}</span>`:'<span class="av-tag miss">Not named</span>'}${x.citedBrands.includes(our)?' <span class="av-tag ok">Cited</span>':''}</td><td class="av-dim">${esc(x.mentioned.filter(k=>k!==our).map(k=>`${k} #${x.rank[k]}`).join(', ')||'—')}</td><td class="num">${x.citations.length}</td></tr>${o?`<tr class="av-open"><td colspan="5"><div class="av-quote">${esc(x.snippet)}</div>${x.citations.length?`<div class="av-tags">${x.citations.slice(0,12).map(u=>`<a class="av-tag" href="${esc(u)}" target="_blank" rel="noopener">${esc(hostOf(u))} ↗</a>`).join('')}</div>`:''}</td></tr>`:''}`; }).join('')}</tbody></table>`:'<div class="av-empty"><b>Nothing here</b>No answers match this filter.</div>'}
+     ${run.errors.length?`<p class="av-warn">${run.errors.length} request${run.errors.length===1?'':'s'} failed: ${esc([...new Set(run.errors)].slice(0,3).join(' · '))}</p>`:''}</section>`; } }
+  else if(tab==='sources'){ const rows=aivSelectedRows(run), mode=S.ui.aivSrc==='gaps'?'gaps':'all', all=aivSources(rows), g=aivGaps({results:rows});
+    body=`<section class="av-card"><header><div><h2>${mode==='gaps'?'Where you’re missing':'Cited sources'}</h2><p>${mode==='gaps'?'Sites cited in answers that do not name you. Being listed or mentioned there is how you get into those answers. A gap shows what was cited, not that the site will cite you.':'Every site the engines linked to in this run, most cited first.'}</p></div>
+      <div class="av-seg" role="group" aria-label="Sources view"><button class="${mode==='all'?'on':''}" data-a="ui" data-k="aivSrc" data-x="all">All sources <em>${all.length}</em></button><button class="${mode==='gaps'?'on':''}" data-a="ui" data-k="aivSrc" data-x="gaps">Where you’re missing <em>${g.length}</em></button></div></header>
+     ${!run?'<div class="av-empty"><b>No run yet</b>Sources appear after the first tracking run.</div>':mode==='all'?aivSourceTable(all):!g.length?aivSourceTable([]):`<table class="av-table"><colgroup><col style="width:24%"><col style="width:9%"><col style="width:12%"><col style="width:20%"><col><col style="width:150px"></colgroup><thead><tr><th>Source</th><th class="num">Cited</th><th>Type</th><th>Competitors there</th><th>Prompts</th><th></th></tr></thead><tbody>${g.slice(0,60).map(x=>`<tr><td><b>${esc(x.domain)}</b></td><td class="num">${x.count}</td><td><span class="av-tag">${x.isComp?'Competitor':aivSourceType(x.domain)}</span></td><td class="av-dim">${esc(x.comps.join(', ')||'—')}</td><td class="av-dim">${esc(x.prompts.slice(0,2).join(' · '))}${x.prompts.length>2?' …':''}</td><td><button class="btn sm" data-a="aivGapTask" data-x="${esc(x.domain)}|${x.isComp?'content':'outreach'}">${x.isComp?'Write counter page':'Get listed'}</button></td></tr>`).join('')}</tbody></table><div class="av-foot"><button class="btn" data-a="aivGapAll">Create tasks for the top 10</button></div>`}</section>`; }
+  else if(tab==='history'){ const ag=curAgency();
+    body=`<section class="av-card"><header><div><h2>Client report</h2><p>${run?`Run of ${esc(fmtT(run.at))} · ${run.stats.answers} answers · branded as <b>${esc(ag.brand?.name||ag.name)}</b> (change in Agency admin)`:'Available after the first run.'}</p></div>
+      <div class="av-inline"><button class="btn pri" data-a="aivRep" data-x="html" ${run?'':'disabled'}>Download report</button><button class="btn" data-a="aivRep" data-x="docx" ${run?'':'disabled'}>Word</button><button class="btn" data-a="aivRep" data-x="csv" ${run?'':'disabled'}>CSV of answers</button></div></header></section>
+     <section class="av-card"><header><div><h2>Runs</h2><p>The last 60 runs are kept for this project.</p></div></header>
+     ${A.runs.length?`<table class="av-table"><colgroup><col style="width:17%"><col style="width:17%"><col style="width:17%"><col style="width:9%"><col><col style="width:10%"><col style="width:8%"><col style="width:8%"></colgroup><thead><tr><th>Date</th><th>Trigger</th><th>Engines</th><th class="num">Answers</th><th>Mention rate</th><th class="num">Share of voice</th><th class="num">Cited</th><th class="num">Gaps</th></tr></thead><tbody>${A.runs.map(x=>`<tr><td>${esc(fmtT(x.at))}</td><td class="av-dim">${esc(x.why)}</td><td class="av-dim">${esc(x.providers.map(aivModelName).join(', '))}</td><td class="num">${x.stats.answers}</td><td><div class="av-bar mini"><span class="track"><i style="width:${x.stats.visibility}%"></i></span><span class="v">${x.stats.visibility}%</span></div></td><td class="num">${x.stats.sov}%</td><td class="num">${x.stats.cited}</td><td class="num">${x.stats.gaps}</td></tr>`).join('')}</tbody></table>`:'<div class="av-empty"><b>No runs yet</b>Each run is listed here with its numbers.</div>'}</section>`; }
   else { const st=A.settings; const comps=(S.competitors||[]).map(c=>hostOf(c.domain)).filter(Boolean);
-    body=`<div class="card col" style="gap:10px"><div class="fields"><label class="f">Target country<select data-ch="aivSet" data-k="country">${AIV_COUNTRIES.map(c=>opt(c,c,st.country)).join('')}</select></label><label class="f">Language<input type="text" data-ch="aivSet" data-k="lang" value="${esc(st.lang)}"></label></div>
-     <div class="f">Tracking frequency<div class="col" style="gap:4px;margin-top:4px">${[['Weekly','Weekly automatic tracking'],['Daily','Daily automatic tracking'],['Manual','Manual tracking']].map(([k,l])=>`<label class="row" style="gap:6px;font-size:13px"><input type="radio" name="aivfreq" data-ch="aivSet" data-k="freq" value="${k}" ${st.freq===k?'checked':''}> ${l}</label>`).join('')}</div><span class="faint" style="font-size:11.5px">Automatic runs happen while Papermark is open. For runs when nobody has it open, ask Claude to set up a scheduled task or add a cron job on your backend.</span></div>
-     <div class="f">AI providers<div class="col" style="gap:4px;margin-top:4px">${AIV_PROV.map(([k,l,dsc])=>`<label class="row" style="gap:6px;font-size:13px"><input type="checkbox" data-ch="aivProv" data-x="${k}" ${st.providers.includes(k)?'checked':''}> <b>${l}</b> <span class="faint" style="font-size:11.5px">— ${dsc}</span></label>`).join('')}</div></div>
-     ${st.providers.includes('claudeweb')?`<div class="card flat col" style="gap:4px;padding:8px"><b style="font-size:12.5px">Claude web check</b><span class="faint" style="font-size:12px">Paste this in your Claude chat — Claude searches the web for your prompts and sends the answers and citations here.</span><div class="row" style="gap:6px"><input type="text" readonly value="${esc(`Run an AI visibility web check for ${cbProjHost()} for Papermark`)}" style="flex:1"><button class="btn sm" data-a="insCopy" data-x="${esc(`Run an AI visibility web check for ${cbProjHost()} for Papermark`)}">Copy</button></div></div>`:''}
-     <label class="f">Your brand names / aliases (comma separated)<input type="text" data-ch="aivSet" data-k="aliases" value="${esc(st.aliases)}" placeholder="${esc(S.project.name)}, short name, product names"></label>
-     <div class="f">Competitors for this project <span class="faint" style="font-size:11.5px">(add domains in Competitors; aliases help detect mentions by name)</span>${comps.map(c=>`<label class="row" style="gap:6px;font-size:12.5px;margin-top:4px"><b style="min-width:180px">${esc(c)}</b><input type="text" data-ch="aivAlias" data-x="${esc(c)}" value="${esc(st.compAliases?.[c]||'')}" placeholder="brand names, e.g. Pat Impex" style="flex:1"></label>`).join('')||'<span class="faint" style="font-size:12px"> none yet</span>'}<div class="row" style="gap:6px;margin-top:6px"><input type="text" id="aivComp" placeholder="competitor.com" style="width:220px"><button class="btn sm" data-a="aivCompAdd">+ Add competitor</button></div></div></div>`; }
-  return `<div class="visibility-workspace"><header class="hd insight-page"><div><h1>AI visibility</h1><p class="muted">Track where AI answers mention ${esc(S.project.name)} and cite its website.</p></div><div class="row">${isDemo()?'':'<button class="btn ghost" data-a="aivWorkflow">Work queue</button>'}${aivTabButton('reports','View reports')}${runBar}</div></header>
-   <nav class="insight-nav" aria-label="AI visibility views">${tabs.map(([k,l])=>`<button class="tab ${tab===k?'on':''}" data-a="aivTab" data-x="${k}" ${tab===k?'aria-current="page"':''}>${l}</button>`).join('')}</nav>
+    body=`<div class="av-grid">
+     <section class="av-card"><header><div><h2>Market and schedule</h2><p>Where the questions are asked from, and how often.</p></div></header>
+      <div class="fields"><label class="f">Country<select data-ch="aivSet" data-k="country">${AIV_COUNTRIES.map(c=>opt(c,c,st.country)).join('')}</select></label><label class="f">Language<input type="text" data-ch="aivSet" data-k="lang" value="${esc(st.lang)}"></label></div>
+      <div class="av-seg av-seg-block" role="radiogroup" aria-label="Tracking frequency">${[['Weekly','Weekly'],['Daily','Daily'],['Manual','Only when I run it']].map(([k,l])=>`<label class="${st.freq===k?'on':''}"><input type="radio" name="aivfreq" data-ch="aivSet" data-k="freq" value="${k}" ${st.freq===k?'checked':''}>${l}</label>`).join('')}</div>
+      <p class="av-sub">Scheduled runs happen while ${esc(typeof APP_NAME!=='undefined'?APP_NAME:'the app')} is open. For runs when nobody has it open, add a cron job on your backend.</p></section>
+     <section class="av-card"><header><div><h2>AI engines</h2><p>Every prompt is asked to each engine you select.</p></div></header>
+      <div class="av-checks">${AIV_PROV.map(([k,l,dsc])=>`<label class="${st.providers.includes(k)?'on':''}"><input type="checkbox" data-ch="aivProv" data-x="${k}" ${st.providers.includes(k)?'checked':''}><span><b>${l}</b><small>${dsc}</small></span></label>`).join('')}</div>
+      ${st.providers.includes('claudeweb')?`<div class="av-note"><b>Claude web check</b><span>Paste this line in your Claude chat. Claude searches the web for your prompts and sends the answers and sources here.</span><div class="av-inline"><input type="text" readonly value="${esc(`Run an AI visibility web check for ${cbProjHost()} for Papermark`)}"><button class="btn sm" data-a="insCopy" data-x="${esc(`Run an AI visibility web check for ${cbProjHost()} for Papermark`)}">Copy</button></div></div>`:''}</section></div>
+     <section class="av-card"><header><div><h2>Brand and competitors</h2><p>Other names help catch mentions that don’t use the domain.</p></div></header>
+      <label class="f">Your brand names (comma separated)<input type="text" data-ch="aivSet" data-k="aliases" value="${esc(st.aliases)}" placeholder="${esc(S.project.name)}, short name, product names"></label>
+      <div class="av-comps">${comps.map(c=>`<label><b>${esc(c)}</b><input type="text" data-ch="aivAlias" data-x="${esc(c)}" value="${esc(st.compAliases?.[c]||'')}" placeholder="Other names, e.g. Pat Impex"></label>`).join('')||'<p class="av-sub">No competitors yet.</p>'}</div>
+      <div class="av-inline"><input type="text" id="aivComp" placeholder="competitor.com"><button class="btn" data-a="aivCompAdd">Add competitor</button></div></section>
+     <section class="av-card"><header><div><h2>Answer-engine benchmarks</h2><p>Server-side tracking through official APIs, with engines this page doesn’t ask (Grok, Google AI Overviews, AI Mode). Also imports research from the Claude skills and answers you captured by hand.</p></div><button class="btn" data-a="ui" data-k="aivBench" data-x="${S.ui.aivBench?'':'1'}" aria-expanded="${!!S.ui.aivBench}">${S.ui.aivBench?'Hide':'Open benchmarks'}</button></header>
+      ${S.ui.aivBench&&VIEWS.gqvis?`<div class="av-embed">${VIEWS.gqvis()}</div>`:''}</section>`; }
+  return `<div class="av">
+   <header class="av-head"><div><h1>AI visibility</h1><div class="av-meta"><span>${esc(our)}</span><span>${esc(A.settings.country)}</span><span>${A.prompts.filter(p=>p.active).length} prompts</span><span>${esc(A.settings.providers.map(aivModelName).join(', ')||'No engines')}</span><span>${esc(A.settings.freq)}</span></div></div>
+     <div class="av-actions">${isDemo()?'':'<button class="btn ghost" data-a="aivWorkflow">Work queue</button>'}<button class="btn ${tab==='settings'?'on':''}" data-a="aivTab" data-x="settings" aria-pressed="${tab==='settings'}">Settings</button>${runBar}</div></header>
+   <nav class="av-nav" aria-label="AI visibility sections">${tabs.map(([k,l,c])=>`<button class="${tab===k?'on':''}" data-a="aivTab" data-x="${k}" ${tab===k?'aria-current="page"':''}>${l}${c?` <em>${c}</em>`:''}</button>`).join('')}</nav>
    ${body}</div>`; }
+// AI visibility page styles. Built on the app's cobalt tokens; one signature: the answer ribbon on Overview.
+(function(){ if(document.getElementById('av-css')) return; const st=document.createElement('style'); st.id='av-css'; st.textContent=`
+.av{--you:var(--accent,#2F4BFF);--rival:#B4BAD0;--good:#0B7A53;--bad:#B4232F;--disp:"Schibsted Grotesk",Geist,system-ui,sans-serif;--mono:"Geist Mono",ui-monospace,monospace;display:grid;gap:20px;min-width:0;color:var(--ink)}
+.av-head{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.av .av-head h1{font:680 32px/1.05 var(--disp);letter-spacing:-.035em;margin:0;color:var(--ink)}
+.av-meta{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.av-meta span{font:500 11.5px/1 var(--mono);color:var(--ink2);border:1px solid var(--line);background:var(--panel,#fff);border-radius:999px;padding:6px 10px}
+.av-actions,.av-inline{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.av-inline input[type=text]{flex:1;min-width:200px}
+.av-nav{display:flex;gap:4px;border-bottom:1px solid var(--line);overflow-x:auto;scrollbar-width:none;margin-top:-4px}
+.av-nav button{appearance:none;background:none;border:0;border-bottom:2px solid transparent;margin-bottom:-1px;padding:11px 12px 12px;font:560 13.5px/1 Geist,sans-serif;color:var(--ink2);cursor:pointer;white-space:nowrap;display:inline-flex;gap:7px;align-items:center;border-radius:0}
+.av-nav button:hover{color:var(--ink)}
+.av-nav button.on{color:var(--ink);border-bottom-color:var(--ink)}
+.av em{font:500 11px/1 var(--mono);font-style:normal;color:var(--ink3);background:var(--soft);border-radius:5px;padding:3px 5px}
+.av button:focus-visible,.av a:focus-visible,.av label:focus-within{outline:2px solid var(--you);outline-offset:2px}
+.av-card{background:var(--panel,#fff);border:1px solid var(--line);border-radius:14px;padding:20px 22px;min-width:0;display:flex;flex-direction:column;gap:12px}
+.av-card>header{display:flex;align-items:flex-start;justify-content:space-between;gap:12px 16px;flex-wrap:wrap}
+.av .av-card h2{font:640 16px/1.25 var(--disp);letter-spacing:-.012em;margin:0;color:var(--ink)}
+.av-card>header p,.av-sub{margin:4px 0 0;color:var(--ink2);font-size:12.5px;line-height:1.5;max-width:72ch}
+.av-lead{margin:-6px 0 0;font-size:13px}
+.av-eyebrow,.av-mono{font:500 10.5px/1.3 var(--mono);letter-spacing:.07em;text-transform:uppercase;color:var(--ink3)}
+.av-mono{text-transform:none;letter-spacing:0;font-size:11.5px}
+.av-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;align-items:stretch}
+.av-filters{display:flex;gap:14px;flex-wrap:wrap;justify-content:flex-end;margin:-8px 0 -8px}
+.av-filters label{display:flex;align-items:center;gap:7px;font:500 10.5px/1 var(--mono);letter-spacing:.07em;text-transform:uppercase;color:var(--ink3)}
+.av-filters select{min-height:32px;font:500 13px Geist,sans-serif;letter-spacing:0;text-transform:none}
+/* overview: the answer ribbon */
+.av-hero{gap:14px;padding:24px 24px 0;overflow:hidden}
+.av-hero-top{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.av-thesis{font:620 clamp(22px,2.5vw,30px)/1.18 var(--disp);letter-spacing:-.03em;margin:0;color:var(--ink);max-width:34ch}
+.av-thesis b{color:var(--you);font-weight:720}
+.av-ribbon{display:flex;gap:3px;height:16px;margin-top:4px}
+.av-ribbon i{display:block;height:100%;border-radius:3px;min-width:3px}
+.av .you{background:var(--you)}.av .rival{background:var(--rival)}.av .open{background:repeating-linear-gradient(135deg,#C9CEDF 0 2px,#EEF0F6 2px 6px)}
+.av-legend{display:flex;gap:8px 22px;flex-wrap:wrap;font-size:12.5px;color:var(--ink2)}
+.av-legend span{display:inline-flex;align-items:center;gap:7px}
+.av-legend i{width:10px;height:10px;border-radius:2px;display:inline-block}
+.av-legend b{color:var(--ink);font:600 12.5px var(--mono)}
+.av-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-top:1px solid var(--line);margin:8px -24px 0}
+.av-kpis>div{padding:16px 24px 18px;border-left:1px solid var(--line);min-width:0}
+.av-kpis>div:first-child{border-left:0}
+.av-kpis strong{display:block;font:650 27px/1 var(--disp);letter-spacing:-.03em;font-variant-numeric:tabular-nums;margin:10px 0 7px;color:var(--ink)}
+.av-kpis small{font-size:12px;color:var(--ink2);line-height:1.4}
+.av-kpis small em{display:block;margin-top:5px;background:none;padding:0}
+.av .up{color:var(--good)}.av .down{color:var(--bad)}
+.av-start{list-style:none;margin:6px 0 20px;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;counter-reset:s}
+.av-start li{counter-increment:s;border:1px solid var(--line);border-radius:12px;padding:14px 16px;display:flex;flex-direction:column;gap:5px}
+.av-start li::before{content:counter(s);font:600 12px var(--mono);color:var(--ink3)}
+.av-start li.done::before{content:"✓";color:var(--good)}
+.av-start b{font-size:13.5px}.av-start span{font-size:12.5px;color:var(--ink2)}
+/* lists, bars, heat */
+.av-list{display:grid}
+.av-row{display:grid;grid-template-columns:46px minmax(0,1fr) auto;gap:14px;align-items:center;padding:13px 0;border-top:1px solid var(--line)}
+.av-row:first-child{border-top:0;padding-top:0}
+.av-row .n{font:650 22px/1 var(--disp);font-variant-numeric:tabular-nums;color:var(--ink)}
+.av-row .n.zero{color:var(--ink3)}
+.av-row b{display:block;font-size:13.5px;font-weight:600}
+.av-row p{margin:3px 0 0;font-size:12.5px;color:var(--ink2);line-height:1.45}
+.av-link{appearance:none;border:0;background:none;color:var(--accentInk,#1C2FB8);font:600 12.5px/1.2 Geist,sans-serif;cursor:pointer;padding:4px 0;white-space:nowrap}
+.av-link:hover{text-decoration:underline}
+.av-bars{display:grid;gap:16px}
+.av-bar{display:grid;grid-template-columns:minmax(120px,38%) minmax(0,1fr) 44px;gap:14px;align-items:center;font-size:13px}
+.av-bar>span:first-child{display:flex;flex-direction:column;gap:3px;min-width:0}
+.av-bar small{color:var(--ink3);font-size:11.5px}
+.av-bar .track{height:8px;background:var(--soft);border-radius:99px;overflow:hidden;box-shadow:inset 0 0 0 1px var(--line)}
+.av-bar .track i{display:block;height:100%;background:var(--you);border-radius:99px}
+.av-bar .track i.rival{background:var(--rival)}
+.av-bar .v{text-align:right;font:500 12px var(--mono);color:var(--ink)}
+.av-bar.mini{grid-template-columns:minmax(0,1fr) 40px;gap:10px}
+.av-heat{display:grid;gap:5px}
+.av-heat .r{display:grid;grid-template-columns:110px repeat(var(--cols),minmax(0,1fr));gap:5px;align-items:center}
+.av-heat .h{font:500 10.5px/1.2 var(--mono);letter-spacing:.05em;text-transform:uppercase;color:var(--ink3);text-align:center;padding-bottom:3px}
+.av-heat .l{font-size:12.5px;color:var(--ink2)}
+.av-heat .c{height:40px;border-radius:7px;display:grid;place-items:center;font:500 12px var(--mono);color:var(--ink);background:color-mix(in srgb,var(--you) calc(var(--p) * 1%),#F3F4F9)}
+.av-heat .c.hi{color:#fff}
+.av-heat .c.na{background:repeating-linear-gradient(135deg,#F1F2F7 0 3px,#fff 3px 7px);color:var(--ink3)}
+/* tables, tags, controls */
+.av .av-table{width:100%;border-collapse:collapse;font-size:13px;table-layout:fixed}
+.av .av-table th{text-align:left;font:500 10.5px/1.2 var(--mono);letter-spacing:.07em;text-transform:uppercase;color:var(--ink3);padding:0 12px 10px;border-bottom:1px solid var(--line);background:none}
+.av .av-table td{padding:12px;border-bottom:1px solid var(--line);vertical-align:top;color:var(--ink);overflow-wrap:anywhere;line-height:1.45}
+.av .av-table tr:last-child td{border-bottom:0}
+.av .av-table th:first-child,.av .av-table td:first-child{padding-left:0}
+.av .av-table .num{text-align:right;font-variant-numeric:tabular-nums}
+.av .av-table tr.me td{background:color-mix(in srgb,var(--you) 4%,transparent)}
+.av .av-table a{color:var(--ink);text-decoration:none}.av .av-table a:hover b{text-decoration:underline}
+.av-dim{color:var(--ink2)!important;font-size:12.5px}
+.av-open td{background:var(--soft)}
+.av-quote{white-space:pre-wrap;font-size:13px;line-height:1.6;max-height:300px;overflow:auto;padding:4px 2px 10px;color:var(--ink)}
+.av-tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.av-tag{display:inline-flex;align-items:center;gap:5px;font:550 11.5px/1 Geist,sans-serif;padding:5px 8px;border-radius:6px;background:var(--soft);color:var(--ink2);white-space:nowrap;text-decoration:none}
+.av-tag.you{background:var(--accentSoft,#ECEFFF);color:var(--accentInk,#1C2FB8)}
+.av-tag.miss{background:#FDEDEF;color:var(--bad)}
+.av-tag.ok{background:#E7F5EE;color:var(--good)}
+a.av-tag:hover{color:var(--ink)}
+.av-seg{display:inline-flex;flex-wrap:wrap;background:var(--soft);border:1px solid var(--line);border-radius:10px;padding:3px;gap:2px}
+.av-seg>button,.av-seg>label{border:0;background:none;border-radius:7px;padding:7px 11px;font:560 12.5px/1 Geist,sans-serif;color:var(--ink2);cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+.av-seg>.on{background:var(--panel,#fff);color:var(--ink);box-shadow:0 1px 2px rgba(14,19,48,.1),0 0 0 1px var(--line)}
+.av-seg em{background:transparent;padding:0}
+.av-seg input{position:absolute;opacity:0;pointer-events:none}
+.av-seg-block{align-self:flex-start}
+.av-toolbar{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.av-foot{display:flex;gap:8px;align-items:center}
+.av-empty{padding:30px 16px;text-align:center;color:var(--ink2);font-size:13px;border:1px dashed var(--line);border-radius:12px;line-height:1.5}
+.av-empty b{display:block;color:var(--ink);font-size:14px;margin-bottom:4px}
+.av-warn{margin:0;font-size:12.5px;color:var(--bad)}
+.av-checks{display:grid;gap:8px}
+.av-checks label{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--line);border-radius:10px;padding:10px 12px;cursor:pointer}
+.av-checks label.on{border-color:color-mix(in srgb,var(--you) 45%,var(--line));background:color-mix(in srgb,var(--you) 3%,#fff)}
+.av-checks input{margin-top:2px}
+.av-checks span{display:flex;flex-direction:column;gap:3px}.av-checks b{font-size:13px}.av-checks small{color:var(--ink2);font-size:12px}
+.av-note{display:flex;flex-direction:column;gap:6px;background:var(--soft);border-radius:10px;padding:12px;font-size:12.5px;color:var(--ink2)}
+.av-note b{color:var(--ink)}
+.av-comps{display:grid;gap:8px}
+.av-comps label{display:grid;grid-template-columns:200px minmax(0,1fr);gap:12px;align-items:center;font-size:13px}
+.av-plays{list-style:none;margin:0;padding:0;display:grid}
+.av-plays li{display:grid;grid-template-columns:32px minmax(0,1fr) auto;gap:16px;align-items:start;padding:16px 0;border-top:1px solid var(--line)}
+.av-plays li:first-child{border-top:0;padding-top:4px}
+.av-step{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font:600 12px var(--mono);color:var(--ink);background:var(--soft);box-shadow:inset 0 0 0 1px var(--line)}
+.av-plays li.done .av-step{background:var(--you);color:#fff;box-shadow:none}
+.av-plays b{font-size:14px}.av-plays p{margin:4px 0 6px;font-size:12.5px;color:var(--ink2);line-height:1.5;max-width:80ch}.av-plays small{font-size:12px;color:var(--ink3)}
+.av-play-act{display:flex;flex-direction:column;align-items:flex-end;gap:6px}
+.av-ask{display:flex;gap:8px}.av-ask input{flex:1;min-width:0}
+.av-answers{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}
+.av-answers article{border:1px solid var(--line);border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:8px;min-width:0}
+.av-answers article>header{display:flex;justify-content:space-between;gap:8px;align-items:center}
+.av-answers article>header b{font:600 12px var(--mono);text-transform:uppercase;letter-spacing:.06em}
+.av-answers p{margin:0;font-size:12.5px;line-height:1.55;max-height:170px;overflow:auto;white-space:pre-wrap;color:var(--ink)}
+.av-answers footer{display:flex;flex-wrap:wrap;gap:8px;font-size:11.5px}
+.av-tools{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;align-items:start}
+/* page audit, render comparison and log analysis need the full width */
+.av-tools>:nth-child(3),.av-tools>:nth-child(4),.av-tools>:nth-child(7){grid-column:1/-1}
+.av-tools>.card{border-radius:14px;padding:20px 22px;margin:0}
+.av-embed>.hd{display:none}
+.av-embed{display:grid;gap:14px}
+@media(max-width:1100px){.av-grid,.av-tools{grid-template-columns:1fr}.av-tools>*{grid-column:auto!important}.av-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.av-kpis>div:nth-child(3){border-left:0}.av-kpis>div:nth-child(n+3){border-top:1px solid var(--line)}.av-start{grid-template-columns:1fr}}
+@media(max-width:640px){.av-filters{justify-content:flex-start}.av-plays li{grid-template-columns:28px minmax(0,1fr)}.av-play-act{grid-column:2;align-items:flex-start}.av-comps label{grid-template-columns:1fr}.av-bar{grid-template-columns:minmax(0,1fr) 40px}.av-bar>span:first-child{grid-column:1/-1}.av .av-table{table-layout:auto}}
+@media(prefers-reduced-motion:no-preference){.av-bar .track i,.av-ribbon i{transition:width .45s cubic-bezier(.2,.7,.2,1)}}`; document.head.appendChild(st); })();
 // ---------- handlers ----------
 const AIV_CH={ aivOverviewUi:(e,ds)=>{ S.ui[ds.k]=e.target.value; S.ui.aivOpen=null; if(ds.k==='aivOverviewRun') S.ui.aivOverviewModel=''; requestAnimationFrame(()=>document.querySelector(`[data-ch="aivOverviewUi"][data-k="${ds.k}"]`)?.focus()); }, aivSet:(e,ds)=>{ aiv().settings[ds.k]=e.target.value; }, aivProv:(e,ds)=>{ const p=new Set(aiv().settings.providers); e.target.checked?p.add(ds.x):p.delete(ds.x); aiv().settings.providers=[...p]; }, aivAlias:(e,ds)=>{ const s=aiv().settings; s.compAliases=s.compAliases||{}; s.compAliases[ds.x]=e.target.value; },
   aivMode:e=>{ S.ui.aivMode=e.target.value; },
@@ -6354,10 +6526,11 @@ const AIV_CH={ aivOverviewUi:(e,ds)=>{ S.ui[ds.k]=e.target.value; S.ui.aivOpen=n
   aivImp: async e=>{ const f=e.target.files?.[0]; if(!f) return; const rows=await readAnyFile(f); let k=0; rows.forEach(r=>{ const v=r.prompt||r.Prompt||r.query||r.Query||r.keyword||r.Keyword||Object.values(r)[0]; if(aivAdd(v,{src:'CSV import'})) k++; }); e.target.value=''; toast(k+' prompts imported'); save(); render(); } };
 const AIV_ACT={
   aivWorkflow: ()=>{ S.ui.aivWorkflow=!S.ui.aivWorkflow; $('main').scrollTop=0; },
-  aivTab: d=>{ S.ui.aivTab=d.x; S.ui.aivOpen=null; if(d.x==='results') S.ui.aivProv=S.ui.aivOverviewModel||'all'; requestAnimationFrame(()=>{ $('main').scrollTop=0; document.querySelector(`.insight-nav [data-x="${d.x}"]`)?.focus({preventScroll:true}); }); },
+  aivTab: d=>{ S.ui.aivTab=d.x; S.ui.aivOpen=null; if(d.x==='answers') S.ui.aivProv=S.ui.aivOverviewModel||'all'; requestAnimationFrame(()=>{ $('main').scrollTop=0; document.querySelector(`.av-nav [data-x="${d.x}"]`)?.focus({preventScroll:true}); }); },
+  aivGo: d=>{ const [t,f]=d.x.split('|'); S.ui.aivTab=t; S.ui.aivOpen=null; if(t==='answers'){ S.ui.aivOut=f; S.ui.aivProv=S.ui.aivOverviewModel||'all'; } else S.ui.aivSrc=f; $('main').scrollTop=0; },
   aivPlay:ds=>{ aivPlay(ds.x); return 'norender'; },
   blogAdd:ds=>{ toast(blogAdd(ds.q,ds.src)?'Added to Blog pipeline':'Already in the pipeline'); },
-  blogGaps:()=>{ const n=blogGapsAll().reduce((a,[q,src])=>a+(blogAdd(q,src)?1:0),0); toast(n+' questions added to Blog pipeline'); S.ui.aivTab='blogs'; },
+  blogGaps:()=>{ const n=blogGapsAll().reduce((a,[q,src])=>a+(blogAdd(q,src)?1:0),0); toast(n+' questions added to Blog pipeline'); S.view='aivblog'; },
   blogNew:()=>{ const v=document.getElementById('bpNew')?.value; toast(blogAdd(v,'Manual')?'Added':'Type a question of 8+ characters that is not already in the pipeline'); },
   blogMakeHosted:async()=>{ try{ const b=await blogApi('/api/blogs',{name:aivIdentity().name||S.project.name,tagline:(S.profile?.industry||''),author:aivIdentity().name}); const B=blogS(); B.blogId=b.id; B.dest='hosted'; B.destPicked=true; await blogDests(true); toast('Hosted blog created: '+b.url); }catch(e){ toast('Could not create the blog: '+e.message); } },
   blogDel:ds=>{ const B=blogS(); B.items=B.items.filter(i=>i.id!==ds.x); },
@@ -6406,11 +6579,10 @@ document.addEventListener('keydown',e=>{
     return afterHead(h, `<div class="card col" style="gap:8px"><b style="font-size:14px">🤖 AI visibility by project — ${esc(ag.name)}</b><span class="faint" style="font-size:12px">Agency → projects → each project keeps its own prompts, competitors, runs and reports.</span><div class="tbl"><table><tr><th>Project</th><th>Prompts</th><th>Visibility</th><th>Share of voice</th><th>Citation gaps</th><th>Tracking</th><th>Last run</th></tr>${rows}</table></div></div>`); }catch(e){ return h; } }; }
 // menu, help, next step, master report, chat
 { const g=NAV.find(x=>x[0]==='AI visibility'); if(g) g[1].unshift(['aivis','AI Visibility Tracking','spark']); }
-HOW.aivis=['Track how often AI assistants mention and cite this project vs its competitors — separate for every project.',['Settings: country, providers, weekly / daily / manual','Prompts: generate with Claude, import CSV, or take from keywords','Run tracking — mentions, positions, citations per answer','Citation gaps → outreach / content tasks','History trend and white-label reports'],'Claude (connected), Perplexity / ChatGPT / Gemini (your keys on the backend), Claude web checks'];
+HOW.aivis=['See how often AI assistants name and cite this project, compared with its competitors.',['Prompts: add, import or generate the questions buyers ask, and test one live','Run tracking: every prompt goes to every engine you choose in Settings','Overview and Answers: who gets named, by engine and buying stage','Sources: the sites AI cites where you are missing','Strategy and Site readiness: the fixes, then History for reports'],'Claude (connected), Perplexity / ChatGPT / Gemini (your keys on the backend), Claude web checks'];
 JOURNEY_NEXT.aivis='social'; JOURNEY_NEXT.aisearch='aivis';
 { const _cp=chatPlan; chatPlan=async function(text){ if(!isDemo() && /ai visibility|track(ing)? (ai|chatgpt|gemini)|citation gap/i.test(text)){ S.view='aivis'; if(/run|track|check/i.test(text) && aiv().prompts.length){ setTimeout(()=>aivRun('Chat'),50); return {steps:['Running AI visibility tracking for '+S.project.name+' — results appear in AI Visibility Tracking.'],items:[]}; } return {steps:['Opened AI Visibility Tracking — add prompts, then run.'],items:[]}; } return _cp(text); }; }
 MOD_FNS['AI Visibility']={ctx:()=>{ const A=aiv(); const r=A.runs[0]; return {settings:A.settings,prompts:A.prompts.length,last:r?.stats,gaps:aivGaps(r).slice(0,20),missing:aivMissing(r).slice(0,20)}; },fix:async()=>{ const g=aivGaps(aiv().runs[0]).slice(0,10); g.forEach(x=>AIV_ACT.aivGapTask({x:x.domain+'|'+(x.isComp?'content':'outreach')})); aivMissing(aiv().runs[0]).slice(0,10).forEach(m=>AIV_ACT.aivTask({x:m.q})); return 'tasks created for citation gaps and missing prompts'; }};
-{ const _v=vAiVis; vAiVis=function(){ return _v()+modChatBox('AI Visibility',['Which prompts should we win first?','Why do competitors appear and we don’t?','Fix everything']); }; }
 // ===================== CREATIVE STUDIO — Image studio · Video studio · Timeline editor · AI avatar · Ask every AI =====================
 // Heavy binaries (photos, video clips, audio, rendered videos) live in memory (CSM); settings, scripts, timelines and small thumbnails are saved per project.
 const CSM={photo:{},media:{},full:{},res:{},videos:{},play:null,rec:null,busy:{},avatars:null,voices:null};

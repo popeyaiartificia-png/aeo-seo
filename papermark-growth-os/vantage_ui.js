@@ -297,58 +297,22 @@
     </div>` : ''}`;
   }
 
-  // ---------------- 3) AI SHARE-OF-MODEL MATRIX & PROMPT SIMULATOR ----------------
+  // ---------------- 3) TEST A PROMPT (shown in AI visibility → Prompts) ----------------
   function vModelMatrix(){
-    const A = typeof aiv === 'function' ? aiv() : {prompts: [], runs: []};
-    const run = A.runs?.[0];
     const sim = vst().aiSim;
-    const stages = ['Awareness', 'Consideration', 'Comparison', 'Decision'];
-    const classifyStage = q => {
-      const s = String(q || '').toLowerCase();
-      if(/vs|compare|alternative|better/.test(s)) return 'Comparison';
-      if(/price|cost|book|near me|quote|buy/.test(s)) return 'Decision';
-      if(/best|top|review|clinic|provider/.test(s)) return 'Consideration';
-      return 'Awareness';
-    };
-    const provs = run?.providers?.length ? run.providers : ['openai', 'perplexity', 'gemini', 'claude'];
-    const our = typeof ourHost === 'function' ? ourHost() : (S.project?.domain || '');
-    const cellRate = (stage, prov) => {
-      if(!run?.results?.length) return null;
-      const rows = run.results.filter(r => r.prov === prov && classifyStage(r.q) === stage);
-      if(!rows.length) return null;
-      const hits = rows.filter(r => r.mentioned.includes(our)).length;
-      return {pct: Math.round(100 * hits / rows.length), hits, total: rows.length};
-    };
-
-    return `${pageHead('Share-of-Model Matrix & Simulator', 'Cross-engine buyer-journey visibility matrix plus live multi-model prompt simulator (ChatGPT, Gemini, Perplexity).')}
-    <div class="card col" style="gap:10px">
-      <b>Live Multi-Engine Prompt Simulator</b>
-      <span class="faint" style="font-size:12px">Run one prompt across your connected AI keys side by side and inspect mention, sentiment, recommendation and citations immediately.</span>
-      <div class="row" style="gap:8px;flex-wrap:wrap">
-        <input id="vsim_prompt" type="text" value="${esc(vui().vsimPrompt || `What is the best ${S.profile?.industry || 'provider'} in ${S.profile?.locations || 'my city'}?`)}" style="flex:1;min-width:260px">
-        ${busyBtn('vosAiSimRun', 'Simulate across AI engines')}
-      </div>
-      ${sim ? `<div class="grid g3">${sim.results.map(r => `<div class="card flat col" style="gap:6px">
-        <div class="row" style="justify-content:space-between"><b>${esc(r.provider.toUpperCase())}</b>${r.status === 'ok' ? (r.mentioned ? pill('Mentioned ×' + r.mention_count, 'ok') : pill('Not mentioned', 'bad')) : pill(r.status, 'warn')}</div>
-        ${r.status === 'ok' ? `<div class="row" style="gap:6px">${pill(r.sentiment)}${pill(r.recommendation, r.recommendation === 'recommended' ? 'ok' : '')}<span class="faint mono" style="font-size:11px">${esc(r.model)}</span></div>
-          <div style="font-size:12px;max-height:160px;overflow:auto;white-space:pre-wrap">${esc(r.text)}</div>
-          ${(r.citations || []).length ? `<div class="faint" style="font-size:11px">Citations: ${r.citations.slice(0, 4).map(u => `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(u)}</a>`).join(', ')}</div>` : ''}`
-          : `<span class="faint" style="font-size:12px">${esc(r.error)}</span>`}
-      </div>`).join('')}
-      <div><button class="btn sm" data-a="vosSimPromote">➕ Add prompt to AI Visibility tracking</button></div></div>` : ''}
-    </div>
-    <div class="card col" style="gap:10px;margin-top:12px">
-      <b>Share-of-Model Heatmap Matrix (Buyer Journey × AI Engine)</b>
-      <span class="faint" style="font-size:12px">Built from your latest AI Visibility run (${run ? run.stats.answers + ' answers' : 'run AI Visibility Tracking to populate'}).</span>
-      <div class="tbl"><table><thead><tr><th>Journey Stage</th>${provs.map(p => `<th>${esc(p)}</th>`).join('')}</tr></thead><tbody>
-        ${stages.map(stName => `<tr><td><b>${stName}</b></td>${provs.map(p => {
-          const c = cellRate(stName, p);
-          if(!c) return '<td><span class="vos-heat lo">—</span></td>';
-          const cls = c.pct >= 50 ? 'hi' : c.pct > 0 ? 'mid' : 'lo';
-          return `<td><span class="vos-heat ${cls}" title="${c.hits}/${c.total} answers">${c.pct}%</span></td>`;
-        }).join('')}</tr>`).join('')}
-      </tbody></table></div>
-    </div>`;
+    const tone = r => r.status !== 'ok' ? 'miss' : r.mentioned ? 'you' : '';
+    return `<section class="av-card">
+      <header><div><h2>Test a prompt</h2><p>Ask every connected AI engine one question now and compare the answers side by side. Nothing is saved to tracking unless you add it.</p></div></header>
+      <div class="av-ask"><input id="vsim_prompt" type="text" aria-label="Prompt to test" value="${esc(vui().vsimPrompt || `What is the best ${S.profile?.industry || 'provider'} in ${S.profile?.locations || 'my city'}?`)}">${busyBtn('vosAiSimRun', 'Ask all engines')}</div>
+      ${sim ? `<div class="av-answers">${sim.results.map(r => `<article>
+          <header><b>${esc(r.provider)}</b><span class="av-tag ${tone(r)}">${r.status !== 'ok' ? esc(r.status) : r.mentioned ? 'Named ×' + r.mention_count : 'Not named'}</span></header>
+          ${r.status === 'ok' ? `<div class="av-tags">${r.sentiment ? `<span class="av-tag">${esc(r.sentiment)}</span>` : ''}${r.recommendation ? `<span class="av-tag ${r.recommendation === 'recommended' ? 'ok' : ''}">${esc(r.recommendation)}</span>` : ''}<span class="av-mono">${esc(r.model || '')}</span></div>
+            <p>${esc(r.text)}</p>
+            ${(r.citations || []).length ? `<footer>${r.citations.slice(0, 4).map(u => `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(String(u).replace(/^https?:\/\/(www\.)?/, '').split('/')[0])}</a>`).join('')}</footer>` : ''}`
+          : `<p class="av-sub">${esc(r.error || '')}</p>`}
+        </article>`).join('')}</div>
+        <div class="av-foot"><button class="btn" data-a="vosSimPromote">Add this prompt to tracking</button></div>` : ''}
+    </section>`;
   }
 
   // ---------------- 4) BEFORE & AFTER RESULTS (replaces ROI forecast) ----------------
@@ -542,6 +506,7 @@
   addNav('Technical SEO', ['vcwv', 'CWV & Speed Budget', 'chart']);
   addNav('Technical SEO', ['vschema', 'Rich Result Previewer', 'tool']);
   addNav('AI visibility', ['vmatrix', 'Share-of-Model Matrix', 'spark']);
+  window.vosSimCard = vModelMatrix;
   addNav('Analytics & reports', ['vroi', 'Before & After Results', 'chart']);
 
   // Keep nav search input focus across renders when typing

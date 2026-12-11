@@ -65,7 +65,7 @@ function vAeoTools(){
          }))}
          ${aeoFaint(rd.rendered.limitations || '')}`
       : `<div class="note" style="font-size:12px"><b>Raw HTML observed:</b> ${esc(rd.raw?.title || 'no title')} · ${rd.raw?.word_count ?? 0} words · ${rd.raw?.links ?? 0} links · JSON-LD: ${esc((rd.raw?.jsonld_types || []).join(', ') || 'none')}<br><b>JS rendering:</b> ${esc(rd.rendered?.reason || rd.rendered?.state || 'unavailable')}</div>`) : ''}</div>`;
-  return `<div class="col" style="gap:14px"><div class="card col" style="gap:4px"><h2 style="margin:0">AEO Toolkit</h2>${aeoFaint(`Checks for ${S.project.domain} that answer engines (ChatGPT, Perplexity, Claude, Gemini, Copilot) depend on. Results are evidence to review, not ranking or citation guarantees.`)}</div>${crawl}${audit}${renderCard}${llms}${logs}${wiki}${idx}</div>`;
+  return `<div class="av-tools">${crawl}${llms}${audit}${renderCard}${wiki}${idx}${logs}</div>`;
 }
 
 function aeoMk(au, f){

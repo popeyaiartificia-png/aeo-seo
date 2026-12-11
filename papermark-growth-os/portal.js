@@ -103,6 +103,28 @@
     return `<li><div><b>${esc(i.title)}</b><small>${esc(area_(i))}${i.url ? ' · ' + esc(i.url) : ''}${i.due && i.flowState !== 'done' ? ' · due ' + esc(String(i.due).slice(0, 10)) : ''}</small></div><span class="clo-status" style="--c:${c}">${ph}</span></li>`; }).join('')}</ul>`;
   const kwRows = (list, n) => `<ul class="clo-rows clo-kw">${list.slice().sort((a, b) => (b.traffic || b.vol || 0) - (a.traffic || a.vol || 0)).slice(0, n).map(k => `<li><span class="clo-pos ${posCls(k.pos)}" title="Google position">${k.pos}</span><div><b>${esc(k.kw)}</b><small>${esc(k.url || '')}</small></div><span class="clo-vol"><b>${fmt(k.vol)}</b> searches/mo</span></li>`).join('')}</ul>`;
 
+  // Shared panels: client Overview and team Overview draw the same charts from the same data.
+  function pipeline(items){
+    const by = {}; items.forEach(i => { const p = phase(i); by[p] = (by[p] || 0) + 1; }); const tot = items.length;
+    if(!tot) return empty('task', 'Work appears here once it is planned.');
+    return `<div class="clo-split"><div class="clo-split-bar" role="img" aria-label="Work by stage">${PHASES.map(([p, c]) => by[p] ? `<i style="flex:${by[p]};background:${c}" title="${p}: ${by[p]}"></i>` : '').join('')}</div>
+      <ul>${PHASES.map(([p, c]) => `<li><i style="background:${c}" aria-hidden="true"></i><span>${p}</span><b>${fmt(by[p] || 0)}</b><em>${pct(by[p] || 0, tot)}%</em></li>`).join('')}</ul>
+      <p class="clo-note">${fmt(tot)} items · ${pct(by['Live & verified'] || 0, tot)}% live and verified</p></div>`;
+  }
+  function byArea(items){
+    const a = {}; items.forEach(i => { const k = area_(i); a[k] = a[k] || {t: 0, d: 0}; a[k].t++; if(i.flowState === 'done') a[k].d++; });
+    const rows = Object.entries(a).sort((x, y) => y[1].t - x[1].t).slice(0, 7); if(!rows.length) return empty('task', 'Work will appear here once planned.');
+    const max = rows[0][1].t;
+    return `<div class="clo-areas">${rows.map(([k, v]) => `<div class="clo-area-r" title="${esc(k)}: ${v.d} done of ${v.t}"><span class="l">${esc(k)}</span><span class="t" aria-hidden="true"><i class="d" style="width:${100 * v.d / max}%"></i><i class="o" style="width:${100 * (v.t - v.d) / max}%"></i></span><b>${v.d}<small>/${v.t}</small></b></div>`).join('')}</div>
+      <div class="clo-legend"><span><i style="background:#10B981"></i>Done</span><span><i style="background:#C7D2FE"></i>Open</span></div>`;
+  }
+  function aiSummary(){
+    const A = S.ais; if(!A || !A.prompts?.length || typeof aisStats !== 'function') return empty('spark', 'AI answer tracking has not started yet.');
+    const s = aisStats(), maxE = Math.max(1, ...A.engines.map(e => s.by[e].mentions + s.by[e].cited));
+    return `<div class="clo-ai"><div class="clo-ai-top">${ring(s.vis, 'AI visibility', '#8B5CF6')}<dl><div><dt>Mentions</dt><dd>${fmt(s.mentions)}</dd></div><div><dt>Citations</dt><dd>${fmt(s.cited)}</dd></div><div><dt>Questions tracked</dt><dd>${fmt(A.prompts.length)}</dd></div></dl></div>
+      ${bars(A.engines.map(e => ({l: ENG[e] || e, v: s.by[e].mentions + s.by[e].cited, txt: `${s.by[e].mentions} / ${s.by[e].cited}`, c: '#8B5CF6'})), maxE)}<p class="clo-note">Per assistant: mentions / citations</p></div>`;
+  }
+
   function vHome(){
     const D = data(), wins = D.done.slice(-5).reverse(), ap = D.items.filter(needsClient), doing = D.items.filter(i => i.flowState !== 'done').slice(0, 6);
     const hi = D.org ? `Organic visitors are ${D.org.cur >= D.org.prev ? 'up' : 'down'} <b>${Math.abs(delta(D.org.cur, D.org.prev))}%</b> over the last ${D.back} months` : 'Your growth summary appears here once search data is connected';
@@ -118,6 +140,11 @@
     <div class="clo-grid g-2-1">
       ${clPanel('Organic visitors', D.R ? area(D.R.labels.slice(-12), D.R.organic.slice(-12), '#6366F1') : empty('chart', 'Traffic appears here once Search Console or a rank tool is connected.'), D.R ? '<span class="clo-meta">Last 12 months</span>' : '', 'clo-chart')}
       ${clPanel('Where your keywords rank', D.R ? rankSplit(D.R) : empty('key', 'Keyword positions appear once rankings are tracked.'), clMore('cl_growth', 'Details'))}
+    </div>
+    <div class="clo-grid g-3">
+      ${clPanel('Work pipeline', pipeline(D.items), clMore('cl_work', 'Details'))}
+      ${clPanel('AI answer visibility', aiSummary(), clMore('cl_ai', 'Details'))}
+      ${clPanel('Progress by area', byArea(D.items))}
     </div>
     <div class="clo-grid g-1-1">
       ${wins.length ? clPanel('Recent wins', workRows(wins), clMore('cl_work', 'All work'))
@@ -264,10 +291,20 @@
     return `<section class="ov-sec"><header class="ov-sec-h"><h2>Core features</h2><p>Where the work happens</p></header>
       <div class="ov-feats">${cards.map(([v, n, ic, tone, val, note, cta]) => `<button class="ov-feat" data-tone="${tone}" data-a="go" data-x="${v}"><span class="ov-feat-top"><span class="ov-feat-ic" aria-hidden="true">${gqIcon(ic) || ico(ic)}</span><b>${n}</b></span><span class="ov-feat-v">${val}</span><span class="ov-feat-n">${note}</span><span class="ov-feat-cta">${cta}<span aria-hidden="true">→</span></span></button>`).join('')}</div></section>`;
   }
+
+  // Team Overview: search performance and delivery, built from the client-view chart helpers.
+  function teamInsights(){
+    const items = S.items || [], R = S.rank, n = R ? R.labels.length : 0, back = Math.min(3, Math.max(0, n - 1));
+    let top = '';
+    if(R && n){ const cur = R.organic[n - 1], prev = R.organic[n - 1 - back], d = delta(cur, prev);
+      top = `<div class="clo-grid g-2-1">${clPanel('Organic traffic', area(R.labels.slice(-12), R.organic.slice(-12), '#6366F1'), `<span class="clo-meta"><b>${fmt(cur)}</b>/mo · <span class="clo-d ${d >= 0 ? 'up' : 'down'}">${d >= 0 ? '+' : '−'}${Math.abs(d)}%</span> vs ${back} months ago</span>`, 'clo-chart')}${clPanel('Keyword positions', rankSplit(R), clMore('keywords', 'Rankings'))}</div>`; }
+    return `<section class="ov-sec ov-ins"><header class="ov-sec-h"><h2>Performance & delivery</h2><p>Search results and where the work stands</p></header>${top}
+      <div class="clo-grid g-3">${clPanel('Work pipeline', pipeline(items), clMore('tasks', 'Board'))}${clPanel('AI answer visibility', aiSummary(), clMore('aivis', 'Details'))}${clPanel('Progress by area', byArea(items))}</div></section>`;
+  }
   const prevHome = VIEWS.home;
   VIEWS.home = function(){
     const h = prevHome.apply(this, arguments);
-    return h.includes('<!-- home-capabilities -->') ? ovSlot(h, 'home-capabilities', featureRow()) : h;
+    return h.includes('<!-- home-capabilities -->') ? ovSlot(ovSlot(h, 'home-capabilities', featureRow()), 'home-insights', teamInsights()) : h;
   };
 
   function teamGroups(){
