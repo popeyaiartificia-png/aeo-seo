@@ -566,9 +566,9 @@
     const shares = st().shares || [];
     const domVer = st().brandDomVer;
     const decay = st().gscDecay;
-    return `<div class="card col" style="gap:10px;margin-top:12px;border-left:4px solid var(--cobalt)">
-      <div class="row" style="justify-content:space-between;flex-wrap:wrap;gap:8px">
-        <div><b>ASV Client Sharing, Custom Domain & Content Decay</b><div class="faint" style="font-size:12px">Create expiring / password-protected client report links, verify custom white-label DNS TXT, and spot Search Console pages losing clicks.</div></div>
+    return `<div class="card col mf-panel" style="gap:14px;margin-top:16px">
+      <div class="mf-ph" style="--tone:#2563EB;flex-wrap:wrap"><span class="mf-ph-ic">${ico('link')}</span>
+        <div><h3>Client sharing, custom domain & content decay</h3><p>Create expiring or password-protected report links for clients, verify a white-label domain (DNS TXT), and find Search Console pages that are losing clicks.</p></div>
         <div class="row" style="gap:6px">${busyBtn('sveShareRefresh', 'Refresh links', 'ghost')}${busyBtn('sveGscDecay', 'Find decaying pages (GSC)')}</div>
       </div>
       <div class="fields">
@@ -610,9 +610,9 @@
   function searchDataPanel(defaultMode){
     const res = st().sdResult;
     const mode = ui().sdMode || defaultMode || 'keywords';
-    return `<div class="card col" style="gap:10px;margin-top:12px;border-left:4px solid var(--cobalt)">
-      <div class="row" style="justify-content:space-between;flex-wrap:wrap;gap:6px">
-        <div><b>Authorized Search Data & Off-Page Connectors</b><div class="faint" style="font-size:12px">DataForSEO (Keywords, SERP Top-10, Competitors, Backlinks, Unlinked Mentions, Local 5×5 Grid), Moz/Ahrefs Authority, Directory NAP Check, Copyscape Plagiarism & Bing Submit.</div></div>
+    return `<div class="card col mf-panel" style="gap:14px;margin-top:16px">
+      <div class="mf-ph" style="--tone:#7C3AED"><span class="mf-ph-ic">${ico('graph')}</span>
+        <div><h3>Search data & off-page connectors</h3><p>DataForSEO (keywords, live top-10 SERP, competitors, backlinks, unlinked mentions, local 5×5 grid), Moz / Ahrefs authority, directory NAP check, Copyscape plagiarism and Bing URL submit.</p></div>
       </div>
       <div class="fields">
         <label class="f">Adapter<select data-ch="ui" data-k="sdMode" id="sd_mode">${[['keywords', 'DataForSEO: Keyword Ideas'], ['serp', 'DataForSEO: Live SERP Check'], ['competitors', 'DataForSEO: Competitors'], ['backlinks', 'DataForSEO: Backlinks'], ['unlinked', 'DataForSEO: Unlinked Brand Mentions'], ['local_grid', 'DataForSEO: Local Maps 5×5 Grid'], ['authority', 'Moz / Ahrefs / DFS Authority Compare'], ['listings', 'Live Directory NAP Check'], ['bing', 'Bing Webmaster URL Submit'], ['plagiarism', 'Copyscape Plagiarism Check']].map(([k, l]) => opt(k, l, mode)).join('')}</select></label>
