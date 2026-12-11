@@ -88,26 +88,41 @@
   const manager = () => (S.team || []).find(m => m.type === 'human' && m.perm === 'owner') || (S.team || []).find(m => m.type === 'human');
 
   // ---------------------------------------------------------------- views
+  // Overview: summary header, one KPI band, traffic trend + ranking split, then work and keywords.
+  const clMeter = (p, label) => `<span class="clo-meter" role="meter" aria-label="${label}" aria-valuenow="${p}" aria-valuemin="0" aria-valuemax="100"><i style="width:${p}%"></i></span>`;
+  const clStat = (label, value, d, note, extra = '') => `<div class="clo-stat"><span class="clo-stat-l">${label}${d == null ? '' : `<em class="${d >= 0 ? 'up' : 'down'}">${d >= 0 ? '+' : '−'}${Math.abs(d)}%</em>`}</span><b>${value}</b>${extra}<small>${note || ''}</small></div>`;
+  const clPanel = (title, body, extra = '', cls = '') => `<section class="clo-panel ${cls}"><header><h2>${title}</h2>${extra}</header><div class="clo-body">${body}</div></section>`;
+  const clMore = (view, label) => `<button class="clo-link" data-a="go" data-x="${view}">${label}<span aria-hidden="true">→</span></button>`;
+  function rankSplit(R){
+    const segs = kwSegs(R), tot = R.list.length;
+    return `<div class="clo-split"><div class="clo-split-bar" role="img" aria-label="Keyword positions">${segs.map(s => s.v ? `<i style="flex:${s.v};background:${s.c}" title="${esc(s.l)}: ${s.v}"></i>` : '').join('')}</div>
+      <ul>${segs.map(s => `<li><i style="background:${s.c}" aria-hidden="true"></i><span>${esc(s.l)}</span><b>${fmt(s.v)}</b><em>${pct(s.v, tot)}%</em></li>`).join('')}</ul>
+      <p class="clo-note">${fmt(tot)} keywords tracked · ${fmt(segs[0].v + segs[1].v)} on page 1</p></div>`;
+  }
+  const workRows = list => `<ul class="clo-rows">${list.map(i => { const ph = phase(i), c = (PHASES.find(p => p[0] === ph) || PHASES[1])[1];
+    return `<li><div><b>${esc(i.title)}</b><small>${esc(area_(i))}${i.url ? ' · ' + esc(i.url) : ''}${i.due && i.flowState !== 'done' ? ' · due ' + esc(String(i.due).slice(0, 10)) : ''}</small></div><span class="clo-status" style="--c:${c}">${ph}</span></li>`; }).join('')}</ul>`;
+  const kwRows = (list, n) => `<ul class="clo-rows clo-kw">${list.slice().sort((a, b) => (b.traffic || b.vol || 0) - (a.traffic || a.vol || 0)).slice(0, n).map(k => `<li><span class="clo-pos ${posCls(k.pos)}" title="Google position">${k.pos}</span><div><b>${esc(k.kw)}</b><small>${esc(k.url || '')}</small></div><span class="clo-vol"><b>${fmt(k.vol)}</b> searches/mo</span></li>`).join('')}</ul>`;
+
   function vHome(){
-    const D = data(), wins = D.done.slice(-5).reverse(), ap = D.items.filter(needsClient);
-    const hi = D.org ? `Organic visitors ${D.org.cur >= D.org.prev ? 'up' : 'down'} <b>${Math.abs(delta(D.org.cur, D.org.prev))}%</b> over the last ${D.back} months` : 'Your growth summary appears here once search data is connected';
-    return `<div class="cl-hero"><div><span class="cl-eyebrow">${esc(S.project.domain || '')}</span><h1>${esc(S.project.name)}</h1><p>${hi}.</p>
-        ${ap.length ? `<button class="cl-cta" data-a="go" data-x="cl_approvals">${ico('check')} ${ap.length} item${ap.length > 1 ? 's' : ''} waiting for your approval</button>` : `<span class="cl-ok">${ico('check')} Nothing needs your attention right now</span>`}</div>
-      ${D.health != null ? `<div class="cl-hero-ring">${ring(D.health, 'Site health', '#fff')}<span>Site health</span></div>` : ''}</div>
-    <div class="cl-kpis">
-      ${kpi('Organic visitors / month', D.org ? fmt(D.org.cur) : '—', D.org ? delta(D.org.cur, D.org.prev) : null, D.R?.organic.slice(-12), D.org ? `vs ${fmt(D.org.prev)} ${D.back} months ago` : 'Connect Search Console', '#6366F1')}
-      ${kpi('Keywords on page 1', D.t10 ? fmt(D.t10.cur) : '—', D.t10 ? delta(D.t10.cur, D.t10.prev) : null, D.top10.slice(-12), D.R ? `of ${fmt(D.R.list.length)} tracked keywords` : '', '#0EA5E9')}
-      ${kpi('AI answer visibility', D.ais ? D.ais.vis + '%' : '—', null, (S.ais?.hist || []).map(h => h.cited), D.ais ? `${D.ais.cited} citations · ${D.ais.mentions} mentions` : 'Tracking not started', '#8B5CF6')}
-      ${kpi('Work delivered', fmt(D.done.length), null, null, `${pct(D.done.length, D.items.length)}% of ${D.items.length} planned items`, '#10B981')}
+    const D = data(), wins = D.done.slice(-5).reverse(), ap = D.items.filter(needsClient), doing = D.items.filter(i => i.flowState !== 'done').slice(0, 6);
+    const hi = D.org ? `Organic visitors are ${D.org.cur >= D.org.prev ? 'up' : 'down'} <b>${Math.abs(delta(D.org.cur, D.org.prev))}%</b> over the last ${D.back} months` : 'Your growth summary appears here once search data is connected';
+    return `<header class="clo-head"><div><span class="clo-eyebrow">${esc(S.project.domain || '')}</span><h1>${esc(S.project.name)}</h1><p>${hi}.</p></div>
+      ${ap.length ? `<button class="clo-cta" data-a="go" data-x="cl_approvals"><span class="clo-dot warn" aria-hidden="true"></span>${ap.length} item${ap.length > 1 ? 's' : ''} waiting for your approval<span aria-hidden="true">→</span></button>` : `<span class="clo-clear"><span class="clo-dot" aria-hidden="true"></span>Nothing needs your attention right now</span>`}</header>
+    <section class="clo-stats" aria-label="Results at a glance">
+      ${clStat('Site health', D.health != null ? `${D.health}<small>%</small>` : '—', null, 'Pages indexable and working', D.health != null ? clMeter(D.health, 'Site health') : '')}
+      ${clStat('Monthly visitors', D.org ? fmt(D.org.cur) : '—', D.org ? delta(D.org.cur, D.org.prev) : null, D.org ? `Organic · vs ${fmt(D.org.prev)} ${D.back} months ago` : 'Connect Search Console', spark(D.R?.organic.slice(-12), '#6366F1'))}
+      ${clStat('Keywords on page 1', D.t10 ? fmt(D.t10.cur) : '—', D.t10 ? delta(D.t10.cur, D.t10.prev) : null, D.R ? `of ${fmt(D.R.list.length)} tracked keywords` : 'Not tracked yet', spark(D.top10.slice(-12), '#6366F1'))}
+      ${clStat('AI answer visibility', D.ais ? `${D.ais.vis}<small>%</small>` : '—', null, D.ais ? `${D.ais.cited} citations · ${D.ais.mentions} mentions` : 'Tracking not started')}
+      ${clStat('Work delivered', fmt(D.done.length), null, `${pct(D.done.length, D.items.length)}% of ${D.items.length} planned items`, clMeter(pct(D.done.length, D.items.length), 'Work delivered'))}
+    </section>
+    <div class="clo-grid g-2-1">
+      ${clPanel('Organic visitors', D.R ? area(D.R.labels.slice(-12), D.R.organic.slice(-12), '#6366F1') : empty('chart', 'Traffic appears here once Search Console or a rank tool is connected.'), D.R ? '<span class="clo-meta">Last 12 months</span>' : '', 'clo-chart')}
+      ${clPanel('Where your keywords rank', D.R ? rankSplit(D.R) : empty('key', 'Keyword positions appear once rankings are tracked.'), clMore('cl_growth', 'Details'))}
     </div>
-    <div class="cl-grid g-2-1">
-      ${card('Organic visitors', D.R ? area(D.R.labels.slice(-12), D.R.organic.slice(-12), '#6366F1') : empty('chart', 'Traffic appears here once Search Console or a rank tool is connected.'), `<span class="cl-chip">Last 12 months</span>`)}
-      ${card('Where your keywords rank', D.R ? donut(kwSegs(D.R), fmt(D.R.list.length), 'keywords') : empty('key', 'Keyword positions appear once rankings are tracked.'))}
-    </div>
-    <div class="cl-grid g-1-1">
-      ${wins.length ? card('Recent wins', `<ol class="cl-timeline">${wins.map(w => `<li><i></i><div><b>${esc(w.title)}</b><span>${esc(area_(w))}${w.url ? ' · ' + esc(w.url) : ''}</span></div></li>`).join('')}</ol>`)
-        : card('What we’re working on', nowList(D.items.filter(i => i.flowState !== 'done').slice(0, 6)), `<button class="cl-link" data-a="go" data-x="cl_work">See all →</button>`)}
-      ${card('Top keywords', D.R ? kwList(D.R.list, 6) : empty('key', 'No keywords tracked yet.'), `<button class="cl-link" data-a="go" data-x="cl_growth">See all →</button>`)}
+    <div class="clo-grid g-1-1">
+      ${wins.length ? clPanel('Recent wins', workRows(wins), clMore('cl_work', 'All work'))
+        : clPanel('What we’re working on', doing.length ? workRows(doing) : empty('check', 'Nothing in progress right now.'), clMore('cl_work', 'All work'))}
+      ${clPanel('Top keywords', D.R ? kwRows(D.R.list, 6) : empty('key', 'No keywords tracked yet.'), clMore('cl_growth', 'All keywords'))}
     </div>`;
   }
   function kwSegs(R){
