@@ -107,7 +107,8 @@ def test_ai_provider_routes(c, monkeypatch):
     msgs = [{"role": "system", "content": "be brief"}, {"role": "user", "content": "a"}, {"role": "user", "content": "b"}]
     j = c.post("/api/llm", json={"provider": "claude", "messages": msgs, "images": ["data:image/png;base64,QUJD"]}, headers=H).json()
     body = calls[-1][2]["json"]
-    assert j["text"] == "claude says hi" and body["system"] == "be brief" and len(body["messages"]) == 1  # merged consecutive user turns
+    assert j["text"] == "claude says hi" and body["system"].endswith("\n\nbe brief") and len(body["messages"]) == 1  # merged consecutive user turns
+    assert body["system"].startswith("Security rules:")  # the gateway's injection guard leads every system prompt
     assert body["messages"][0]["content"][0]["type"] == "image" and body["messages"][0]["content"][1]["text"] == "a\n\nb"
     assert c.post("/api/llm", json={"provider": "gemini", "messages": msgs}, headers=H).json()["text"] == "gemini says hi"
     assert c.post("/api/llm", json={"provider": "nope", "messages": msgs}, headers=H).status_code == 422

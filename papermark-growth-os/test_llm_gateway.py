@@ -177,3 +177,33 @@ def test_usage_normalisation_and_prices():
         {"in": 40, "cached": 10, "write": 0, "out": 10}
     assert gw.price({}, "gpt-5-mini-2025-08-07") == (0.25, 2.0, 0.025) and gw.price({}, "gpt-5-2025") == (1.25, 10, 0.125)
     assert gw.price({"LLM_PRICES": '{"sonar":[1,1,0]}'}, "sonar-pro") == (1, 1, 0) and gw.price({}, "unknown") is None
+
+
+def test_end_to_end_workspace_tagging_retry_and_usage(monkeypatch, tmp_path):
+    """Real app: middleware tags the workspace, _call marks a provider 503 transient, the gateway retries, /usage reports."""
+    import httpx
+    from fastapi.testclient import TestClient
+
+    import growth_routes as g
+    import server
+
+    monkeypatch.setattr(server, "keys_for", lambda req: {"OPENAI_KEY": "sk-test", "OPENAI_MODEL": "gpt-5-mini"})
+    monkeypatch.setattr(gw.time, "sleep", lambda s: None)
+    monkeypatch.setattr(g, "STATE_FILE", tmp_path / "growth.json")  # never touch the real workspace data
+    n = {"i": 0}
+
+    def fake(method, url, **kw):
+        n["i"] += 1
+        if n["i"] == 1:
+            return httpx.Response(503, text="overloaded")
+        return httpx.Response(200, json={"model": "gpt-5-mini", "choices": [{"message": {"content": "hi"}, "finish_reason": "stop"}],
+                                         "usage": {"prompt_tokens": 1000, "completion_tokens": 100}})
+
+    monkeypatch.setattr(g.httpx, "request", fake)
+    c, h = TestClient(server.app), {"X-Company": "acme", "X-Project": "site"}
+    j = c.post("/api/llm", json={"provider": "openai", "messages": [{"role": "user", "content": "hey"}]}, headers=h).json()
+    assert j["text"] == "hi" and n["i"] == 2 and j["gateway"]["cost_usd"] == pytest.approx((1000 * 0.25 + 100 * 2.0) / 1e6)
+    assert c.post("/api/llm", json={"provider": "openai", "messages": [{"role": "user", "content": "hey"}]}, headers=h).json()["gateway"]["cached"]
+    u = c.get("/api/llm/usage", headers=h).json()["totals"]
+    assert u["calls"] == 2 and u["errors"] == 0 and u["cache_hits"] == 1  # the retried 503 is absorbed: success + cache hit
+    assert c.get("/api/llm/usage", headers={"X-Company": "other"}).json()["totals"]["calls"] == 0  # workspaces are isolated
