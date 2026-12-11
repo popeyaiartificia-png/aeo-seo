@@ -37,6 +37,7 @@ from urllib.parse import quote, urlsplit
 import aeo_routes
 import db
 import httpx
+import llm_gateway
 import sve_routes
 from fastapi import APIRouter, Body, HTTPException, Request
 from fastapi.responses import Response
@@ -172,18 +173,29 @@ def _sve_audit(key: str, action: str, detail: dict) -> None:
 # ================================================================ provider HTTP
 
 
+def _provider_error(status: int, detail: str, transient: bool, retry_after: str | None = None) -> HTTPException:
+    """HTTPException tagged for the LLM gateway: transient errors are retried and can fall back to another provider."""
+    e = HTTPException(status, detail)
+    e.transient = transient
+    try:
+        e.retry_after = float(retry_after) if retry_after else None
+    except ValueError:
+        e.retry_after = None
+    return e
+
+
 def _call(method: str, url: str, *, timeout: float = 120, **kw) -> httpx.Response:
     host = urlsplit(url).hostname
     try:
         r = httpx.request(method, url, timeout=timeout, **kw)
     except httpx.HTTPError as e:
-        raise HTTPException(502, f"Could not reach {host}: {type(e).__name__}") from e
+        raise _provider_error(502, f"Could not reach {host}: {type(e).__name__}", True) from e
     if r.status_code in (401, 403):
         raise HTTPException(400, f"{host} rejected the API key (HTTP {r.status_code}). Check it in API keys.")
     if r.status_code == 429:
-        raise HTTPException(429, f"{host} rate limit or quota reached. Try again later.")
+        raise _provider_error(429, f"{host} rate limit or quota reached. Try again later.", True, r.headers.get("retry-after"))
     if r.status_code >= 400:
-        raise HTTPException(502, f"{host} returned HTTP {r.status_code}: {r.text[:300]}")
+        raise _provider_error(502, f"{host} returned HTTP {r.status_code}: {r.text[:300]}", r.status_code in llm_gateway.TRANSIENT)
     return r
 
 
@@ -215,7 +227,37 @@ def _data_url(u: str) -> tuple[str, str]:
     return m.group(1), m.group(2)
 
 
+CLAUDE_CURRENT = re.compile(r"claude-(fable|mythos|opus-5|sonnet-5|haiku-5|opus-4-[6-9]|sonnet-4-6)")  # effort + new web search
+
+
 def llm_complete(
+    k: dict,
+    provider: str,
+    messages: list[dict],
+    model: str | None = None,
+    effort: str | None = None,
+    images: list[str] | None = None,
+    max_tokens: int = 4096,
+    web_search: bool = False,
+    *,
+    task: str = "general",
+    cache: bool = True,
+    fresh: bool = False,
+) -> dict:
+    """Every text-model call: goes through llm_gateway (guards, routing, cache, limits, retry, fallback, cost log)."""
+    p = ALIASES.get((provider or "").lower(), (provider or "").lower())
+    if not any(str(m.get("content") or "").strip() for m in messages or []) or len(json.dumps(messages, default=str)) > 400_000:
+        raise HTTPException(422, "Send 1+ messages with content (at most ~400 KB)")
+    imgs = (images or [])[:4]
+    return llm_gateway.complete(
+        k, p, messages, model,
+        lambda prov, mdl, msgs: _provider_complete(k, prov, msgs, mdl, effort, imgs, max_tokens, web_search),
+        task=task, cache=cache, fresh=fresh, web_search=web_search,
+        key_extra=[effort, max_tokens, web_search, hashlib.sha256("".join(imgs).encode()).hexdigest() if imgs else ""],
+    )
+
+
+def _provider_complete(
     k: dict,
     provider: str,
     messages: list[dict],
