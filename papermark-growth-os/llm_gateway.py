@@ -49,10 +49,12 @@ PRICES = {
     "claude-haiku-5-5": (0.10, 0.50, 0.01), "claude-haiku-4-5": (1, 5, 0.10),
     "gpt-5-mini": (0.25, 2.0, 0.025), "gpt-5": (1.25, 10, 0.125),
     "gemini-2.5-flash-lite": (0.10, 0.40, 0.01), "gemini-2.5-flash": (0.30, 2.50, 0.03),
+    "gemini-3.5-flash-lite": (0.30, 2.50, 0.03),
 }
 CACHE_WRITE = 1.25  # Anthropic bills cache writes at 1.25x input
 SMALL = {"claude": ("ANTHROPIC_MODEL_SMALL", "claude-haiku-5-5"), "openai": ("OPENAI_MODEL_SMALL", "gpt-5-mini"),
          "gemini": ("GEMINI_MODEL_SMALL", "gemini-2.5-flash-lite")}
+MAIN_MODEL = {"claude": "ANTHROPIC_MODEL", "openai": "OPENAI_MODEL", "gemini": "GEMINI_MODEL"}
 PROVIDER_KEYS = {"claude": ("ANTHROPIC_KEY", "CLAUDE_KEY"), "openai": ("OPENAI_KEY",), "gemini": ("GEMINI_KEY",)}
 DEFAULT_ROUTES = {"questions": "small"}  # drafting question lists is easy work; everything else keeps the main model
 DEFAULT_TTL, TASK_TTL = 600, {"research": 6 * 3600, "visibility": 0}  # visibility answers are measurements: never cached
@@ -69,7 +71,10 @@ INJECTION = re.compile(
     r"|new\s+instructions\s*:|do\s+anything\s+now", re.I)
 SECRETS = re.compile(r"sk-(?:ant-|proj-)?[A-Za-z0-9_-]{20,}|AKIA[0-9A-Z]{16}|AIza[0-9A-Za-z_-]{35}|gh[pousr]_[A-Za-z0-9]{30,}"
                      r"|xox[abpr]-[A-Za-z0-9-]{10,}|-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]+?-----END [A-Z ]*PRIVATE KEY-----")
-CARD = re.compile(r"(?<!\d)(?:\d[ -]?){12,18}\d(?!\d)")
+CARD = re.compile(r"(?<![\d.])(?:\d[ -]?){12,18}\d(?![\d.])")
+# Issuer prefixes (Visa, Mastercard, Amex, Discover, JCB, Diners, UnionPay, RuPay, Maestro). Luhn alone matches ~1 in 10
+# random numbers, e.g. the millisecond timestamps (17…) inside app data, so a candidate also needs a real card prefix.
+CARD_PREFIX = re.compile(r"4|5[1-5]|2(?:2[2-9]|[3-6]\d|7[01]|720)|3[47]|6011|64[4-9]|65|35|3(?:0[0-5]|[689])|62|60|81|82|508|50|5[6-9]|6[37]")
 PII = (("AADHAAR", re.compile(r"(?<!\d)\d{4}[ -]?\d{4}[ -]?\d{4}(?!\d)")), ("EMAIL", re.compile(r"[\w.+-]+@[\w-]+\.[\w.-]+")),
        ("PAN", re.compile(r"\b[A-Z]{5}\d{4}[A-Z]\b")), ("PHONE", re.compile(r"(?<![\w+])\+?\d[\d ().-]{8,}\d(?!\w)")))
 TRANSIENT = {408, 409, 425, 429, 500, 502, 503, 504, 529}
@@ -142,6 +147,8 @@ def route(k: dict, provider: str, model: str | None, task: str) -> str | None:
     tier = {**DEFAULT_ROUTES, **_jsonset(k, "LLM_ROUTES")}.get(task, "default")
     if tier == "small" and provider in SMALL:
         name, default = SMALL[provider]
+        if re.search(r"(^|[-_.])(lite|mini|nano|haiku)([-_.]|$)", k.get(MAIN_MODEL[provider]) or ""):  # not the "mini" in gemini
+            return None  # the workspace already runs a small model: never swap it for another (possibly older) one
         return k.get(name) or default
     return None
 
@@ -176,7 +183,7 @@ def scrub(text: str, k: dict) -> tuple[str, list[str]]:
 
     def card(m):
         d = re.sub(r"\D", "", m.group())
-        if 13 <= len(d) <= 19 and _luhn(d):
+        if 13 <= len(d) <= 19 and CARD_PREFIX.match(d) and _luhn(d):
             flags.append("card")
             return "[REDACTED_CARD]"
         return m.group()
@@ -255,6 +262,9 @@ def usage(provider: str, u: dict | None) -> dict:
         c = u.get("cachedContentTokenCount") or 0
         return {"in": max((u.get("promptTokenCount") or 0) - c, 0), "cached": c, "write": 0,
                 "out": (u.get("candidatesTokenCount") or 0) + (u.get("thoughtsTokenCount") or 0)}
+    if provider == "responses":  # OpenAI / xAI Responses API
+        c = (u.get("input_tokens_details") or {}).get("cached_tokens") or 0
+        return {"in": max((u.get("input_tokens") or 0) - c, 0), "cached": c, "write": 0, "out": u.get("output_tokens") or 0}
     c = (u.get("prompt_tokens_details") or {}).get("cached_tokens") or 0
     return {"in": max((u.get("prompt_tokens") or 0) - c, 0), "cached": c, "write": 0, "out": u.get("completion_tokens") or 0}
 
@@ -272,14 +282,26 @@ def _day_month() -> tuple[str, str]:
     return now.strftime("%Y-%m-%d"), now.strftime("%Y-%m")
 
 
-def _rows():
+def _db():
+    import db  # lazy: db imports server, which imports this module
+
+    return db if db.enabled() else None
+
+
+def _rows(since: str, tenant: str | None = None):
+    """Usage records since an ISO time: Postgres (app.llm_usage) when DATABASE_URL is set, else data/llm_usage.jsonl."""
+    if d := _db():
+        yield from d.usage_rows(since, tenant)
+        return
     try:
         with LOG_FILE.open(encoding="utf-8") as f:
             for line in f:
                 try:
-                    yield json.loads(line)
+                    r = json.loads(line)
                 except ValueError:
                     continue
+                if str(r.get("at", "")) >= since and (tenant is None or r.get("tenant") == tenant):
+                    yield r
     except OSError:
         return
 
@@ -291,15 +313,20 @@ def _add_to_ledger(rec: dict) -> None:
 
 
 def _load_ledger() -> None:
-    # ponytail: budgets rebuilt from the local JSONL log per process; move to Postgres if this runs on >1 instance
+    """This month's totals, rebuilt once per process from the usage log, so budgets survive restarts and deploys.
+    ponytail: in-process totals; the Dockerfile runs one process. Sum in SQL per check if it ever runs several."""
     global _ledger_loaded
     if _ledger_loaded:
         return
     _ledger_loaded = True
-    month = _day_month()[1]
-    for r in _rows():
-        if str(r.get("at", "")).startswith(month) and r.get("tenant"):
-            _add_to_ledger(r)
+    try:
+        if d := _db():
+            d.usage_prune()  # once per process start
+        for r in _rows(_day_month()[1] + "-01"):
+            if r.get("tenant"):
+                _add_to_ledger(r)
+    except Exception as e:  # noqa: BLE001 - a database hiccup must not stop AI calls; budgets restart from zero
+        log.warning("llm usage ledger load failed: %s", e)
 
 
 def _record(rec: dict) -> None:
@@ -307,14 +334,18 @@ def _record(rec: dict) -> None:
     with _lock:
         _load_ledger()
         _add_to_ledger(rec)
-        try:
+    try:  # outside the lock: a slow database write must not serialise every AI call
+        if d := _db():
+            d.usage_append(rec)
+            return
+        with _lock:
             LOG_FILE.parent.mkdir(parents=True, exist_ok=True)
             if LOG_FILE.exists() and LOG_FILE.stat().st_size > LOG_MAX_BYTES:
                 LOG_FILE.replace(LOG_FILE.with_suffix(".jsonl.1"))
             with LOG_FILE.open("a", encoding="utf-8") as f:
                 f.write(json.dumps(rec, ensure_ascii=False) + "\n")
-        except OSError as e:  # never fail a paid call because the log could not be written
-            log.warning("llm usage log write failed: %s", e)
+    except Exception as e:  # noqa: BLE001 - never fail a paid call because the log could not be written
+        log.warning("llm usage log write failed: %s", e)
 
 
 def report(tenant: str, days: int = 30) -> dict:
@@ -322,9 +353,7 @@ def report(tenant: str, days: int = 30) -> dict:
     tot = {"calls": 0, "cache_hits": 0, "errors": 0, "tokens": 0, "usd": 0.0, "saved_usd": 0.0, "unpriced_calls": 0}
     by: dict[str, dict] = {"day": {}, "task": {}, "model": {}}
     flags: dict[str, int] = {}
-    for r in _rows():
-        if r.get("tenant") != tenant or str(r.get("at", "")) < since:
-            continue
+    for r in _rows(since, tenant):
         hit, err = r.get("status") == "cache_hit", r.get("status") == "error"
         tot["calls"] += 1
         tot["cache_hits"] += hit
@@ -424,6 +453,25 @@ def _attempt(k: dict, provider: str, send) -> dict:
                 raise
             time.sleep(min(getattr(e, "retry_after", None) or (2 ** i + random.random()), 20))
     raise AssertionError("unreachable")
+
+
+# ---------------------------------------------------------------- calls the gateway does not make itself
+def admit(k: dict, tenant: str) -> None:
+    """Kill switch + budget for provider calls made elsewhere (answer-engine measurement runs). No rate limit or
+    rewriting: those runs are paced by their own worker pool and must reach the engine exactly as configured."""
+    if str(k.get("LLM_DISABLED") or "").lower() in ("1", "true", "on", "yes"):
+        raise HTTPException(503, "AI calls are switched off for this workspace (LLM_DISABLED).")
+    _budget(k, tenant)
+
+
+def record_external(k: dict, tenant: str, task: str, provider: str, model: str, raw_usage: dict | None, ms: int,
+                    error: str | None = None, shape: str | None = None) -> None:
+    """Log usage and cost of a call made outside complete(); shape picks the usage format (claude|gemini|responses|chat)."""
+    t = usage(shape or provider, raw_usage)
+    usd = cost(k, model or "", t) if not error else 0.0
+    _record({"tenant": tenant, "user": "scheduler", "task": task, "provider": provider, "model": model,
+             "status": "error" if error else "ok", "tokens": sum(t.values()), **t, "usd": usd, "ms": ms,
+             "flags": [] if any(t.values()) or error else ["no_usage"], **({"error": error[:200]} if error else {})})
 
 
 # ---------------------------------------------------------------- the gateway

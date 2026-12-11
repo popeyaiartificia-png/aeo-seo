@@ -494,10 +494,10 @@ const MOD = {
   onpage:   {n:'On-Page Intel', flow:FLOW_STD},
   checklist:{n:'Page Checklist', flow:FLOW_STD},
   content:  {n:'Content Studio', flow:FLOW_CONTENT},
-  technical:{n:'Technical SEO', flow:FLOW_STD},
+  technical:{n:'Technical Health', flow:FLOW_STD},
   backlinks:{n:'Backlinks', flow:FLOW_STD, labels:{detect:'Opportunity',work:'Outreach / Deal',deploy:'Link placed',verify:'Link verified'}},
   linkintel:{n:'Link Intel', flow:FLOW_STD, labels:{work:'Place link',deploy:'Add via CMS'}},
-  keywords: {n:'Keywords & Ranks', flow:FLOW_STD},
+  keywords: {n:'Organic Rankings', flow:FLOW_STD},
   social:   {n:'Social', flow:FLOW_STD, labels:{detect:'Idea',diagnose:'AI Draft',work:'Edit / Design',deploy:'Schedule & Publish',verify:'Live check'}},
   gmb:      {n:'Google Business', flow:FLOW_STD, labels:{detect:'Review / Issue',diagnose:'AI Reply Draft',deploy:'Post to GBP',verify:'Live check'}},
   ads:      {n:'Ads', flow:FLOW_STD, labels:{deploy:'Apply in Ads account',verify:'Policy / perf check'}},
@@ -1932,7 +1932,7 @@ function vHome(){
   return `${gate()}
   <div class="hd"><div class="home-hd workspace-head"><div><h1>Overview</h1><p class="muted">${esc(S.project.name)} · ${aiWork.length} with AI agents</p></div>
   <div class="row"><button class="btn pri" data-a="report">${ico('chart')} Run report & plan next steps</button><button class="btn ${S.autopilot?'ok':''}" data-a="autopilot">${S.autopilot?'Autopilot ON — agents working':'Start Autopilot'}</button></div></div></div>
-  <section class="card insight-snapshot"><header class="insight-heading"><h2>Performance snapshot</h2><button class="btn ghost" data-a="go" data-x="aivis">AI visibility ↗</button></header>
+  <section class="card insight-snapshot"><header class="insight-heading"><h2>Performance snapshot</h2><button class="btn ghost" data-a="go" data-x="aivis">Answer Engine Insights ↗</button></header>
   <div class="grid g4 overview-metrics">
     ${[['Project health',projectHealth()+'/100','Weighted page checks minus open issues','chart','blue'],['Open tasks',open.length,`${open.filter(i=>i.prio==='P0').length} P0 · ${open.filter(i=>i.prio==='P1').length} P1`,'task','violet'],['Waiting approval',appr.length,'Human sign-off needed','clock','amber'],['Closed & verified',done.length,'Re-checked on live site','check','teal']].map(([name,value,note,icon,tone])=>`<div class="card kpi" data-tone="${tone}"><span class="l"><span class="nav-glyph" aria-hidden="true">${ico(icon)}</span>${name}</span><span class="v">${value}</span><span class="faint">${note}</span></div>`).join('')}
   </div></section>
@@ -2071,7 +2071,7 @@ function vKeywords(){
   const tab=S.ui.kwTab||'all'; const its=modItems('keywords');
   const kw = S.keywords.filter(k=> tab==='all' || (tab==='push'&&k.pos>3&&k.pos<=20&&k.hist[k.hist.length-1]<=k.hist[0]) || (tab==='drop'&&k.hist[k.hist.length-1]-k.hist[0]>=3) || (tab==='strike'&&k.pos>10&&k.pos<=20) || (tab==='aio'&&(k.aio||k.aeo)));
   const gsc = S.pages.map(p=>({p,ctr:p.gsc.clk/Math.max(1,p.gsc.imp)})).sort((a,b)=>b.p.gsc.imp-a.p.gsc.imp);
-  return `${pageHead('Keywords & Ranks','Rank tracker + Search Console. Drops and opportunities turn into On-Page or Content tasks.')}
+  return `${pageHead('Organic Rankings','Rank tracker + Search Console. Drops and opportunities turn into On-Page or Content tasks.')}
   ${flowStrip('keywords',its)}
   ${moduleChat('Keywords',['Find why rankings dropped and create an action plan','Push striking distance keywords to page 1'])}
   ${commandBox('keywords','e.g. “Find keywords that dropped this month, diagnose why and create fix tasks”')}
@@ -2162,7 +2162,7 @@ function vContent(){
 // ---------- Technical ----------
 function vTechnical(){
   const its=modItems('technical'); const c=S.configTech;
-  return `${pageHead('Technical SEO Studio','Config → audit engine → error inbox (TECH-ID) → AI diagnosis → plan approval → team work → execute & validate → retest & closure.')}
+  return `${pageHead('Technical Health','Config → audit engine → error inbox (TECH-ID) → AI diagnosis → plan approval → team work → execute & validate → retest & closure.')}
   ${flowStrip('technical',its)}${commandBox('technical','e.g. “Full site technical audit — indexability, canonicals, redirects, CWV — with fix plan”')}
   <details class="card" ${c.saved?'':'open'}><summary>Step 1 · Client config — agent, scope, production policy, approval rules ${c.saved?pill('Saved','ok'):pill('Not saved','warn')}</summary><div class="col" style="margin-top:10px">
    <div class="fields"><label class="f">AI agent choice<select id="tc_agent">${['Multi-agent review (Atlas + Claude + human)','Single agent (Atlas)','Human only'].map(x=>opt(x,x,c.agent)).join('')}</select></label><label class="f">Production policy<select id="tc_policy">${['Human approval for all live changes','Staging first, then live'].map(x=>opt(x,x,c.policy)).join('')}</select></label><label class="f">Prompt / skill version<input type="text" id="tc_ver" value="${esc(c.version)}"></label></div>
@@ -3089,7 +3089,7 @@ const MR_ACT = {
 const MR_CH = { legend:(e,d)=>{ const o=S.ui[d.x]=S.ui[d.x]||{}; o[d.k]=!e.target.checked; }, aisSet:(e,d)=>{ S.ais[d.k]=e.target.type==='checkbox'?e.target.checked:e.target.value; } };
 // keywords view: Semrush-like overview first
 { const _vk=vKeywords; vKeywords=function(){ ensureV8(); const v=S.ui.kwView||'overview'; const sw=`<div class="tabs"><button class="tab ${v==='overview'?'on':''}" data-a="ui" data-k="kwView" data-x="overview">Rank overview</button><button class="tab ${v==='tracker'?'on':''}" data-a="ui" data-k="kwView" data-x="tracker">Rank tracker & tasks</button></div>`;
-  if(v==='tracker') return sw+_vk(); return `${pageHead('Keywords & Ranks','Traffic, keyword positions over time, top organic keywords, intent split and organic competitors — then push striking-distance keywords with one click.')}${sw}${moduleChat('Keywords',['Push all striking distance keywords to page 1','Why did keywords in 4–10 drop this month?'])}${rankOverview()}`; }; }
+  if(v==='tracker') return sw+_vk(); return `${pageHead('Organic Rankings','Traffic, keyword positions over time, top organic keywords, intent split and organic competitors — then push striking-distance keywords with one click.')}${sw}${moduleChat('Keywords',['Push all striking distance keywords to page 1','Why did keywords in 4–10 drop this month?'])}${rankOverview()}`; }; }
 // chat intents for these modules
 { const _cp=chatPlan; chatPlan=async function(text){ const t=text.toLowerCase(); ensureV8();
   if(/ai search|ai visib|chatgpt|gemini|perplexity|ai overview|ai mode|geo\b/.test(t)){ if(/apply|create task|fix|strategy|plan/.test(t)){ const its=await applyAisPlan(); return {steps:[`AI-search strategy applied: ${its.length} tasks across ${[...new Set(its.map(i=>MOD[i.mod]?.n))].join(', ')}`,'Agents drafted the first ones; approvals then auto-publish; the weekly re-check measures the effect'], items:its.map(i=>i.id)}; } const s=aisStats(); const g=aisGaps(); return {steps:[`AI visibility ${s.vis}% · ${s.mentions} mentions · ${s.cited} cited pages`, `${g.length} prompts where competitors are named and we are not. Top reasons: ${[...new Set(g.flatMap(x=>x.reasons.map(r=>r[0].split(':')[0])))].slice(0,4).join('; ')}`, 'Say “apply the AI search strategy” to create the tasks'], items:[]}; }
@@ -5764,7 +5764,7 @@ MOD_FNS['Technical']={ctx:()=>({issues:issList().filter(i=>['tech','index','spee
 const LEGACY_OF={sf_internal:'sf',gsc_p:'gsc',gsc_compare_p:'gsc',backlinks:'ahrefs',toxic:'toxic',positions:'semrush'};
 const NEXT_OF={gsc_compare_q:['perf','Search Performance'],gsc_q:['perf','Search Performance'],gsc_compare_p:['perf','Search Performance'],gsc_p:['perf','Search Performance'],gsc_country:['perf','Search Performance → Countries'],gsc_device:['perf','Search Performance → Devices'],ga:['perf','Search Performance → Pages'],ga_city:['perf','Search Performance → Cities'],ga_country:['perf','Search Performance → Countries'],
  gsc_daily:['master','Master Report → Custom report'],ga_daily:['master','Master Report → Custom report'],social_daily:['master','Master Report → Custom report'],sf_internal:['technical','Technical health'],sf_response:['technical','Technical health'],status:['technical','Technical health'],audit:['technical','Technical health'],gsc_index:['technical','Technical health'],psi:['technical','Technical health'],
- images:['images','Image SEO'],backlinks:['backlinks','Backlinks'],refdomains:['backlinks','Backlinks'],toxic:['backlinks','Backlinks'],positions:['keywords','Keywords & Ranks'],kwgap:['kwi','Keyword Intelligence'],orgcomp:['competitors','Competitors'],toppages:['content','Content'],sitemap:['competitors','Competitor watch']};
+ images:['images','Image SEO'],backlinks:['backlinks','Backlinks'],refdomains:['backlinks','Backlinks'],toxic:['backlinks','Backlinks'],positions:['keywords','Organic Rankings'],kwgap:['kwi','Keyword Intelligence'],orgcomp:['competitors','Competitors'],toppages:['content','Content'],sitemap:['competitors','Competitor watch']};
 async function importFiles(files, site, legacyHint){ const out=[]; const before=new Set(issList().map(i=>i.id)); const ours=(site||ourHost())===ourHost();
   for(const f of files){ const r={name:f.name,type:'',rows:0,err:''}; try{ const rows=await readAnyFile(f); if(!rows.length&&!rows.__psi){ r.err='empty file'; out.push(r); continue; } TL_FILE=f.name; let type=detectExport(rows);
       if(!type && legacyHint){ const txt=await f.text(); const n=importFile(legacyHint, txt); r.type='legacy:'+legacyHint; r.rows=n; if(!n) r.err='no matching rows for '+legacyHint; out.push(r); continue; }
@@ -5795,8 +5795,8 @@ const IMP_ACT={ impClose:()=>{ S.ui.impRes=null; }, impSolve:ds=>{ const R=S.ui.
 // ===================== CLEAR UX: workflow menu · Project journey dashboard · “How it works” per module · next step · Simple mode =====================
 NAV.length=0; NAV.push(
  ['Overview',[['home','Dashboard','home'],['issues','Issues & Fixes','check'],['tasks','Tasks & Board','task'],['approvals','Approvals','check'],['chat','AI Assistant','spark']]],
- ['Technical SEO',[['technical','Technical health','tool'],['pages','Page 360','page'],['images','Image SEO','page'],['schema','Schema','tool'],['onpage','On-Page Intel','page'],['checklist','Page Checklist','list']]],
- ['Keywords',[['keywords','Rank tracker','key'],['kwi','Keyword research & gaps','key'],['perf','Search Performance','chart'],['traffic','Traffic Loss','chart']]],
+ ['Technical SEO',[['technical','Technical Health','tool'],['pages','Page 360','page'],['images','Image SEO','page'],['schema','Schema','tool'],['onpage','On-Page Intel','page'],['checklist','Page Checklist','list']]],
+ ['Keywords',[['keywords','Organic Rankings','key'],['kwi','Keyword research & gaps','key'],['perf','Search Performance','chart'],['traffic','Traffic Loss','chart']]],
  ['Content',[['studio90','Blog studio (90-day)','pen'],['content','Content Studio','pen'],['contentqa','Content QA','check']]],
  ['Off-page SEO',[['backlinks','Backlinks','link'],['linkintel','Link Intel','graph'],['competitors','Competitors','team']]],
  ['AI visibility',[['aisearch','AI Search (GEO / AEO)','spark']]],
@@ -6317,8 +6317,8 @@ function vAiVis(){ const A=aiv(); const tab=S.ui.aivTab||'overview'; const run=a
      ${st.providers.includes('claudeweb')?`<div class="card flat col" style="gap:4px;padding:8px"><b style="font-size:12.5px">Claude web check</b><span class="faint" style="font-size:12px">Paste this in your Claude chat — Claude searches the web for your prompts and sends the answers and citations here.</span><div class="row" style="gap:6px"><input type="text" readonly value="${esc(`Run an AI visibility web check for ${cbProjHost()} for Papermark`)}" style="flex:1"><button class="btn sm" data-a="insCopy" data-x="${esc(`Run an AI visibility web check for ${cbProjHost()} for Papermark`)}">Copy</button></div></div>`:''}
      <label class="f">Your brand names / aliases (comma separated)<input type="text" data-ch="aivSet" data-k="aliases" value="${esc(st.aliases)}" placeholder="${esc(S.project.name)}, short name, product names"></label>
      <div class="f">Competitors for this project <span class="faint" style="font-size:11.5px">(add domains in Competitors; aliases help detect mentions by name)</span>${comps.map(c=>`<label class="row" style="gap:6px;font-size:12.5px;margin-top:4px"><b style="min-width:180px">${esc(c)}</b><input type="text" data-ch="aivAlias" data-x="${esc(c)}" value="${esc(st.compAliases?.[c]||'')}" placeholder="brand names, e.g. Pat Impex" style="flex:1"></label>`).join('')||'<span class="faint" style="font-size:12px"> none yet</span>'}<div class="row" style="gap:6px;margin-top:6px"><input type="text" id="aivComp" placeholder="competitor.com" style="width:220px"><button class="btn sm" data-a="aivCompAdd">+ Add competitor</button></div></div></div>`; }
-  return `<div class="visibility-workspace"><header class="hd insight-page"><div><h1>AI visibility</h1><p class="muted">Track where AI answers mention ${esc(S.project.name)} and cite its website.</p></div><div class="row">${isDemo()?'':'<button class="btn ghost" data-a="aivWorkflow">Work queue</button>'}${aivTabButton('reports','View reports')}${runBar}</div></header>
-   <nav class="insight-nav" aria-label="AI visibility views">${tabs.map(([k,l])=>`<button class="tab ${tab===k?'on':''}" data-a="aivTab" data-x="${k}" ${tab===k?'aria-current="page"':''}>${l}</button>`).join('')}</nav>
+  return `<div class="visibility-workspace"><header class="hd insight-page"><div><h1>Answer Engine Insights</h1><p class="muted">Track where AI answers mention ${esc(S.project.name)} and cite its website.</p></div><div class="row">${isDemo()?'':'<button class="btn ghost" data-a="aivWorkflow">Work queue</button>'}${aivTabButton('reports','View reports')}${runBar}</div></header>
+   <nav class="insight-nav" aria-label="Answer Engine Insights views">${tabs.map(([k,l])=>`<button class="tab ${tab===k?'on':''}" data-a="aivTab" data-x="${k}" ${tab===k?'aria-current="page"':''}>${l}</button>`).join('')}</nav>
    ${body}</div>`; }
 // ---------- handlers ----------
 const AIV_CH={ aivOverviewUi:(e,ds)=>{ S.ui[ds.k]=e.target.value; S.ui.aivOpen=null; if(ds.k==='aivOverviewRun') S.ui.aivOverviewModel=''; requestAnimationFrame(()=>document.querySelector(`[data-ch="aivOverviewUi"][data-k="${ds.k}"]`)?.focus()); }, aivSet:(e,ds)=>{ aiv().settings[ds.k]=e.target.value; }, aivProv:(e,ds)=>{ const p=new Set(aiv().settings.providers); e.target.checked?p.add(ds.x):p.delete(ds.x); aiv().settings.providers=[...p]; }, aivAlias:(e,ds)=>{ const s=aiv().settings; s.compAliases=s.compAliases||{}; s.compAliases[ds.x]=e.target.value; },
@@ -6380,10 +6380,10 @@ document.addEventListener('keydown',e=>{
 { const _vh=vHub; vHub=function(){ const h=_vh(); try{ const ag=curAgency(); const rows=(ag.projects||[]).map(pr=>{ const A=pr.state?.aiv; const r=A?.runs?.[0]; return `<tr><td><b>${esc(pr.name)}</b><div class="faint mono" style="font-size:11px">${esc(pr.domain||pr.state?.project?.domain||'')}</div></td><td>${A?A.prompts.filter(p=>p.active).length:0}</td><td>${r?r.stats.visibility+'%':'—'}</td><td>${r?r.stats.sov+'%':'—'}</td><td>${r?r.stats.gaps:'—'}</td><td>${A?esc(A.settings.freq):'—'}</td><td class="faint" style="font-size:11.5px">${r?fmtT(r.at):'never'}</td></tr>`; }).join('');
     return afterHead(h, `<div class="card col" style="gap:8px"><b style="font-size:14px">🤖 AI visibility by project — ${esc(ag.name)}</b><span class="faint" style="font-size:12px">Agency → projects → each project keeps its own prompts, competitors, runs and reports.</span><div class="tbl"><table><tr><th>Project</th><th>Prompts</th><th>Visibility</th><th>Share of voice</th><th>Citation gaps</th><th>Tracking</th><th>Last run</th></tr>${rows}</table></div></div>`); }catch(e){ return h; } }; }
 // menu, help, next step, master report, chat
-{ const g=NAV.find(x=>x[0]==='AI visibility'); if(g) g[1].unshift(['aivis','AI Visibility Tracking','spark']); }
+{ const g=NAV.find(x=>x[0]==='AI visibility'); if(g) g[1].unshift(['aivis','Answer Engine Insights','spark']); }
 HOW.aivis=['Track how often AI assistants mention and cite this project vs its competitors — separate for every project.',['Settings: country, providers, weekly / daily / manual','Prompts: generate with Claude, import CSV, or take from keywords','Run tracking — mentions, positions, citations per answer','Citation gaps → outreach / content tasks','History trend and white-label reports'],'Claude (connected), Perplexity / ChatGPT / Gemini (your keys on the backend), Claude web checks'];
 JOURNEY_NEXT.aivis='social'; JOURNEY_NEXT.aisearch='aivis';
-{ const _cp=chatPlan; chatPlan=async function(text){ if(!isDemo() && /ai visibility|track(ing)? (ai|chatgpt|gemini)|citation gap/i.test(text)){ S.view='aivis'; if(/run|track|check/i.test(text) && aiv().prompts.length){ setTimeout(()=>aivRun('Chat'),50); return {steps:['Running AI visibility tracking for '+S.project.name+' — results appear in AI Visibility Tracking.'],items:[]}; } return {steps:['Opened AI Visibility Tracking — add prompts, then run.'],items:[]}; } return _cp(text); }; }
+{ const _cp=chatPlan; chatPlan=async function(text){ if(!isDemo() && /ai visibility|answer engine|track(ing)? (ai|chatgpt|gemini)|citation gap/i.test(text)){ S.view='aivis'; if(/run|track|check/i.test(text) && aiv().prompts.length){ setTimeout(()=>aivRun('Chat'),50); return {steps:['Running AI visibility tracking for '+S.project.name+' — results appear in AI Visibility Tracking.'],items:[]}; } return {steps:['Opened AI Visibility Tracking — add prompts, then run.'],items:[]}; } return _cp(text); }; }
 MOD_FNS['AI Visibility']={ctx:()=>{ const A=aiv(); const r=A.runs[0]; return {settings:A.settings,prompts:A.prompts.length,last:r?.stats,gaps:aivGaps(r).slice(0,20),missing:aivMissing(r).slice(0,20)}; },fix:async()=>{ const g=aivGaps(aiv().runs[0]).slice(0,10); g.forEach(x=>AIV_ACT.aivGapTask({x:x.domain+'|'+(x.isComp?'content':'outreach')})); aivMissing(aiv().runs[0]).slice(0,10).forEach(m=>AIV_ACT.aivTask({x:m.q})); return 'tasks created for citation gaps and missing prompts'; }};
 { const _v=vAiVis; vAiVis=function(){ return _v()+modChatBox('AI Visibility',['Which prompts should we win first?','Why do competitors appear and we don’t?','Fix everything']); }; }
 // ===================== CREATIVE STUDIO — Image studio · Video studio · Timeline editor · AI avatar · Ask every AI =====================
@@ -6967,13 +6967,13 @@ KS_ACT.aiBarHide=()=>{ S.ui.aiBarHide=true; };
 const MF_MODS=[
   ['content','Blogs & Content','pen','Blogs, pages and articles written, approved and published',st=>mfItems(st,'content').length,'pieces'],
   ['onpage','On-Page SEO','page','Titles, metas, headings, schema and copy fixes per page',st=>mfItems(st,'onpage').length,'fixes'],
-  ['technical','Technical SEO','tool','Speed, indexing, errors, redirects and site health',st=>mfItems(st,'technical').length,'fixes'],
-  ['keywords','Keywords & Ranks','key','Keyword map, rank tracking and gaps',st=>(st.keywords||[]).length,'keywords'],
+  ['technical','Technical Health','tool','Speed, indexing, errors, redirects and site health',st=>mfItems(st,'technical').length,'fixes'],
+  ['keywords','Organic Rankings','key','Keyword map, rank tracking and gaps',st=>(st.keywords||[]).length,'keywords'],
   ['backlinks','Backlinks','link','Outreach, lost links, toxic links and new links',st=>mfItems(st,'backlinks').length,'links'],
   ['social','Social Media','social','30-day plans, posts, creatives and publishing',st=>(st.calendar?.entries||[]).length,'posts'],
   ['gmb','Google Business','pin','Profile, posts, reviews and local ranking',st=>mfItems(st,'gmb').length,'tasks'],
   ['ads','Ads','ads','Campaigns, ad copy, landing pages and spend',st=>mfItems(st,'ads').length,'tasks'],
-  ['aivis','AI Visibility','spark','How often ChatGPT, Gemini, Perplexity and Claude mention you',st=>(st.aiv?.prompts||[]).length,'prompts'],
+  ['aivis','Answer Engine Insights','spark','How often ChatGPT, Gemini, Perplexity and Claude mention you',st=>(st.aiv?.prompts||[]).length,'prompts'],
   ['creative','Creative Studio','spark','Images, videos, avatars and brand kit',st=>((st.cs?.gallery||[]).length+(st.cs?.vids||[]).length),'assets'],
   ['studio90','90-Day Content Studio','pen','A 90-day content plan written, approved and published',st=>mfLen(st.s90?.items||st.s90?.plan||st.s90?.rows),'pieces'],
   ['kwi','Keyword Intelligence','key','Keyword research, clusters, intent and gaps',st=>mfLen(st.kwi?.rows||st.kwi?.keywords||st.kwi),'keywords'],
@@ -7054,7 +7054,7 @@ function mfReview(mod){ const {p,from,to}=mfPeriod(); const q=(S.ui.mfQ||'').toL
     body=`${mfKpis([mfKpi('First-time approved',appr.length?Math.round((appr.length-rej.length)/appr.length*100)+'%':'—','check'),mfKpi('Sent back',rej.length,'clock'),mfKpi('Re-opened after publish',re.length,'list'),mfKpi('Blocked',bl.length,'task')])}<div class="card col" style="gap:6px;margin-top:12px"><b>Needs attention</b>${[...bl,...re,...rej].slice(0,15).map(i=>`<a href="#" data-a="open" data-id="${i.id}">${esc(i.id)} · ${esc(i.title)} <span class="faint">— ${esc(statusOf(i))}</span></a>`).join('')||'<span class="faint">No quality problems 🎉</span>'}</div>`; }
   if(sub==='visibility'){ const K=S.keywords||[]; const pos=K.map(k=>+(k.pos||k.position||0)).filter(x=>x>0); const top3=pos.filter(x=>x<=3).length, top10=pos.filter(x=>x<=10).length; const r=S.aiv?.runs?.[0]; let g=null; try{ g=tlS().data; }catch(e){}
     body=`${mfKpis([mfKpi('Keywords tracked',K.length,'key'),mfKpi('Top 3',top3,'chart'),mfKpi('Top 10',top10,'chart'),mfKpi('Avg position',pos.length?(pos.reduce((a,b)=>a+b,0)/pos.length).toFixed(1):'—','chart'),mfKpi('AI visibility',r?.stats?.visibility!=null?Math.round(r.stats.visibility)+'%':'—','spark',r?'latest AI check':'run AI Visibility'),mfKpi('Search clicks',(g?.gscP||[]).reduce((s,x)=>s+(+x.clicks||0),0)||'—','chart',g?.gscP?'Search Console':'connect GSC')])}
-     <div class="row" style="gap:8px;margin-top:12px;flex-wrap:wrap"><button class="btn sm" data-a="go" data-x="keywords">Keywords & Ranks</button><button class="btn sm" data-a="go" data-x="aivis">AI Visibility</button><button class="btn sm" data-a="go" data-x="perf">Search performance</button></div>`; }
+     <div class="row" style="gap:8px;margin-top:12px;flex-wrap:wrap"><button class="btn sm" data-a="go" data-x="keywords">Organic Rankings</button><button class="btn sm" data-a="go" data-x="aivis">Answer Engine Insights</button><button class="btn sm" data-a="go" data-x="perf">Search performance</button></div>`; }
   if(sub==='suggest'){ const top=its.filter(i=>i.flowState!=='done').sort((a,b)=>String(a.prio).localeCompare(String(b.prio))).slice(0,6); const s=(S.ui.mfSug||{})[mod];
     body=`<div class="card col" style="gap:6px"><b>Do these first</b>${top.map(i=>`<a href="#" data-a="open" data-id="${i.id}">${esc(i.prio||'')} · ${esc(i.title)}</a>`).join('')||'<span class="faint">No open work</span>'}</div><div class="card col" style="gap:8px;margin-top:12px"><div class="row" style="justify-content:space-between;align-items:center"><b>AI suggestions for ${esc(S.project?.name||'')}</b><button class="btn sm pri" data-a="mfSuggest" ${s?.busy?'disabled':''}>${s?.busy?'⏳ Thinking…':'✨ Suggest next actions'}</button></div>${s?.text?`<div style="white-space:pre-wrap;font-size:13px">${esc(s.text)}</div><button class="btn sm" data-a="mfSugTasks" style="align-self:flex-start">→ Turn into tasks</button>`:s?.err?`<span style="color:var(--bad,#dc2626)">${esc(s.err)}</span>`:'<span class="faint" style="font-size:12.5px">Uses this module’s Prompt & model and the project data.</span>'}</div>`; }
   if(false){ const P=mfProjects(); const rows=P.map(x=>{ const I=mfItems(x.st,mod); return {n:x.p.name,me:x.p.id===ROOT.cur.p,tot:MF_BY[mod][4](x.st),open:I.filter(i=>i.flowState!=='done').length,done:I.filter(i=>i.flowState==='done').length,od:I.filter(mfOverdue).length}; }); const mx=Math.max(1,...rows.map(r=>r.open+r.done));
@@ -7278,7 +7278,7 @@ function mfInstall(V){ for(let k=MF_MODS.length-1;k>=0;k--){ if(!V[MF_MODS[k][0]
 // the module header + steps always sit on top; the module's own tools (and its setup cards) come below it in Manage
 { const _wk=withKit; withKit=function(view,html){
   if(view==='onboard'||view==='gqaudit') return html;
-  if(view==='aivis') return S.ui.aivWorkflow&&!isDemo()?`<div><button class="btn" data-a="aivWorkflow">← Back to AI visibility</button></div>${mfShell(view,'')}`:html;
+  if(view==='aivis') return S.ui.aivWorkflow&&!isDemo()?`<div><button class="btn" data-a="aivWorkflow">← Back to Answer Engine Insights</button></div>${mfShell(view,'')}`:html;
   if(!MF_BY[view] || isDemo()) return _wk(view,html);
   const tab=(S.ui.mftab||{})[view]||'manage'; return mfShell(view, tab==='manage'?_wk(view,html):''); }; }
 { const g=NAV.find(x=>x[0]==='Workspace'); if(g) g[1].unshift(['overview','Dashboard','chart']); { const ids=new Set(MF_MODS.map(m=>m[0])); NAV.forEach(g=>{ g[1]=g[1].filter(e=>!ids.has(e[0])); }); for(let k=NAV.length-1;k>=0;k--) if(!NAV[k][1].length) NAV.splice(k,1); NAV.splice(1,0,['Modules',MF_MODS.map(([id,n,ic])=>[id,n,ic])]); } }

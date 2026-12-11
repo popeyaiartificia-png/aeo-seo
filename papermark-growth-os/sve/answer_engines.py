@@ -187,9 +187,12 @@ def call_engine(provider: str, config: dict, secrets_: dict, query: BenchmarkQue
     if r.status_code >= 400 or len(r.content) > 3_000_000:
         return {"state": "failed", "error": f"Provider returned HTTP {r.status_code}"}
     try:
-        parsed = parse_response(provider, r.json())
+        body = r.json()
+        parsed = parse_response(provider, body)
     except (ValueError, KeyError, TypeError, AttributeError) as exc:
         return {"state": "failed", "error": f"Unreadable provider response: {type(exc).__name__}"}
+    if isinstance(body, dict):  # token counts for the caller's cost log (DataForSEO bills per task, not tokens)
+        parsed["usage"] = body.get("usage") or body.get("usageMetadata")
     parsed.setdefault("state", "succeeded" if parsed.get("answer", "").strip() else "failed")
     if parsed["state"] == "failed" and not parsed.get("error"):
         parsed["error"] = "Provider returned no answer text"

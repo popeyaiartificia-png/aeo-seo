@@ -335,11 +335,11 @@
           ${(r.citations || []).length ? `<div class="faint" style="font-size:11px">Citations: ${r.citations.slice(0, 4).map(u => `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(u)}</a>`).join(', ')}</div>` : ''}`
           : `<span class="faint" style="font-size:12px">${esc(r.error)}</span>`}
       </div>`).join('')}
-      <div><button class="btn sm" data-a="vosSimPromote">➕ Add prompt to AI Visibility tracking</button></div></div>` : ''}
+      <div><button class="btn sm" data-a="vosSimPromote">➕ Add prompt to Answer Engine Insights</button></div></div>` : ''}
     </div>
     <div class="card col" style="gap:10px;margin-top:12px">
       <b>Share-of-Model Heatmap Matrix (Buyer Journey × AI Engine)</b>
-      <span class="faint" style="font-size:12px">Built from your latest AI Visibility run (${run ? run.stats.answers + ' answers' : 'run AI Visibility Tracking to populate'}).</span>
+      <span class="faint" style="font-size:12px">Built from your latest Answer Engine Insights run (${run ? run.stats.answers + ' answers' : 'run Answer Engine Insights to populate'}).</span>
       <div class="tbl"><table><thead><tr><th>Journey Stage</th>${provs.map(p => `<th>${esc(p)}</th>`).join('')}</tr></thead><tbody>
         ${stages.map(stName => `<tr><td><b>${stName}</b></td>${provs.map(p => {
           const c = cellRate(stName, p);
@@ -446,7 +446,7 @@
     <div class="card kpi" style="margin-top:12px"><span class="l">Summary</span><span class="v" style="font-size:18px"><span style="color:var(--ok)">${up} metrics improved</span> · <span style="color:var(--bad)">${down} declined</span> · ${data.length - up - down} unchanged or not yet measured</span></div>
     <div class="card col" style="gap:8px;margin-top:12px">
       <div class="tbl"><table><thead><tr><th>Metric</th><th class="num">Before</th><th class="num">Now</th><th class="num">Change</th></tr></thead><tbody>
-        ${body || '<tr><td colspan="4" class="faint">No data yet. Run AI Visibility Tracking, import rankings, or crawl pages to start measuring.</td></tr>'}
+        ${body || '<tr><td colspan="4" class="faint">No data yet. Run Answer Engine Insights, import rankings, or crawl pages to start measuring.</td></tr>'}
       </tbody></table></div>
     </div>`;
   }
@@ -511,7 +511,7 @@
     },
     vosSimPromote: () => {
       const p = vst().aiSim?.prompt;
-      if(p && typeof aivAdd === 'function'){ aivAdd(p, {src: 'Prompt Simulator'}); toast('Promoted to AI Visibility prompts'); }
+      if(p && typeof aivAdd === 'function'){ aivAdd(p, {src: 'Prompt Simulator'}); toast('Promoted to Answer Engine Insights prompts'); }
     },
   });
 

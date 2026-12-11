@@ -288,6 +288,7 @@ def test_visibility_benchmarks(c, monkeypatch):
             "answer": next(answers),
             "model_version": "m",
             "citations": [{"url": "https://www.smileco.com.au/x"}, {"url": "https://wiki.org/y"}],
+            "usage": {"input_tokens": 120, "output_tokens": 30},
         },
     )
     bm = c.post(
@@ -323,6 +324,14 @@ def test_visibility_benchmarks(c, monkeypatch):
     c.post(f"/api/visibility/benchmarks/{bm['id']}/run", json={}, headers=H)
     assert any("AI answers" in a["message"] for a in c.get("/api/alerts", headers=H).json()["alerts"])
     assert c.get("/api/visibility/engines", headers=H).json()["engines"][0]["ready"] is True
+    # every answer is logged through the LLM gateway; an exhausted budget blocks the next run without calling the engine
+    use = c.get("/api/llm/usage", headers=H).json()
+    assert use["by_task"]["benchmark"]["calls"] == 6 and use["totals"]["tokens"] == 450  # 1+2 queries x 2 engines; openai answers carry Responses usage
+    keys = g._keys_for_ws
+    monkeypatch.setattr(g, "_keys_for_ws", lambda key: {**keys(key), "LLM_DAILY_TOKENS": "100"})
+    monkeypatch.setattr(g.sve_ae, "call_engine", lambda *a: pytest.fail("engine called over budget"))
+    run = c.post(f"/api/visibility/benchmarks/{bm['id']}/run", json={}, headers=H).json()
+    assert run["succeeded"] == 0
 
 
 def test_wordpress_schema_publish_and_rollback(c, monkeypatch):

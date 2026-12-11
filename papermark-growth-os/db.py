@@ -178,6 +178,25 @@ def fget_or_create(path: Path, make) -> bytes:
         (_fname(path), data, _fname(path))).fetchone()[0]))
 
 
+# ---------------------------------------------------------------- AI usage log (llm_gateway)
+
+
+def usage_append(rec: dict) -> None:
+    _run(lambda c: c.execute("insert into app.llm_usage (at, tenant, rec) values (%s, %s, %s::jsonb)",
+                             (rec["at"], rec["tenant"], json.dumps(rec, default=str))))
+
+
+def usage_prune(days: int = 400) -> None:
+    """The usage report reads at most 400 days back; older rows are only cost."""
+    _run(lambda c: c.execute("delete from app.llm_usage where at < now() - make_interval(days => %s)", (days,)))
+
+
+def usage_rows(since: str, tenant: str | None = None) -> list[dict]:
+    """Usage records at or after `since` (ISO time), oldest first; one workspace or all."""
+    sql = "select rec::text from app.llm_usage where at >= %s" + (" and tenant = %s" if tenant else "") + " order by at, id"
+    return [json.loads(t) for (t,) in _run(lambda c: c.execute(sql, (since, tenant) if tenant else (since,)).fetchall())]
+
+
 def ai_context(project_key: str) -> dict:
     """Prompt-ready grounding for one project: brand facts, banned claims, keywords, posts, latest audits."""
     return _run(lambda c: c.execute("select app.ai_context(%s)", (project_key,)).fetchone()[0])

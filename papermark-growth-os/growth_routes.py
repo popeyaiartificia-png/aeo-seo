@@ -1581,6 +1581,8 @@ ENGINE_KEYS = {  # engine: (key, model key, default model)
     "grok_answers": ("XAI_KEY", "XAI_MODEL", "grok-4"),
     "anthropic_answers": ("ANTHROPIC_KEY", "ANTHROPIC_MODEL", "claude-sonnet-5-5"),
 }
+ENGINE_USAGE_SHAPE = {"openai_answers": "responses", "grok_answers": "responses", "perplexity": "chat", "gemini": "gemini",
+                      "anthropic_answers": "claude"}  # how each engine reports token usage (llm_gateway.usage)
 
 
 def _engine_setup(k: dict, eng: str) -> tuple[dict, dict]:
@@ -1672,7 +1674,16 @@ def run_benchmark(key: str, bid: str, engines: list[str] | None = None) -> dict:
     def one(job):
         e, q = job
         config, secrets_ = setups[e]
-        res = sve_ae.call_engine(e, config, secrets_, SimpleNamespace(query=q, country=bm["country"], region="", language=bm["language"]))
+        t0 = time.monotonic()
+        try:  # budget + kill switch per answer, so a run stops cleanly when the workspace hits its cap
+            llm_gateway.admit(k, key)
+        except HTTPException as ex:
+            res = {"state": "blocked", "error": str(ex.detail)}
+        else:
+            res = sve_ae.call_engine(e, config, secrets_, SimpleNamespace(query=q, country=bm["country"], region="", language=bm["language"]))
+            llm_gateway.record_external(k, key, "benchmark", e, res.get("model_version") or config.get("model", ""), res.pop("usage", None),
+                                        int((time.monotonic() - t0) * 1000), res.get("error") if res.get("state") == "failed" else None,
+                                        ENGINE_USAGE_SHAPE.get(e))
         live["done"] += 1
         return _observe(bm, e, q, res, run_id)
 

@@ -4,11 +4,11 @@
 // Loaded last, so it wraps every other render/view override.
 (function(){
   const MERGE = {
-    // main features (sidebar top, see portal.js PRIMARY)
-    hblog:     [['hblog', 'Posts & publishing'], ['studio90', '90-day plan & writer'], ['content', 'Content tasks'], ['contentqa', 'Content QA'], ['gqintel', 'Content intelligence'], ['svefacts', 'Brand facts']],
+    // core capabilities (sidebar top, see portal.js PRIMARY)
+    hblog:     [['hblog', 'Blog posts'], ['studio90', '90-day plan & writer'], ['content', 'Content tasks'], ['contentqa', 'Content QA'], ['gqintel', 'Content intelligence'], ['svefacts', 'Brand facts']],
     aivis:     [['aivis', 'Tracking'], ['aisearch', 'GEO strategy & tasks'], ['gqvis', 'Answer-engine benchmarks'], ['vmatrix', 'Share of model & simulator'], ['aeotools', 'AEO toolkit']],
-    keywords:  [['keywords', 'Keywords & ranks'], ['rktrack', 'Live Google ranks'], ['rkresearch', 'Research & clusters'], ['kwi', 'Keyword gaps']],
-    technical: [['technical', 'Technical health'], ['gqaudit', 'Full site audit'], ['baudit', 'Before audit'], ['checklist', 'Page checklist'], ['images', 'Images'], ['vcwv', 'Speed budget'], ['rkindex', 'Index status']],
+    keywords:  [['keywords', 'Keyword positions'], ['rktrack', 'Live Google ranks'], ['rkresearch', 'Research & clusters'], ['kwi', 'Keyword gaps']],
+    technical: [['technical', 'Health summary'], ['gqaudit', 'Full site audit'], ['baudit', 'Before audit'], ['checklist', 'Page checklist'], ['images', 'Images'], ['vcwv', 'Speed budget'], ['rkindex', 'Index status']],
     tasks:     [['tasks', 'Tasks & board'], ['approvals', 'Approvals']],
     // grouped modules
     perf:      [['perf', 'Search performance'], ['traffic', 'Traffic loss'], ['competitors', 'Competitors']],

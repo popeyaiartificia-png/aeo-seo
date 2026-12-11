@@ -59,3 +59,13 @@ def test_roundtrip_import_and_ai_context(monkeypatch, tmp_path):
                                        "url": "https://a.example/x", "owns_snippet": True}
     assert ctx["recent_posts"] == [{"title": "Braces cost", "status": "live", "tags": ["cost"]}]
     assert ctx["latest_audits"][0]["scorecard"] == {"s": 80}
+
+
+def test_llm_usage_log(monkeypatch):
+    monkeypatch.setenv("DATABASE_URL", URL)
+    import db
+    db._conn, db._seen = None, {}
+    db.usage_append({"at": "2026-12-01T10:00:00+00:00", "tenant": "AG1::P1", "tokens": 5})
+    db.usage_append({"at": "2026-12-02T10:00:00+00:00", "tenant": "AG1::P2", "tokens": 7})
+    assert [r["tokens"] for r in db.usage_rows("2026-12-01")] == [5, 7]
+    assert [r["tokens"] for r in db.usage_rows("2026-12-01", "AG1::P2")] == [7]

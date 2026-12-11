@@ -298,8 +298,28 @@
       const [s, a, r, ap, b, p] = await Promise.all([api('/api/schedules'), api('/api/alerts'), api('/api/reports'), api('/api/approvals'), api('/api/billing'), api('/api/push/key')]);
       Object.assign(G.auto, {sched: s.schedules, alerts: a, reports: r.reports, approvals: ap.approvals, billing: b, push: p, err: ''});
       try{ G.auto.snap = await api('/api/workspace/snapshot?meta=true'); }catch(_){ G.auto.snap = null; }
+      try{ G.auto.llm = await api('/api/llm/usage?days=30'); }catch(_){ G.auto.llm = null; }
     }catch(e){ G.auto.err = e.message; }
     G.auto.loaded = true; G.auto.loading = false; render();
+  }
+  function llmCard(u){
+    if(!u) return '';
+    const t = u.totals, usd = v => '$' + (v < 1 ? v.toFixed(4) : v.toFixed(2)), n = v => Number(v || 0).toLocaleString();
+    const rows = o => Object.entries(o).sort((a, b) => b[1].usd - a[1].usd || b[1].calls - a[1].calls)
+      .map(([k, v]) => `<tr><td>${esc(k)}</td><td>${n(v.calls)}</td><td>${n(v.cache_hits)}</td><td>${n(v.tokens)}</td><td>${usd(v.usd)}</td></tr>`);
+    const head = ['', 'Calls', 'From cache', 'Tokens', 'Cost'];
+    const flagNames = {injection: 'possible prompt injection', secret: 'credential removed from prompt', card: 'card number removed',
+      output_secret: 'credential removed from answer', hidden_unicode: 'hidden characters removed', truncated: 'answer cut off',
+      refused: 'answer refused', empty: 'empty answer', estimated: 'tokens estimated', no_usage: 'no token count from engine'};
+    return `<div class="card col" style="gap:8px"><div class="row" style="justify-content:space-between"><b>AI spend · last ${u.days} days</b>${pill('Estimated from provider list prices', 'warn')}</div>
+      <div class="row" style="gap:18px;flex-wrap:wrap;font-size:12.5px"><span><b>${usd(t.usd)}</b> spent</span><span><b>${usd(t.saved_usd)}</b> saved by cache</span>
+        <span><b>${n(t.calls)}</b> calls · ${Math.round(t.cache_hit_rate * 100)}% from cache</span><span><b>${n(t.tokens)}</b> tokens</span>
+        ${t.errors ? `<span>${pill(n(t.errors) + ' failed', 'bad')}</span>` : ''}${t.unpriced_calls ? `<span class="faint">${n(t.unpriced_calls)} calls on models with no price set</span>` : ''}</div>
+      ${Object.keys(u.flags || {}).length ? `<div class="row" style="gap:6px;flex-wrap:wrap">${Object.entries(u.flags).map(([f, c]) => pill(`${flagNames[f] || f}: ${c}`, ['injection', 'output_secret', 'refused'].includes(f) ? 'bad' : 'warn')).join('')}</div>` : ''}
+      <details open><summary style="font-size:12.5px">By task</summary>${tbl(head, rows(u.by_task), 'No AI calls yet.')}</details>
+      <details><summary style="font-size:12.5px">By model</summary>${tbl(head, rows(u.by_model), 'No AI calls yet.')}</details>
+      <details><summary style="font-size:12.5px">By day</summary>${tbl(head, Object.entries(u.by_day).reverse().map(([k, v]) => `<tr><td>${esc(k)}</td><td>${n(v.calls)}</td><td>${n(v.cache_hits)}</td><td>${n(v.tokens)}</td><td>${usd(v.usd)}</td></tr>`), 'No AI calls yet.')}</details>
+      <div class="faint" style="font-size:11.5px">Limits are set in API keys: LLM_DAILY_TOKENS, LLM_MONTHLY_USD, LLM_RPM, LLM_DISABLED (kill switch). Prices can be corrected with LLM_PRICES.</div></div>`;
   }
   function vAuto(){
     autoLoad();
@@ -323,6 +343,7 @@
       <div class="row" style="gap:6px">${btn('gqSnapSave', 'Back up now')}${btn('gqSnapLoad', 'Restore from server', 'ghost')}<label style="font-size:12.5px"><input type="checkbox" id="gq_snap_auto" ${localStorage.getItem('gq_auto_backup') === '1' ? 'checked' : ''} onchange="ACT.gqSnapAuto()"> Back up automatically</label></div>
       <div class="faint" style="font-size:12px">${A.snap ? `Server copy v${A.snap.version} · ${fmtT(A.snap.updated_at)} · ${Math.round(A.snap.bytes / 1024)} KB` : 'No server copy yet.'}</div></div>
     <div class="card col" style="gap:8px"><b>Approval log</b>${tbl(['When', 'Item', 'Decision', 'By', 'Reason'], (A.approvals || []).slice(0, 20).map(a => `<tr><td>${fmtT(a.at)}</td><td>${esc(a.item_id)} ${esc(a.title)}</td><td>${pill(a.decision.replace('_', ' '), a.decision === 'approved' ? 'ok' : 'bad')}</td><td>${esc(a.actor)}</td><td style="font-size:11.5px">${esc(a.reason)}</td></tr>`), 'Approvals made in Tasks & Approvals are recorded here and in the audit chain.')}</div>
+    ${llmCard(A.llm)}
     ${b ? `<div class="card col" style="gap:8px"><div class="row" style="justify-content:space-between"><b>Plan & usage</b>${pill('Records only · nothing is charged', 'warn')}</div>
       <div class="fields"><label class="f">Plan<select id="gq_bl_plan">${Object.entries(b.plans).map(([k, p]) => opt(k, `${k} · $${p.price_usd}/mo`, b.plan)).join('')}</select></label><div style="align-self:end">${btn('gqPlan', 'Save plan', 'ghost')}</div></div>
       ${tbl(['This month', 'Used', 'Plan limit'], ['audits', 'audit_pages', 'ai_answers', 'ai_calls', 'images', 'reports'].map(m => `<tr><td>${m.replace('_', ' ')}</td><td>${b.usage[m] || 0}</td><td>${b.plans[b.plan][m] ?? '—'}${b.over_limit.includes(m) ? ' ' + pill('over', 'bad') : ''}</td></tr>`), '')}

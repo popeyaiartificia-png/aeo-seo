@@ -200,14 +200,14 @@
   const VIEWS_CL = {cl_home: vHome, cl_growth: vGrowth, cl_ai: vAi, cl_work: vWork, cl_content: vContent, cl_approvals: vApprovals, cl_reports: vReports};
   Object.assign(VIEWS, VIEWS_CL);
 
-  // Main features, in priority order, always visible. Their sub-pages are tabs inside them (merge.js).
+  // Core capabilities, in priority order, always visible. Their sub-pages are tabs inside them (merge.js).
   const PRIMARY = [
-    ['Main', [
+    ['Core', [
       ['home', 'Overview', 'chart', 'teal'],
-      ['aivis', 'AI Visibility', 'spark', 'violet'],
-      ['technical', 'Site Audit', 'tool'],
-      ['hblog', 'Blog', 'pen', 'amber'],
-      ['keywords', 'Keywords & Rankings', 'key'],
+      ['aivis', 'Answer Engine Insights', 'spark', 'violet'],
+      ['technical', 'Technical Health', 'tool'],
+      ['hblog', 'Content Publishing', 'pen', 'amber'],
+      ['keywords', 'Organic Rankings', 'key'],
     ]],
     ['Work', [
       ['issues', 'Issues', 'check'],
@@ -241,12 +241,12 @@
     const open = mod => (S.items || []).filter(i => i.mod === mod && i.flowState !== 'done').length;
     const kw = (S.kwMap || S.keywords || []).length, ai = (S.aiv?.prompts || []).length;
     const cards = [
-      ['aivis', 'AI Visibility', 'spark', 'violet', ai, 'prompts tracked across AI assistants', 'Check AI answers'],
-      ['technical', 'Site Audit', 'tool', 'teal', open('technical'), 'open technical fixes', 'Run the audit'],
-      ['hblog', 'Blog', 'pen', 'amber', blogStat ? `${blogStat.live}` : '—', blogStat ? (blogStat.blogs ? `live posts · ${blogStat.total} in total` : 'No blog yet — create one') : 'Write, schedule and publish posts', 'Write a post'],
-      ['keywords', 'Keywords & Rankings', 'key', 'blue', kw, 'keywords tracked', 'Open rankings'],
+      ['aivis', 'Answer Engine Insights', 'spark', 'violet', ai, 'prompts tracked across AI assistants', 'Check AI answers'],
+      ['technical', 'Technical Health', 'tool', 'teal', open('technical'), 'open technical fixes', 'Run the audit'],
+      ['hblog', 'Content Publishing', 'pen', 'amber', blogStat ? `${blogStat.live}` : '—', blogStat ? (blogStat.blogs ? `live posts · ${blogStat.total} in total` : 'No blog yet — create one') : 'Write, schedule and publish posts', 'Write a post'],
+      ['keywords', 'Organic Rankings', 'key', 'blue', kw, 'keywords tracked', 'Open rankings'],
     ];
-    return `<section class="card insight-snapshot main-features"><header class="insight-heading"><h2>Main features</h2></header>
+    return `<section class="card insight-snapshot main-features"><header class="insight-heading"><h2>Core capabilities</h2></header>
       <div class="grid g4 overview-metrics">${cards.map(([v, n, ic, tone, val, note, cta]) => `<button class="card kpi" data-tone="${tone}" data-a="go" data-x="${v}" style="text-align:left;cursor:pointer;font:inherit;color:inherit"><span class="l"><span class="nav-glyph" aria-hidden="true">${gqIcon(ic) || ico(ic)}</span>${n}</span><span class="v">${val}</span><span class="faint">${note}</span><b style="margin-top:6px;font-size:13px">${cta} →</b></button>`).join('')}</div></section>`;
   }
   const prevHome = VIEWS.home;

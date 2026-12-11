@@ -75,6 +75,13 @@ def test_input_guard_secrets_cards_hidden_unicode_and_note():
     assert "​" not in body and {"secret", "card", "hidden_unicode"} <= set(out["gateway"]["flags"])
 
 
+def test_card_filter_ignores_timestamps_and_ids():
+    # Luhn-valid numbers without a card prefix (ms timestamps inside app data, IDs) pass through untouched
+    for n in ("1733900000006", "1765443600009", "9999999999999995"):
+        assert gw.scrub(f"savedAt {n}", K)[0] == f"savedAt {n}", n
+    assert gw.scrub("amex 3782 822463 10005, rupay 6074 8200 0000 0009", K)[0].count("[REDACTED_CARD]") == 2
+
+
 def test_output_guard_scrubs_leaked_key_and_flags_truncation():
     calls = []
     out = run(fake(calls, text=f"here {K['ANTHROPIC_KEY']}"))
@@ -113,6 +120,9 @@ def test_routing_small_tier_only_without_caller_model():
     run(fake(calls), task="blog_draft")
     run(fake(calls), task="blog_draft", k={**K, "LLM_ROUTES": '{"blog_draft":"small"}', "ANTHROPIC_MODEL_SMALL": "h"})
     assert [c[1] for c in calls] == ["claude-haiku-5-5", "claude-opus-5-5", None, "h"]
+    # a workspace already on a small model keeps it (no swap from gemini-3.5-flash-lite to an older lite)
+    assert gw.route({"GEMINI_MODEL": "gemini-3.5-flash-lite"}, "gemini", None, "questions") is None
+    assert gw.route({"GEMINI_MODEL": "gemini-3.5-pro"}, "gemini", None, "questions") == "gemini-2.5-flash-lite"
 
 
 def test_retry_then_success():
@@ -207,3 +217,28 @@ def test_end_to_end_workspace_tagging_retry_and_usage(monkeypatch, tmp_path):
     u = c.get("/api/llm/usage", headers=h).json()["totals"]
     assert u["calls"] == 2 and u["errors"] == 0 and u["cache_hits"] == 1  # the retried 503 is absorbed: success + cache hit
     assert c.get("/api/llm/usage", headers={"X-Company": "other"}).json()["totals"]["calls"] == 0  # workspaces are isolated
+
+
+def test_usage_log_goes_to_postgres_when_enabled(monkeypatch):
+    """With DATABASE_URL the log and budgets use app.llm_usage (the container disk is wiped on deploy)."""
+    rows = []
+
+    class FakeDB:
+        @staticmethod
+        def usage_append(rec):
+            rows.append(rec)
+
+        @staticmethod
+        def usage_prune(days=400):
+            pass
+
+        @staticmethod
+        def usage_rows(since, tenant=None):
+            return [r for r in rows if r["at"] >= since and (tenant is None or r["tenant"] == tenant)]
+
+    monkeypatch.setattr(gw, "_db", lambda: FakeDB)
+    run(fake([]))
+    assert len(rows) == 1 and not gw.LOG_FILE.exists() and gw.report("system")["totals"]["tokens"] == 1700
+    gw.reset()  # a new deploy: the budget is rebuilt from the database
+    with pytest.raises(HTTPException):
+        run(fake([]), [{"role": "user", "content": "x"}], k={**K, "LLM_DAILY_TOKENS": "1000"})

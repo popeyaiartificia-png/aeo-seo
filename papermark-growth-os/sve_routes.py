@@ -1834,47 +1834,18 @@ def vantage_ai_simulate(
     results = []
     for prov in providers[:5]:
         try:
-            text = ""
-            citations: list[str] = []
-            model_used = ""
-            if prov == "openai":
-                key = srv.need(k, "OPENAI_KEY")
-                model_used = k.get("OPENAI_MODEL") or "gpt-4o-mini"
-                with _SimpleHTTP(35.0) as http:
-                    j = http.request(
-                        "POST",
-                        "https://api.openai.com/v1/chat/completions",
-                        headers={"Authorization": f"Bearer {key}"},
-                        json={"model": model_used, "messages": [{"role": "user", "content": prompt}], "temperature": 0.2},
-                    ).json()
-                text = (((j.get("choices") or [{}])[0]).get("message") or {}).get("content") or ""
-            elif prov == "gemini":
-                key = srv.need(k, "GEMINI_KEY")
-                model_used = k.get("GEMINI_MODEL") or "gemini-2.5-flash"
-                with _SimpleHTTP(35.0) as http:
-                    j = http.request(
-                        "POST",
-                        f"https://generativelanguage.googleapis.com/v1beta/models/{model_used}:generateContent",
-                        params={"key": key},
-                        json={"contents": [{"parts": [{"text": prompt}]}]},
-                    ).json()
-                parts = (((j.get("candidates") or [{}])[0]).get("content") or {}).get("parts") or []
-                text = "\n".join(p.get("text", "") for p in parts)
-            elif prov == "perplexity":
-                key = srv.need(k, "PERPLEXITY_KEY")
-                model_used = k.get("PERPLEXITY_MODEL") or "sonar"
-                with _SimpleHTTP(35.0) as http:
-                    j = http.request(
-                        "POST",
-                        "https://api.perplexity.ai/chat/completions",
-                        headers={"Authorization": f"Bearer {key}"},
-                        json={"model": model_used, "messages": [{"role": "user", "content": prompt}]},
-                    ).json()
-                text = (((j.get("choices") or [{}])[0]).get("message") or {}).get("content") or ""
-                citations = j.get("citations") or []
-            else:
+            defaults = {"openai": ("OPENAI_MODEL", "gpt-4o-mini"), "gemini": ("GEMINI_MODEL", "gemini-2.5-flash"),
+                        "perplexity": ("PERPLEXITY_MODEL", "sonar")}
+            if prov not in defaults:
                 results.append({"provider": prov, "status": "unsupported", "error": f"Simulator supports openai, gemini, perplexity (got {prov})"})
                 continue
+            import growth_routes  # lazy: growth_routes imports this module
+
+            # through the LLM gateway: limits, budget, retry, cost log; task "visibility" = sent as typed, never cached
+            out = growth_routes.llm_complete(k, prov, [{"role": "user", "content": prompt}], k.get(defaults[prov][0]) or defaults[prov][1],
+                                             task="visibility")
+            text, model_used = out["text"], out["model"]
+            citations = out["citations"] if prov == "perplexity" else []
 
             mentions = []
             for alias in aliases:

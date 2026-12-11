@@ -31,6 +31,18 @@ create table if not exists app.files (
   updated_at timestamptz not null default now()
 );
 alter table app.files enable row level security;
+
+-- One row per AI call (llm_gateway): workspace, task, model, tokens, USD, flags. No prompt text. Budgets are summed
+-- from it, so they survive deploys.
+create table if not exists app.llm_usage (
+  id     bigserial   primary key,
+  at     timestamptz not null default now(),
+  tenant text        not null,
+  rec    jsonb       not null
+);
+create index if not exists llm_usage_tenant_at on app.llm_usage (tenant, at);
+create index if not exists llm_usage_at on app.llm_usage (at);
+alter table app.llm_usage enable row level security;
 revoke all on schema app from public;
 do $$ begin
   if exists (select 1 from pg_roles where rolname = 'anon') then
