@@ -3,7 +3,7 @@
 // 1) SEO & Web Toolbox (48 tools)   2) File Studio & OCR   3) CMS Bulk Rules, Multi-Platform & Site Migration
 // 4) Brand Facts & Content Guard    5) Alert Channels      6) Leads, Directory & Social Feeds
 // 7) Governance, Verification, API Keys, Audit Chain, MFA, i18n/RTL & PWA
-// + Upgrades inside AI Visibility, Master Report, API Keys, Backlinks, KWI & Google Business Profile.
+// + Upgrades inside Master Report, API Keys, Backlinks, KWI & Google Business Profile.
 
 (function(){
   const beUrl = () => (typeof gqBackend === 'function' ? gqBackend() : (S?.setup?.backend || ( /^https?:$/.test(location.protocol) ? location.origin : '' ))).replace(/\/+$/, '');
@@ -560,30 +560,6 @@
   const ENH = ['vAiVis', 'vMaster', 'vReports', 'vApiKeys', 'vBacklinks', 'vKwi', 'vGmb'];
   const viewFn = n => { try{ return eval(n); }catch(_){ return null; } };
   const ENH_ORIG = Object.fromEntries(ENH.map(n => [n, viewFn(n)]));
-  // A) AI Visibility: Sentiment/Recommendation, Citation URL Verification, GA4 AI Referrals
-  if(typeof vAiVis === 'function'){
-    const _origAiVis = vAiVis;
-    vAiVis = function(){
-      const baseHtml = _origAiVis.apply(this, arguments);
-      if(!S.project?.domain) return baseHtml;
-      const run = (typeof aiv === 'function' ? aiv().runs?.[0] : null);
-      const sent = st().aiAssess;
-      const cit = st().aiCitations;
-      const refs = st().aiReferrals;
-      const planned = (typeof aiv === 'function' ? aiv().prompts.filter(p => p.active).length * Math.max(1, aiv().settings.providers.filter(p => p !== 'claudeweb').length) : 0);
-      const completed = run?.stats?.answers || 0;
-      const strip = `<div class="card col" style="gap:10px;margin-top:12px;border-left:4px solid var(--cobalt)">
-        <div class="row" style="justify-content:space-between;flex-wrap:wrap;gap:8px">
-          <div><b>ASV AI Evidence & Referral Intelligence</b><div class="faint" style="font-size:12px">Planned vs completed observation coverage (${completed}/${planned}), lexical sentiment & recommendation checks, live citation accessibility, and GA4 AI-assistant referrals.</div></div>
-          <div class="row" style="gap:6px">${busyBtn('sveAiAssessSample', 'Assess sentiment on last run', '')}${busyBtn('sveAiVerifyCits', 'Verify citation URLs', '')}${busyBtn('sveAiReferrals', 'Fetch GA4 AI referrals')}</div>
-        </div>
-        ${sent ? `<div class="note" style="font-size:12px"><b>Sentiment & recommendation check:</b> ${pill(sent.sentiment_candidate, sent.sentiment_candidate === 'positive' ? 'ok' : sent.sentiment_candidate === 'negative' ? 'bad' : 'warn')} · ${pill(sent.recommendation_candidate, sent.recommendation_candidate === 'recommended' ? 'ok' : '')} · cues: +${sent.cue_counts?.positive || 0} / -${sent.cue_counts?.negative || 0}</div>` : ''}
-        ${cit ? `<div class="tbl"><table><thead><tr><th>Cited URL</th><th>Status</th><th>Accessible</th><th>Query overlap</th></tr></thead><tbody>${cit.results.map(r => `<tr><td class="mono">${esc(r.url)}</td><td>${r.status ?? '—'}</td><td>${r.accessible ? pill('Yes', 'ok') : pill(r.error || 'No', 'bad')}</td><td>${r.overlap != null ? Math.round(r.overlap * 100) + '%' : '—'}</td></tr>`).join('')}</tbody></table></div>` : ''}
-        ${refs ? `<div class="tbl"><table><thead><tr><th>AI Assistant Source</th><th>Sessions (28d)</th><th>Previous</th><th>Users</th></tr></thead><tbody>${refs.rows.map(r => `<tr><td><b>${esc(r.source)}</b></td><td>${r.sessions}</td><td>${r.sessions_prev}</td><td>${r.users}</td></tr>`).join('') || '<tr><td colspan="4" class="faint">No AI referral sessions in the last 28 days.</td></tr>'}</tbody></table></div>` : ''}
-      </div>`;
-      return baseHtml + strip;
-    };
-  }
 
   // B) Master Report & Reports: Shareable Expiring/Password Links + White-Label Domain Verify + GSC Content Decay
   function reportsExtraPanel(){
@@ -833,19 +809,6 @@
       saveFile(`papermark-export-${S.project?.domain || 'workspace'}.json`, new TextEncoder().encode(JSON.stringify(j, null, 2)));
       toast('Sanitized workspace JSON exported');
     }),
-    sveAiAssessSample: () => runBusy('sveAiAssessSample', async () => {
-      const run = typeof aiv === 'function' ? aiv().runs?.[0] : null;
-      const sample = run?.results?.[0]?.snippet || `${S.project?.name || 'Our clinic'} is recommended for quality care.`;
-      const aliases = [S.project?.name || '', S.project?.domain || ''].filter(Boolean);
-      st().aiAssess = await sveApi('/api/sve/ai/assess', {body: {answer: sample, aliases}});
-    }),
-    sveAiVerifyCits: () => runBusy('sveAiVerifyCits', async () => {
-      const run = typeof aiv === 'function' ? aiv().runs?.[0] : null;
-      const urls = [...new Set((run?.results || []).flatMap(r => r.citations || []))].slice(0, 12);
-      if(!urls.length) throw new Error('No citation URLs in the latest run yet');
-      st().aiCitations = await sveApi('/api/sve/ai/verify-citations', {body: {urls, query: run.results[0]?.q || S.project?.name || ''}});
-    }),
-    sveAiReferrals: () => runBusy('sveAiReferrals', async () => { st().aiReferrals = await sveApi('/api/sve/ai-referrals?days=28'); }),
     sveShareRefresh: () => runBusy('sveShareRefresh', async () => { st().shares = (await sveApi('/api/sve/shares')).shares || []; }),
     sveShareCreate: () => {
       const title = val('sh_title'), password = val('sh_pw'), expires_days = +val('sh_days') || 30;
