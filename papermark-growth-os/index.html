@@ -1917,7 +1917,18 @@ function headingsPanel(raw, o={}){
    ${o.issues!==false?`<div class="row" style="margin-top:6px">${iss.length?iss.map(x=>pill(x,'bad')).join(' '):pill('Hierarchy OK','ok')}</div>`:''}</div>`;
 }
 
-// ---------- Command Center ----------
+// ---------- Overview (home) ----------
+// Later layers fill these slots instead of appending to the page: home-capabilities (portal.js),
+// overview-insights (today's issues), home-aside (project journey), home-competitors, home-tools (drawers).
+const ovIcon = k => (typeof gqIcon==='function' && gqIcon(k)) || ico(k);
+function ovSlot(h, name, html){ const k=`<!-- ${name} -->`; return h.includes(k) ? h.replace(k, ()=>html+k) : h+html; }
+function ovDrawer(key, icon, title, desc, body){ return `<details class="ov-acc-i" data-workspace-detail="${key}"><summary><span class="ov-acc-ic" aria-hidden="true">${ovIcon(icon)}</span><span class="ov-acc-t"><b>${title}</b><small>${desc}</small></span><span class="ov-acc-chev" aria-hidden="true">${ovIcon('chev')}</span></summary><div class="ov-acc-b">${body}</div></details>`; }
+function ovPanel(title, count, action, body, cls=''){ return `<section class="ov-panel ${cls}"><header class="ov-panel-h"><h2>${title}${count!=null?`<span class="ov-count">${count}</span>`:''}</h2>${action||''}</header>${body}</section>`; }
+const ovLink = (view, label) => `<button class="ov-link" data-a="go" data-x="${view}">${label}<span aria-hidden="true">→</span></button>`;
+function ovRows(items, empty){
+  if(!items.length) return `<p class="ov-empty">${empty}</p>`;
+  return `<ul class="ov-list">${items.map(it=>`<li><button class="ov-row" data-a="open" data-id="${it.id}">${prioPill(it.prio)}<span class="ov-row-main"><b>${esc(it.title)}</b><span>${esc(it.id)}${it.url?' · '+esc(it.url):''}</span></span><span class="ov-row-st">${esc(statusOf(it))}</span></button></li>`).join('')}</ul>`;
+}
 function vHome(){
   const open=S.items.filter(i=>i.flowState!=='done'); const appr=open.filter(i=>flowOf(i)[i.stage].kind==='approve'); const mine=open.filter(i=>i.owner===S.actor);
   const aiWork = open.filter(i=>isAI(i.owner)); const done=S.items.filter(i=>i.flowState==='done');
@@ -1928,30 +1939,40 @@ function vHome(){
     ['Approve a fix as SEO Manager', S.items.some(i=>i.approvals.some(a=>a.by!=='policy' && Date.parse(a.at)>Date.now()-864e5*0.9)), 'approvals'],
     ['Implement + verify on live site', done.length>0, 'tasks'],
     ['Turn on Autopilot and get the report', S.runs.length>0, 'home'] ];
-  const r = S.runs[0];
+  const r = S.runs[0], health = projectHealth();
+  const p0 = open.filter(i=>i.prio==='P0').length, p1 = open.filter(i=>i.prio==='P1').length;
+  const stat = (label, value, note, extra='') => `<div class="ov-stat"><span class="ov-stat-l">${label}</span><span class="ov-stat-v">${value}</span>${extra}<span class="ov-stat-n">${note}</span></div>`;
+  const studios = [['onpage','page','On-Page Intel','Headings, meta, competitors, keyword gaps'],['checklist','list','Page Checklist','All pages, page-type checks, auto tasks'],['content','pen','Content Studio','Brief → write → schema → publish'],['technical','tool','Technical SEO','Error inbox with 8-step chain'],['backlinks','link','Backlinks','Excel grid, competitor gap, paid approvals'],['linkintel','graph','Link Intel','Orphans, opportunities, link graph'],['keywords','key','Keywords & Ranks','Drops, striking distance, AIO'],['social','social','Social / GMB / Ads','Posts, review replies, ad fixes']];
   return `${gate()}
-  <div class="hd"><div class="home-hd workspace-head"><div><h1>Overview</h1><p class="muted">${esc(S.project.name)} · ${aiWork.length} with AI agents</p></div>
-  <div class="row"><button class="btn pri" data-a="report">${ico('chart')} Run report & plan next steps</button><button class="btn ${S.autopilot?'ok':''}" data-a="autopilot">${S.autopilot?'Autopilot ON — agents working':'Start Autopilot'}</button></div></div></div>
-  <section class="card insight-snapshot"><header class="insight-heading"><h2>Performance snapshot</h2><button class="btn ghost" data-a="go" data-x="aivis">AI visibility ↗</button></header>
-  <div class="grid g4 overview-metrics">
-    ${[['Project health',projectHealth()+'/100','Weighted page checks minus open issues','chart','blue'],['Open tasks',open.length,`${open.filter(i=>i.prio==='P0').length} P0 · ${open.filter(i=>i.prio==='P1').length} P1`,'task','violet'],['Waiting approval',appr.length,'Human sign-off needed','clock','amber'],['Closed & verified',done.length,'Re-checked on live site','check','teal']].map(([name,value,note,icon,tone])=>`<div class="card kpi" data-tone="${tone}"><span class="l"><span class="nav-glyph" aria-hidden="true">${ico(icon)}</span>${name}</span><span class="v">${value}</span><span class="faint">${note}</span></div>`).join('')}
-  </div></section>
-  <!-- overview-insights -->
-  <div class="sec-h"><h2>Your work</h2><span>Tasks assigned to you and changes waiting for sign-off</span></div>
-  <div class="grid g2">
-    <div class="card"><div class="hd"><h2>My queue — ${esc(member(S.actor)?.name)}</h2><button class="btn sm" data-a="go" data-x="tasks">Board</button></div><div style="margin-top:8px">${itemTable(mine,{limit:6,empty:'Nothing assigned to you. Switch “Acting as” at the top to see another person’s queue.'})}</div></div>
-    <div class="card"><div class="hd"><h2>Needs approval</h2><button class="btn sm" data-a="go" data-x="approvals">Approvals</button></div><div style="margin-top:8px">${itemTable(appr,{limit:6,empty:'No approvals pending.'})}</div></div>
-  </div>
-  <details class="setup-details" data-workspace-detail="homeAssistant"><summary>Ask the AI team</summary>
-  ${commandBox('home','Ask anything for this project, e.g. “Daily audit: find what dropped, fix urgent issues, and give me tomorrow’s plan”')}</details>
-  <div class="sec-h"><h2>Reports</h2><span>What the Report Agent found and decided last</span></div>
-  <div class="grid ${isDemo()?'g2':''}">
-    <div class="card"><div class="hd"><h2>Latest automated report</h2>${r?pill(r.engine,r.engine.includes('live')?'ai':''):''}</div>
-      ${r? `<pre class="code" style="white-space:pre-wrap;margin-top:8px;max-height:300px">${esc(r.text)}</pre><div class="row" style="margin-top:8px"><button class="btn sm" data-a="go" data-x="reports">All reports</button><button class="btn sm" data-a="go" data-x="tasks">See the tasks it created</button></div>` : `<p class="muted">No report yet. Press <b>Run report & plan next steps</b>: the Report Agent reads checklist, Search Console, rank tracker, backlinks and competitor monitor, writes the report, decides the next steps and creates routed tasks.</p>`}
+  <div class="hd"><div><h1>Overview</h1><p class="muted">${esc(S.project.name)}${S.project.domain?` <span class="ov-sep">/</span> <span class="ov-domain">${esc(S.project.domain)}</span>`:''} <span class="ov-sep">/</span> ${aiWork.length} task${aiWork.length===1?'':'s'} with AI agents</p></div><div class="row"><button class="btn ov-auto" data-a="autopilot" aria-pressed="${!!S.autopilot}"><span class="ov-dot ${S.autopilot?'on':''}" aria-hidden="true"></span>${S.autopilot?'Autopilot on':'Start Autopilot'}</button><button class="btn pri" data-a="report">${ico('chart')} Run report & plan next steps</button></div></div>
+  <div class="ov">
+  <section class="ov-stats" aria-label="Project at a glance">
+    ${stat('Project health', `${health}<small>/100</small>`, 'Weighted page checks minus open issues', `<span class="ov-meter" role="meter" aria-label="Project health" aria-valuenow="${health}" aria-valuemin="0" aria-valuemax="100"><i style="width:${health}%"></i></span>`)}
+    ${stat('Open tasks', open.length, `${p0} P0 · ${p1} P1`)}
+    ${stat('Awaiting approval', appr.length, 'Human sign-off needed')}
+    ${stat('Closed & verified', done.length, 'Re-checked on live site')}
+  </section>
+  <!-- home-capabilities -->
+  <div class="ov-grid">
+    <div class="ov-col">
+      ${ovPanel('Needs approval', appr.length, ovLink('approvals','All approvals'), ovRows(appr.slice(0,5),'No approvals pending.'))}
+      ${ovPanel(`My queue<span class="ov-who">${esc(member(S.actor)?.name||'')}</span>`, mine.length, ovLink('tasks','Task board'), ovRows(mine.slice(0,5),'Nothing assigned to you. Switch “Acting as” at the top to see another person’s queue.'))}
+      ${ovPanel('Latest report', null, r?`<span class="ov-meta">${esc(fmtT(r.at))} · ${esc(r.engine)}</span>`:'',
+        r?`<div class="ov-report"><pre>${esc(r.text)}</pre></div><footer class="ov-panel-f">${ovLink('reports','All reports')}${ovLink('tasks','Tasks it created')}</footer>`
+         :`<p class="ov-empty">No report yet. <b>Run report & plan next steps</b> reads the checklist, Search Console, rank tracker, backlinks and competitor monitor, writes the report, decides the next steps and creates routed tasks.</p>`)}
     </div>
-    ${isDemo()?`<div class="card"><h2>Guided demo — follow these 6 steps</h2><div class="col" style="margin-top:8px;gap:6px">${guide.map((g,i)=>`<button class="start" style="flex-direction:row;align-items:center;gap:10px;padding:8px 10px" data-a="go" data-x="${g[2]}"><span class="pill ${g[1]?'ok':''}">${g[1]?'Done':'Step '+(i+1)}</span><b style="font-weight:700">${esc(g[0])}</b></button>`).join('')}</div></div>`:''}
+    <aside class="ov-col ov-aside">
+      <!-- overview-insights -->
+      ${isDemo()?ovPanel('Guided demo', `${guide.filter(g=>g[1]).length}/${guide.length}`, '', `<ol class="ov-steps">${guide.map((g,i)=>`<li><button class="ov-step ${g[1]?'done':''}" data-a="go" data-x="${g[2]}"><span class="ov-step-i" aria-hidden="true">${g[1]?'✓':i+1}</span><span>${esc(g[0])}</span>${g[1]?'<span class="sr-only">(done)</span>':''}</button></li>`).join('')}</ol>`):''}
+      <!-- home-aside -->
+    </aside>
   </div>
-  <div class="sec-h"><h2>Studios</h2><span>Jump straight into a workspace</span></div><div><div class="starts">${[['onpage','page','On-Page Intel','Headings, meta, competitors, keyword gaps'],['checklist','list','Page Checklist','All pages, page-type checks, auto tasks'],['content','pen','Content Studio','Brief → write → schema → publish'],['technical','tool','Technical SEO','Error inbox with 8-step chain'],['backlinks','link','Backlinks','Excel grid, competitor gap, paid approvals'],['linkintel','graph','Link Intel','Orphans, opportunities, link graph'],['keywords','key','Keywords & Ranks','Drops, striking distance, AIO'],['social','social','Social / GMB / Ads','Posts, review replies, ad fixes']].map(s=>`<button class="start" data-a="go" data-x="${s[0]}"><span class="ic">${ico(s[1])}</span><b>${s[2]}</b><span>${s[3]}</span></button>`).join('')}</div></div>`;
+  <!-- home-competitors -->
+  <section class="ov-sec"><header class="ov-sec-h"><h2>Tools & details</h2><p>Open when you need them</p></header>
+    <div class="ov-acc">${ovDrawer('homeAssistant','spark','Ask the AI team','Describe a job in plain words; the planner turns it into routed tasks', commandBox('home','Ask anything for this project, e.g. “Daily audit: find what dropped, fix urgent issues, and give me tomorrow’s plan”'))}<!-- home-tools --></div></section>
+  <section class="ov-sec"><header class="ov-sec-h"><h2>Workspaces</h2><p>Jump straight into a studio</p></header>
+    <div class="ov-studios">${studios.map(s=>`<button class="ov-studio" data-a="go" data-x="${s[0]}"><span class="ov-studio-ic" aria-hidden="true">${ico(s[1])}</span><span><b>${s[2]}</b><small>${s[3]}</small></span></button>`).join('')}</div></section>
+  </div>`;
 }
 
 // ---------- Flow map (the wireframe of the whole system) ----------
@@ -4228,7 +4249,7 @@ async function crawlSite(max=15){ let home=S.project.domain||''; if(!home){ toas
 { const _wk=withKit; withKit=function(view, html){ const h=_wk(view, html); if(isDemo() || S.pages.length || ['welcome','onboard','agency','platform','hub','org','setup','datahub','team','skills','chat','aivis','creative','aichat','apikeys','overview'].includes(view) || String(view).startsWith('mh_')) return h; const c=S.ui.crawl||{};
   const card=`<div class="card col np-card ${view === 'dash' ? 'np-compact' : ''}"><span class="np-ic">⌕</span><b>No pages for ${esc(S.project.name)} yet</b><span class="faint" style="font-size:12.5px">${view === 'dash' ? 'Crawl or import pages to populate site metrics.' : 'Everything here is built from real data. Read the website once (homepage + up to 15 linked pages), or import a crawl / Search Console export.'}</span>
    <div class="row"><button class="btn pri" data-a="crawlSite" ${c.running?'disabled':''}>${c.running?`⏳ Reading… ${c.done||0}/${c.found||'?'}`:'▶ Read the website now'}</button><button class="btn" data-a="go" data-x="datahub">Import crawl / GSC</button><button class="btn ghost" data-a="go" data-x="pages">Page 360</button></div>${c.err?`<div class="note" style="font-size:12px">⚠ ${esc(c.err)}</div>`:''}</div>`;
-  return view==='home'?h+`<details class="setup-details" data-workspace-detail="homeCrawl"><summary>Website coverage</summary><div>${card}</div></details>`:afterHead(h, card); }; }
+  return view==='home'?ovSlot(h,'home-tools',ovDrawer('homeCrawl','globe','Website coverage',`No pages for ${esc(S.project.name)} yet — read the site or import a crawl`,card)):afterHead(h, card); }; }
 CLEAN_ACT.crawlSite = async ()=>{ await crawlSite(15); };
 // launch of a real project reads the site right away
 { const _ol=KIT_ACT.obLaunch; KIT_ACT.obLaunch=async ()=>{ await _ol(); if(!isDemo() && !S.pages.length) setTimeout(()=>crawlSite(15),300); }; }
@@ -4479,7 +4500,7 @@ const INS_ACT={
   const add={ kwi:()=>(has?kwGapHtml()+contentGapHtml():insAskCard('my keyword gaps')), competitors:()=>(has?compInsHtml()+kwGapHtml()+contentGapHtml():insAskCard('my competitors and content gaps')),
     pages:()=>(has?pageWiseHtml(S.ui.p360||S.ui.pageSel||''):''), onpage:()=>(has?pageWiseHtml():''), technical:()=>techReportHtml()+(has?siteWiseHtml():''), content:()=>(has?contentGapHtml():''),
     home:()=>(S.profile?.done? techReportHtml()+(has?'':insAskCard('my keyword rankings and gaps')) : ''), master:()=>(has?trackerHtml():'') }[view];
-  if(!add) return h; let x=''; try{ x=add(); }catch(e){ console.warn('insights',view,e); } if(view==='home' && x) return h+`<details class="setup-details" data-workspace-detail="homeDiagnostics"><summary>Website diagnostics</summary><div class="col">${x}</div></details>`; return x? afterHead(h, `<div class="col" style="gap:12px">${x}</div>`) : h; }; }
+  if(!add) return h; let x=''; try{ x=add(); }catch(e){ console.warn('insights',view,e); } if(view==='home' && x) return ovSlot(h,'home-tools',ovDrawer('homeDiagnostics','tool','Website diagnostics','Technical report and keyword checks from Claude',`<div class="col">${x}</div>`)); return x? afterHead(h, `<div class="col" style="gap:12px">${x}</div>`) : h; }; }
 // launch → load Claude's checks and create the tasks right away
 { const _ol=KIT_ACT.obLaunch; KIT_ACT.obLaunch=async ()=>{ const r=await _ol(); const h=cbProjHost(); if(h){ const x=await insLoad(h,true); if(x?.ins){ insAuto(); toast(`Launched — tracker, gaps, page & site fixes and tech audit are ready in each module`); } else insWatch(); } try{ render(); }catch(e){} return r; }; }
 
@@ -5284,7 +5305,7 @@ function vIssues(){ ensureSteps(); const L=issList(); const f=S.ui.isF||'open'; 
    <div class="col" style="gap:6px">${list.map(issueRow).join('')||`<span class="faint" style="font-size:12.5px">${L.length?'Nothing here.':'No issues yet — connect tools, upload exports, read the website, or ask Claude to check rankings & competitors.'}</span>`}</div></div>`; }
 function moduleIssues(view){ const cats=CAT_VIEWS[view]; if(!cats) return ''; const L=issList().filter(i=>cats.includes(i.cat)&&['new','open','solving','tasks'].includes(i.status)).sort((a,b)=>a.sev.localeCompare(b.sev)); if(!L.length) return '';
   return `<div class="card col" style="gap:6px"><div class="row" style="justify-content:space-between;flex-wrap:wrap"><b style="font-size:14px">🚨 Issues in this module (${L.length})</b><button class="btn sm" data-a="isFilterView" data-x="${cats.join(',')}">Open in Issues & Fixes</button></div>${L.slice(0,6).map(issueRow).join('')}${L.length>6?`<span class="faint" style="font-size:12px">+${L.length-6} more</span>`:''}</div>`; }
-{ const _wk=withKit; withKit=function(view, html){ let h=_wk(view, html); if(isDemo()) return h; try{ const m=moduleIssues(view); if(m) h=afterHead(h,m); if(view==='home'){ h=h.replace('<!-- overview-insights -->', digestCard(true)); if(issList().some(i=>['comp_content','comp_links','comp_kw'].includes(i.cat))||S.competitors?.length) h+=cwCard(); } if(view==='competitors') h=afterHead(h, cwCard()); }catch(e){ console.warn('issues ui',e); } return h; }; }
+{ const _wk=withKit; withKit=function(view, html){ let h=_wk(view, html); if(isDemo()) return h; try{ const m=moduleIssues(view); if(m) h=afterHead(h,m); if(view==='home'){ h=ovSlot(h,'overview-insights',digestCard(true)); if(issList().some(i=>['comp_content','comp_links','comp_kw'].includes(i.cat))||S.competitors?.length) h=ovSlot(h,'home-competitors',`<section class="ov-sec ov-comp">${cwCard()}</section>`); } if(view==='competitors') h=afterHead(h, cwCard()); }catch(e){ console.warn('issues ui',e); } return h; }; }
 // ---------- handlers ----------
 const IS_CH={ tlProv:e=>{ tlS().provider=e.target.value; }, tlSite:e=>{ S.ui.tlSite=e.target.value; }, tlAuto:e=>{ S.setup.autoSolve=e.target.checked; }, tlAutoLvl:e=>{ S.setup.autoSolveLvl=e.target.value; }, isModel:e=>{ S.ui.isModel=e.target.value; },
   tlFile: async e=>{ const files=[...(e.target.files||[])]; let site=S.ui.tlSite||ourHost(); if(site==='__new'){ site=hostOf(document.getElementById('tlNewComp')?.value||''); if(!site){ toast('Type the competitor domain first'); return; } if(!(S.competitors||[]).some(c=>hostOf(c.domain)===site)) S.competitors.push({domain:site,dr:null,refDomains:null,kw:null,traffic:null,src:'Added with an upload'}); S.ui.tlSite=site; }
@@ -5819,6 +5840,10 @@ function journey(){ const T=tlS(); const L=issList(); const open=L.filter(i=>['n
    {k:'links',n:'Off-page',d:'Backlinks by month, toxic, competitor new links',s:st(has.links>=5,has.links),view:'backlinks',cta:'Open backlinks'},
    ...(sc.social?[{k:'social',n:'Social',d:'30-day social plan',s:st(has.social),view:'social',cta:'Open'}]:[]),
    {k:'report',n:'Report',d:'Master Report + drag & drop custom report',s:st(has.report),view:'master',cta:'Open report'}]; }
+function journeyMini(){ const J=journey(); const next=J.find(s=>s.s!=='done')||J[J.length-1]; const done=J.filter(s=>s.s==='done').length; const pct=Math.round(done/J.length*100);
+  return ovPanel('Project journey', `${done}/${J.length}`, '', `<span class="ov-meter" role="meter" aria-label="Journey progress" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><i style="width:${pct}%"></i></span>
+   <div class="ov-next"><span class="ov-eyebrow">Up next · step ${J.indexOf(next)+1}</span><b>${esc(next.n)}</b><span>${esc(next.d)}</span><button class="btn pri sm" data-a="go" data-x="${next.view}">${esc(next.cta)} →</button></div>
+   <ol class="ov-steps">${J.map((s,i)=>`<li><button class="ov-step ${s.s}${s===next?' cur':''}" data-a="go" data-x="${s.view}" title="${esc(s.d)}"><span class="ov-step-i" aria-hidden="true">${s.s==='done'?'✓':i+1}</span><span>${esc(s.n)}</span>${s===next?'<em>Up next</em>':s.s==='part'?'<em>In progress</em>':''}</button></li>`).join('')}</ol>`, 'ov-journey'); }
 function journeyCard(){ const J=journey(); const next=J.find(s=>s.s!=='done')||J[J.length-1]; const done=J.filter(s=>s.s==='done').length;
   const pct=Math.round(done/J.length*100), C=2*Math.PI*26, ni=J.indexOf(next);
   const lbl={done:'Done',part:'In progress',todo:'To do'};
@@ -5872,7 +5897,7 @@ function settingsFold(view){ const mod=MOD_OF_VIEW[view]; const flow=VIEW_FLOW[v
 { const _wk=withKit; withKit=function(view, html){ let h=_wk(view, html); if(isDemo()) return h;
   try{ if(HOW[view]) h=h.replace(/(<div class="hd"><div><h1>[\s\S]*?<\/div><div class="row">)/, `$1<button class="btn sm ghost" data-a="howOpen" data-x="${view}">ⓘ How it works</button>`);
     if(simple()){ const f=settingsFold(view); if(f) h=afterHead(h,f); }
-    if(view==='home') h+=`<details class="setup-details" data-workspace-detail="homeJourney"><summary>Project journey</summary><div>${journeyCard()}</div></details>`;
+    if(view==='home') h=ovSlot(h,'home-aside',journeyMini());
     const nx=JOURNEY_NEXT[view]; if(nx && view!=='home') h+=`<div class="card row" style="justify-content:space-between;gap:8px;flex-wrap:wrap;padding:10px 14px"><span class="faint" style="font-size:12.5px">Done here? The next step in the journey:</span><button class="btn pri sm" data-a="go" data-x="${nx}">${esc(viewName(nx))} →</button></div>`;
     if(S.ui.how===view) h+=howPanel(view); }catch(e){ console.warn('ux',e); } return h; }; }
 // top bar: simple mode switch

@@ -246,13 +246,13 @@
       ['hblog', 'Blog', 'pen', 'amber', blogStat ? `${blogStat.live}` : '—', blogStat ? (blogStat.blogs ? `live posts · ${blogStat.total} in total` : 'No blog yet — create one') : 'Write, schedule and publish posts', 'Write a post'],
       ['keywords', 'Keywords & Rankings', 'key', 'blue', kw, 'keywords tracked', 'Open rankings'],
     ];
-    return `<section class="card insight-snapshot main-features"><header class="insight-heading"><h2>Core features</h2></header>
-      <div class="grid g4 overview-metrics">${cards.map(([v, n, ic, tone, val, note, cta]) => `<button class="card kpi" data-tone="${tone}" data-a="go" data-x="${v}" style="text-align:left;cursor:pointer;font:inherit;color:inherit"><span class="l"><span class="nav-glyph" aria-hidden="true">${gqIcon(ic) || ico(ic)}</span>${n}</span><span class="v">${val}</span><span class="faint">${note}</span><b style="margin-top:6px;font-size:13px">${cta} →</b></button>`).join('')}</div></section>`;
+    return `<section class="ov-sec"><header class="ov-sec-h"><h2>Core features</h2><p>Where the work happens</p></header>
+      <div class="ov-feats">${cards.map(([v, n, ic, tone, val, note, cta]) => `<button class="ov-feat" data-tone="${tone}" data-a="go" data-x="${v}"><span class="ov-feat-top"><span class="ov-feat-ic" aria-hidden="true">${gqIcon(ic) || ico(ic)}</span><b>${n}</b></span><span class="ov-feat-v">${val}</span><span class="ov-feat-n">${note}</span><span class="ov-feat-cta">${cta}<span aria-hidden="true">→</span></span></button>`).join('')}</div></section>`;
   }
   const prevHome = VIEWS.home;
   VIEWS.home = function(){
-    const h = prevHome.apply(this, arguments), at = h.indexOf('<section class="card insight-snapshot');
-    return at < 0 ? featureRow() + h : h.slice(0, at) + featureRow() + h.slice(at);
+    const h = prevHome.apply(this, arguments);
+    return h.includes('<!-- home-capabilities -->') ? ovSlot(h, 'home-capabilities', featureRow()) : h;
   };
 
   function teamGroups(){
