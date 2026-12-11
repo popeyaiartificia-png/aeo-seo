@@ -451,6 +451,18 @@ def test_intel_readiness_push_backup_approvals_billing(c, monkeypatch):
     assert b["live_billing"] is False and b["plan"] == "growth"
 
 
+def test_visibility_set_competitors_rescores(c):
+    bm = c.post("/api/visibility/benchmarks", json={"brand": {"name": "Smile Co"}, "queries": ["best dentist sydney"]}, headers=H).json()
+    c.post(f"/api/visibility/benchmarks/{bm['id']}/observations",
+           json={"engine": "copilot_manual", "query": "best dentist sydney", "answer": "Try Radixweb or Smile Co.",
+                 "citations": ["https://blog.radixweb.com/a"]}, headers=H)
+    s = c.put(f"/api/visibility/benchmarks/{bm['id']}/competitors",
+              json={"competitors": [{"name": "radixweb.com", "aliases": ["radixweb"], "domains": ["radixweb.com"]}]}, headers=H).json()
+    assert s["engines"][0]["brands"]["radixweb.com"]["mention_rate"] == 1.0
+    o = c.get(f"/api/visibility/benchmarks/{bm['id']}/observations", headers=H).json()["observations"][0]
+    assert o["brands"]["radixweb.com"]["mentioned"] and o["citations"][0]["owner"] == "radixweb.com"
+
+
 def test_visibility_import_research(c):
     data = {
         "meta": {"company": "Acme", "website": "https://www.acme.example/", "brand_aliases": ["Acme Labs"]},

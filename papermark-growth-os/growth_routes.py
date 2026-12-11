@@ -1616,16 +1616,29 @@ def _owner(domain: str, bm: dict) -> str:
     return "third party"
 
 
-def _observe(bm: dict, engine: str, query: str, res: dict, run_id: str, source: str = "api") -> dict:
-    answer = res.get("answer") or ""
-    brands = {}
+def _brand_hits(bm: dict, answer: str) -> dict:
+    out = {}
     for b in _brands(bm):
         ms = _mentions(answer, [b["name"], *b.get("aliases", [])])
-        brands[b["name"]] = {
+        out[b["name"]] = {
             "mentioned": bool(ms),
             "first_position": ms[0]["start"] if ms else None,
             **({"assessment": sve_int.assess_mentions(answer, ms)} if ms else {}),
         }
+    return out
+
+
+def _clean_brand(b: dict) -> dict:
+    return {
+        "name": str(b["name"]).strip()[:120],
+        "aliases": [a.strip() for a in b.get("aliases", []) if a and a.strip()][:20],
+        "domains": [_domain(d if "//" in d else "https://" + d) for d in b.get("domains", []) if d][:10],
+    }
+
+
+def _observe(bm: dict, engine: str, query: str, res: dict, run_id: str, source: str = "api") -> dict:
+    answer = res.get("answer") or ""
+    brands = _brand_hits(bm, answer)
     cites = [
         {"url": c.get("url"), "title": c.get("title", ""), "domain": _domain(c.get("url") or "")}
         for c in res.get("citations") or []
@@ -1821,18 +1834,11 @@ def vis_create(req: Request, body: dict = Body(...)):
     if not str(brand.get("name", "")).strip() or not queries:
         raise HTTPException(422, "Give a brand name and at least one query")
 
-    def clean(b):
-        return {
-            "name": str(b["name"]).strip()[:120],
-            "aliases": [a.strip() for a in b.get("aliases", []) if a and a.strip()][:20],
-            "domains": [_domain(d if "//" in d else "https://" + d) for d in b.get("domains", []) if d][:10],
-        }
-
     bm = {
         "id": _id("BM"),
         "name": (body.get("name") or brand["name"]).strip()[:120],
-        "brand": clean(brand),
-        "competitors": [clean(c) for c in body.get("competitors", []) if str(c.get("name", "")).strip()][:15],
+        "brand": _clean_brand(brand),
+        "competitors": [_clean_brand(c) for c in body.get("competitors", []) if str(c.get("name", "")).strip()][:15],
         "queries": queries[:200],
         "engines": [e for e in body.get("engines", ["openai_answers", "perplexity", "gemini"]) if e in sve_ae.ENGINES],
         "country": (body.get("country") or "AU").upper()[:2],
@@ -1859,6 +1865,19 @@ def vis_add_queries(req: Request, bid: str, queries: list[str] = Body(..., embed
                 new.append(q)
         bm["queries"] = (bm["queries"] + new)[:200]
         return {"added": len(new), "total": len(bm["queries"])}
+
+
+@router.put("/api/visibility/benchmarks/{bid}/competitors")
+def vis_set_competitors(req: Request, bid: str, competitors: list[dict] = Body(..., embed=True)):
+    """Replace the competitor list (e.g. the competitors found in AI answers) and re-score every stored answer against it."""
+    with _ws(_key(req)) as ws:
+        bm = _bm(ws, bid)
+        bm["competitors"] = [_clean_brand(c) for c in competitors if str(c.get("name", "")).strip()][:30]
+        for o in bm["observations"]:
+            o["brands"] = _brand_hits(bm, o.get("answer") or "")
+            for cite in o.get("citations", []):
+                cite["owner"] = _owner(cite["domain"], bm)
+        return benchmark_summary(bm)
 
 
 @router.delete("/api/visibility/benchmarks/{bid}")
