@@ -344,7 +344,7 @@ body:not(.gq-client) #view .starts .start span:not(.ic){font-size:13px;line-heig
 html[data-skin="cobalt"]{
   --bg:#F7F9FC; --panel:#FFFFFF; --soft:#F0F4F8; --line:#DCE4EE; --line2:#EAF0F6;
   --ink:#142339; --ink2:#42536B; --ink3:#64748B;
-  --accent:#205FCB; --accent2:#4285E5; --accentInk:#174B9F; --accentSoft:#E9F1FF;
+  --accent:#111111; --accent2:#3F3F46; --accentInk:#000000; --accentSoft:#F0F0F0;
   --cobalt:var(--accent); --cobaltDeep:var(--accentInk); --midnight:#142339; --amber:var(--accent);
   --ok:#0E9F6E; --okSoft:#E7F6EF; --warn:#B7791F; --warnSoft:#FDF5E6; --bad:#D92D45; --badSoft:#FDECEF;
   --f-display:"Geist","Inter","Segoe UI",system-ui,sans-serif;
@@ -358,7 +358,7 @@ html[data-skin="cobalt"]{
 html[data-theme="dark"][data-skin="cobalt"]{
   --bg:#0B0C10; --panel:#121419; --soft:#181B22; --line:#252933; --line2:#1E222A;
   --ink:#ECEEF3; --ink2:#A9AFBD; --ink3:#6E7483;
-  --accent:#86B5FF; --accent2:#A6CBFF; --accentInk:#C3DAFF; --accentSoft:rgba(110,166,255,.15);
+  --accent:#3F3F46; --accent2:#52525B; --accentInk:#FFFFFF; --accentSoft:rgba(255,255,255,.10);
   --shadow:0 1px 2px rgba(0,0,0,.3); --lift:0 12px 32px -12px rgba(0,0,0,.6);
 }
 

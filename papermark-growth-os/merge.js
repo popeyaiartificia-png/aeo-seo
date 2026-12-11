@@ -4,16 +4,24 @@
 // Loaded last, so it wraps every other render/view override.
 (function(){
   const MERGE = {
-    keywords:  [['keywords', 'Keywords & ranks'], ['rktrack', 'Live Google ranks'], ['rkresearch', 'Research & clusters']],
-    aivis:     [['aivis', 'Tracking'], ['aisearch', 'GEO strategy & tasks'], ['gqvis', 'Answer-engine benchmarks'], ['vmatrix', 'Share of model & simulator']],
-    schema:    [['schema', 'Schema by page'], ['vschema', 'Rich result previewer']],
-    backlinks: [['backlinks', 'Backlinks'], ['rklinks', 'Link monitor']],
+    // main features (sidebar top, see portal.js PRIMARY)
+    hblog:     [['hblog', 'Posts & publishing'], ['studio90', '90-day plan & writer'], ['content', 'Content tasks'], ['contentqa', 'Content QA'], ['gqintel', 'Content intelligence'], ['svefacts', 'Brand facts']],
+    aivis:     [['aivis', 'Tracking'], ['aisearch', 'GEO strategy & tasks'], ['gqvis', 'Answer-engine benchmarks'], ['vmatrix', 'Share of model & simulator'], ['aeotools', 'AEO toolkit']],
+    keywords:  [['keywords', 'Keywords & ranks'], ['rktrack', 'Live Google ranks'], ['rkresearch', 'Research & clusters'], ['kwi', 'Keyword gaps']],
+    technical: [['technical', 'Technical health'], ['gqaudit', 'Full site audit'], ['baudit', 'Before audit'], ['checklist', 'Page checklist'], ['images', 'Images'], ['vcwv', 'Speed budget'], ['rkindex', 'Index status']],
+    tasks:     [['tasks', 'Tasks & board'], ['approvals', 'Approvals']],
+    // grouped modules
+    perf:      [['perf', 'Search performance'], ['traffic', 'Traffic loss'], ['competitors', 'Competitors']],
+    onpage:    [['onpage', 'On-page fixes'], ['pages', 'Page 360'], ['schema', 'Schema by page'], ['vschema', 'Rich result previewer']],
+    backlinks: [['backlinks', 'Backlinks'], ['rklinks', 'Link monitor'], ['linkintel', 'Internal links']],
+    social:    [['social', 'Social media'], ['sveleads', 'Leads & feeds']],
     aichat:    [['aichat', 'Ask every AI'], ['chat', 'Task assistant']],
-    gqauto:    [['gqauto', 'Automation & alerts'], ['svealerts', 'Alert channels']],
-    technical: [['technical', 'Technical health'], ['checklist', 'Page checklist'], ['vcwv', 'Speed budget'], ['rkindex', 'Index status']],
-    master:    [['master', 'Master report'], ['dash', 'Custom dashboards'], ['vroi', 'Before & after']],
-    setup:     [['setup', 'Setup & connections'], ['apikeys', 'API keys'], ['svegov', 'Governance & security']],
+    svetools:  [['svetools', 'SEO & web toolbox'], ['svemigration', 'CMS & migration'], ['svefiles', 'File studio & OCR']],
+    master:    [['master', 'Master report'], ['reports', 'Reports & plan'], ['dash', 'Custom dashboards'], ['vroi', 'Before & after']],
     agency:    [['agency', 'Agency admin'], ['org', 'Organization'], ['platform', 'Platform console']],
+    team:      [['team', 'Team: human + AI'], ['skills', 'Skills & prompts'], ['training', 'Training'], ['flowmap', 'How the flow works']],
+    gqauto:    [['gqauto', 'Automation & alerts'], ['svealerts', 'Alert channels']],
+    setup:     [['setup', 'Setup & connections'], ['datahub', 'Data uploads'], ['apikeys', 'API keys'], ['svegov', 'Governance & security'], ['activity', 'Activity log']],
   };
   const HOST = {}, ORIG = {};
   Object.entries(MERGE).forEach(([host, tabs]) => tabs.forEach(([id]) => { if(id !== host) HOST[id] = host; ORIG[id] = VIEWS[id]; }));
@@ -22,18 +30,25 @@
   Object.keys(HOST).forEach(id => { if(!ORIG[id] || !ORIG[HOST[id]]) delete HOST[id]; });
 
   const mtab = () => (S.ui.mtab = S.ui.mtab || {});
+  const tabsOf = host => MERGE[host].filter(([id]) => id === host || HOST[id]);
+  const curOf = host => tabsOf(host).some(([id]) => id === mtab()[host]) ? mtab()[host] : host;
+  // The host tab keeps its usual frame; another tab shows that page's own tool, without a module shell
+  // (shell buttons act on S.view, which is the host here).
+  const MFO = typeof MF_ORIG !== 'undefined' ? MF_ORIG : {};
   Object.keys(MERGE).forEach(host => {
     if(!ORIG[host]) return;
-    VIEWS[host] = function(){
-      const tabs = MERGE[host].filter(([id]) => id === host || HOST[id]);
-      const cur = tabs.some(([id]) => id === mtab()[host]) ? mtab()[host] : host;
-      // a module shell tab other than "Manage" shows nothing here (see mfInstall)
-      const body = ORIG[cur].apply(this, arguments);
-      if(typeof MF_BY !== 'undefined' && MF_BY[host] && ((S.ui.mftab || {})[host] || 'manage') !== 'manage') return body;
-      const bar = `<div class="tabs merge-tabs" style="margin:0 0 14px">${tabs.map(([id, l]) => `<button class="tab ${cur === id ? 'on' : ''}" data-a="mergeTab" data-x="${host}" data-id="${id}">${esc(l)}</button>`).join('')}</div>`;
-      return bar + body;
-    };
+    VIEWS[host] = function(){ const c = curOf(host); return ((c !== host && MFO[c]) || ORIG[c]).apply(this, arguments); };
   });
+
+  // The tab bar goes above everything, including a module shell (whose own page body sits behind "Show all tools").
+  const prevKit = withKit;
+  withKit = function(view, html){
+    if(!MERGE[view] || !ORIG[view]) return prevKit(view, html);
+    const cur = curOf(view);
+    const bar = `<div class="tabs merge-tabs" role="tablist" style="margin:0 0 14px;flex-wrap:wrap">${tabsOf(view).map(([id, l]) => `<button class="tab ${cur === id ? 'on' : ''}" role="tab" aria-selected="${cur === id}" data-a="mergeTab" data-x="${view}" data-id="${id}">${esc(l)}</button>`).join('')}</div>`;
+    const body = cur === view ? prevKit(view, html) : MFO[cur] ? html : prevKit(cur, html);
+    return bar + body;
+  };
 
   ACT.mergeTab = d => { mtab()[d.x] = d.id; render(); };
 
@@ -49,10 +64,13 @@
   for(let k = NAV.length - 1; k >= 0; k--) if(!NAV[k][1].length) NAV.splice(k, 1);
   if(typeof MF_MODS !== 'undefined') for(let k = MF_MODS.length - 1; k >= 0; k--) if(HOST[MF_MODS[k][0]]) MF_MODS.splice(k, 1);
 
-  // any route to an old page id opens the host page on that tab
-  const prev = render;
+  // any route to an old page id opens the host page on that tab;
+  // arriving at a host from another page (sidebar, dashboard card) opens its first tab
+  const prev = render; let last = null;
   render = function(){
     if(S && HOST[S.view]){ mtab()[HOST[S.view]] = S.view; S.view = HOST[S.view]; }
+    else if(S && MERGE[S.view] && last && S.view !== last) mtab()[S.view] = S.view;
+    if(S) last = S.view;
     return prev.apply(this, arguments);
   };
   window.gqMergedHost = id => HOST[id] || id;

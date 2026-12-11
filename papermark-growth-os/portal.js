@@ -200,36 +200,61 @@
   const VIEWS_CL = {cl_home: vHome, cl_growth: vGrowth, cl_ai: vAi, cl_work: vWork, cl_content: vContent, cl_approvals: vApprovals, cl_reports: vReports};
   Object.assign(VIEWS, VIEWS_CL);
 
-  // Frequently used pages sit above the full module directory.
+  // Main features, in priority order, always visible. Their sub-pages are tabs inside them (merge.js).
   const PRIMARY = [
-    ['Measure', [
+    ['Main', [
       ['home', 'Overview', 'chart', 'teal'],
-      ['gqaudit', 'Site Audit', 'tool'],
-      ['baudit', 'Before Audit', 'chart'],
-      ['aivis', 'AI Visibility Tracking', 'spark', 'violet'],
+      ['hblog', 'Blog', 'pen', 'amber'],
+      ['aivis', 'AI Visibility', 'spark', 'violet'],
+      ['keywords', 'Keywords & Rankings', 'key'],
+      ['technical', 'Site Audit', 'tool'],
     ]],
     ['Work', [
       ['issues', 'Issues', 'check'],
-      ['tasks', 'Tasks', 'task'],
-      ['approvals', 'Approvals', 'check'],
+      ['tasks', 'Tasks & Approvals', 'task'],
     ]],
     ['Manage', [
       ['hub', 'Projects', 'folder', 'amber'],
       ['onboard', 'Project setup', 'page'],
     ]],
   ];
+  // Everything else, clubbed by job. Anything not listed falls into "More tools".
   const GROUPS = [
-    ['AI assistants', 'task', ['aichat']],
-    ['Clients & reporting', 'team', ['master', 'reports', 'agency']],
-    ['Search & rankings', 'chart', ['perf', 'keywords', 'kwi', 'traffic', 'competitors']],
-    ['On-page & content', 'pen', ['onpage', 'pages', 'content', 'hblog', 'studio90', 'contentqa', 'gqintel', 'creative', 'svefacts', 'svefiles']],
-    ['AI search (GEO)', 'spark', ['aeotools']],
-    ['Technical', 'tool', ['technical', 'images', 'schema', 'svetools', 'svemigration']],
-    ['Links', 'link', ['backlinks', 'linkintel']],
-    ['Marketing', 'social', ['social', 'sveleads']],
-    ['Automation & AI team', 'brain', ['team', 'skills', 'training', 'gqauto', 'flowmap']],
-    ['Settings', 'plug', ['setup', 'datahub', 'activity', 'rkfeedback']],
+    ['Search & on-page', 'chart', ['perf', 'onpage', 'backlinks']],
+    ['Marketing', 'social', ['social', 'creative']],
+    ['AI assistant & tools', 'task', ['aichat', 'svetools']],
+    ['Reports & clients', 'team', ['master', 'agency']],
+    ['Team & settings', 'plug', ['team', 'gqauto', 'setup', 'rkfeedback']],
   ];
+  // Overview: the main features as one row of cards, above the performance snapshot.
+  let blogStat = null, blogAsked = false;
+  function featureRow(){
+    const be = typeof gqBackend === 'function' ? gqBackend() : (S.setup?.backend || '');
+    if(be && !blogAsked){
+      blogAsked = true;
+      fetch(be.replace(/\/+$/, '') + '/api/blogs').then(r => r.ok ? r.json() : null).then(j => {
+        if(!j) return; const b = j.blogs || [];
+        blogStat = {blogs: b.length, live: b.reduce((a, x) => a + (x.posts_live || 0), 0), total: b.reduce((a, x) => a + (x.posts_total || 0), 0)};
+        if(S.view === 'home') render();
+      }).catch(() => {});
+    }
+    const open = mod => (S.items || []).filter(i => i.mod === mod && i.flowState !== 'done').length;
+    const kw = (S.kwMap || S.keywords || []).length, ai = (S.aiv?.prompts || []).length;
+    const cards = [
+      ['hblog', 'Blog', 'pen', 'amber', blogStat ? `${blogStat.live}` : '—', blogStat ? (blogStat.blogs ? `live posts · ${blogStat.total} in total` : 'No blog yet — create one') : 'Write, schedule and publish posts', 'Write a post'],
+      ['aivis', 'AI Visibility', 'spark', 'violet', ai, 'prompts tracked across AI assistants', 'Check AI answers'],
+      ['keywords', 'Keywords & Rankings', 'key', 'blue', kw, 'keywords tracked', 'Open rankings'],
+      ['technical', 'Site Audit', 'tool', 'teal', open('technical'), 'open technical fixes', 'Run the audit'],
+    ];
+    return `<section class="card insight-snapshot main-features"><header class="insight-heading"><h2>Main features</h2></header>
+      <div class="grid g4 overview-metrics">${cards.map(([v, n, ic, tone, val, note, cta]) => `<button class="card kpi" data-tone="${tone}" data-a="go" data-x="${v}" style="text-align:left;cursor:pointer;font:inherit;color:inherit"><span class="l"><span class="nav-glyph" aria-hidden="true">${gqIcon(ic) || ico(ic)}</span>${n}</span><span class="v">${val}</span><span class="faint">${note}</span><b style="margin-top:6px;font-size:13px">${cta} →</b></button>`).join('')}</div></section>`;
+  }
+  const prevHome = VIEWS.home;
+  VIEWS.home = function(){
+    const h = prevHome.apply(this, arguments), at = h.indexOf('<section class="card insight-snapshot');
+    return at < 0 ? featureRow() + h : h.slice(0, at) + featureRow() + h.slice(at);
+  };
+
   function teamGroups(){
     const all = new Map(); NAV.forEach(([, items]) => items.forEach(e => { if(!all.has(e[0])) all.set(e[0], e); }));
     const used = new Set(PRIMARY.flatMap(([, items]) => items.map(([id])=>id))), out = GROUPS.map(([g, ic, ids]) => [g, ic, ids.map(id => { used.add(id); return all.get(id); }).filter(Boolean)]).filter(g => g[2].length);
