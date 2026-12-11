@@ -17,6 +17,7 @@ import html
 import json
 import re
 import secrets
+import time
 from datetime import UTC, datetime
 from email.utils import format_datetime
 from urllib.parse import urlsplit
@@ -171,11 +172,24 @@ def host_to_slug(host: str) -> str | None:
     if bd and host.endswith("." + bd):
         sub = host[: -len(bd) - 1]
         return sub if sub and "." not in sub and sub not in RESERVED else None
-    for _, b in _all_blogs():
-        d = b.get("domain") or {}
-        if d.get("name") == host and (d.get("verified") or d.get("pending")):
-            return b["slug"]
-    return None
+    if host == "localhost" or re.fullmatch(r"[\d.]+|\[?[0-9a-f:]+\]?", host):
+        return None  # the app itself, never a blog domain
+    return _domain_map().get(host)
+
+
+_DOMAINS = {"at": 0.0, "map": {}}  # set "at" to 0 to rebuild at once (after a domain change)
+
+
+def _domain_map() -> dict:
+    # every request passes here (BlogHostMiddleware), so the store scan is cached for 30 s, not run per request
+    if time.monotonic() - _DOMAINS["at"] > 30:
+        m = {}
+        for _, b in _all_blogs():
+            d = b.get("domain") or {}
+            if d.get("name") and (d.get("verified") or d.get("pending")):
+                m[d["name"]] = b["slug"]
+        _DOMAINS.update(at=time.monotonic(), map=m)
+    return _DOMAINS["map"]
 
 
 def blog_url(b: dict, req: Request | None = None) -> str:
@@ -306,6 +320,7 @@ def domain_set(req: Request, bid: str, domain: str = Body(..., embed=True)):
         b = _blog(ws, bid)
         b["domain"] = {"name": name, "token": secrets.token_hex(12), "verified": False, "pending": True, "added_at": g._now()}
         out = _blog_out(b, req)
+    _DOMAINS["at"] = 0  # after the save, so the next request sees the new domain
     target = srv.env_keys().get("BLOG_CNAME_TARGET") or (f"blogs.{base_domain()}" if base_domain() else urlsplit(str(req.base_url)).hostname)
     return out | {"dns": [{"type": "CNAME", "name": name, "value": target,
                            "note": "Point the domain at this server. For a root domain use an A/ALIAS record to the server's IP."}],
@@ -325,13 +340,16 @@ def domain_verify(req: Request, bid: str):
         b = _blog(ws, bid)
         b["domain"].update(verified=ok, pending=not ok, checked_at=g._now(),
                            detail="Connected" if ok else f"Not pointing here yet ({r.error or 'HTTP ' + str(r.status)}). DNS can take up to 48 hours.")
-        return _blog_out(b, req)
+        out = _blog_out(b, req)
+    _DOMAINS["at"] = 0
+    return out
 
 
 @router.delete("/api/blogs/{bid}/domain")
 def domain_remove(req: Request, bid: str):
     with g._ws(g._key(req)) as ws:
         _blog(ws, bid)["domain"] = None
+    _DOMAINS["at"] = 0
     return {"ok": True}
 
 

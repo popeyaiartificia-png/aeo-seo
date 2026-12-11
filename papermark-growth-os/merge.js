@@ -75,4 +75,6 @@
   };
   window.gqMergedHost = id => HOST[id] || id;
   try{ render(); }catch(_){}
+  // the page stays hidden until this last script has drawn the final UI (index.html head), so the old menu never flashes
+  document.documentElement.classList.add('gq-ready');
 })();

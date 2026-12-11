@@ -4,7 +4,7 @@ Run:  ..\\.venv\\Scripts\\python server.py   ->  http://127.0.0.1:8787
 Server-wide keys can go in .env next to this file (same names as the app's API keys page).
 Free audit at /audit uses PSI_KEY for shared PageSpeed quota. Set FREE_AUDIT_SIGNING_KEY for deployments that share reports.
 """
-import base64, csv, io, json, os, secrets, time
+import base64, csv, io, json, os, re, secrets, time
 from datetime import date, timedelta
 from hashlib import sha256
 from pathlib import Path
@@ -17,7 +17,7 @@ from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import padding, rsa
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.concurrency import run_in_threadpool
-from fastapi.responses import FileResponse, RedirectResponse
+from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
 
 HERE = Path(__file__).parent
 KEYS_FILE = HERE / "data" / "keys.json"  # ponytail: plain JSON on this machine; move to a secret store if it ever leaves localhost
@@ -544,7 +544,11 @@ FRESH = {"Cache-Control": "no-cache"}
 
 @app.get("/")
 def index():
-    return FileResponse(HERE / "index.html", headers=FRESH)
+    # every ./file.js?v=… link gets that file's last-modified time, so an edited file is always fetched new
+    html = re.sub(r'\./([\w.]+\.(?:js|css))(?:\?v=\w*)?"',
+                  lambda m: f'./{m[1]}?v={int((HERE / m[1]).stat().st_mtime) if (HERE / m[1]).exists() else 0}"',
+                  (HERE / "index.html").read_text(encoding="utf-8"))
+    return HTMLResponse(html, headers=FRESH)
 
 @app.get("/{name}")
 def asset(name: str):
