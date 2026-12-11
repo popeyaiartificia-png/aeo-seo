@@ -148,7 +148,7 @@ def test_fallback_and_circuit_breaker():
     assert e.value.status_code == 503 and calls == []
 
 
-def test_rate_limit_budget_and_kill_switch():
+def test_rate_limit_budget_and_kill_switch(tmp_path):
     k = {**K, "LLM_RPM": "2"}
     run(fake([]), [{"role": "user", "content": "1"}], k=k)
     run(fake([]), [{"role": "user", "content": "1"}], k=k)  # cache hit: free, not counted
@@ -156,7 +156,7 @@ def test_rate_limit_budget_and_kill_switch():
     with pytest.raises(HTTPException) as e:
         run(fake([]), [{"role": "user", "content": "3"}], k=k)
     assert e.value.status_code == 429
-    gw.reset()
+    gw.reset(tmp_path / "budget.jsonl")
     k = {**K, "LLM_DAILY_TOKENS": "1500"}
     run(fake([]), k=k)  # 1700 tokens logged
     with pytest.raises(HTTPException) as e:
