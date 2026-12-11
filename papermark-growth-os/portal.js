@@ -89,9 +89,9 @@
 
   // ---------------------------------------------------------------- views
   // Overview: summary header, one KPI band, traffic trend + ranking split, then work and keywords.
-  const clMeter = (p, label) => `<span class="clo-meter" role="meter" aria-label="${label}" aria-valuenow="${p}" aria-valuemin="0" aria-valuemax="100"><i style="width:${p}%"></i></span>`;
-  const clStat = (label, value, d, note, extra = '') => `<div class="clo-stat"><span class="clo-stat-l">${label}${d == null ? '' : `<em class="${d >= 0 ? 'up' : 'down'}">${d >= 0 ? '+' : '−'}${Math.abs(d)}%</em>`}</span><b>${value}</b>${extra}<small>${note || ''}</small></div>`;
-  const clPanel = (title, body, extra = '', cls = '') => `<section class="clo-panel ${cls}"><header><h2>${title}</h2>${extra}</header><div class="clo-body">${body}</div></section>`;
+  const clMeter = (p, label, cls = '') => `<span class="clo-meter ${cls}" role="meter" aria-label="${label}" aria-valuenow="${p}" aria-valuemin="0" aria-valuemax="100"><i style="width:${p}%"></i></span>`;
+  const clStat = (label, value, d, note, extra = '') => `<div class="clo-stat"><span class="clo-stat-l"><span class="clo-lab">${ovChip(label)}${label}</span>${d == null ? '' : `<em class="${d >= 0 ? 'up' : 'down'}">${d >= 0 ? '+' : '−'}${Math.abs(d)}%</em>`}</span><b>${value}</b>${extra}<small>${note || ''}</small></div>`;
+  const clPanel = (title, body, extra = '', cls = '') => `<section class="clo-panel ${cls}"><header><h2>${ovChip(title)}${title}</h2>${extra}</header><div class="clo-body">${body}</div></section>`;
   const clMore = (view, label) => `<button class="clo-link" data-a="go" data-x="${view}">${label}<span aria-hidden="true">→</span></button>`;
   function rankSplit(R){
     const segs = kwSegs(R), tot = R.list.length;
@@ -131,9 +131,9 @@
     return `<header class="clo-head"><div><span class="clo-eyebrow">${esc(S.project.domain || '')}</span><h1>${esc(S.project.name)}</h1><p>${hi}.</p></div>
       ${ap.length ? `<button class="clo-cta" data-a="go" data-x="cl_approvals"><span class="clo-dot warn" aria-hidden="true"></span>${ap.length} item${ap.length > 1 ? 's' : ''} waiting for your approval<span aria-hidden="true">→</span></button>` : `<span class="clo-clear"><span class="clo-dot" aria-hidden="true"></span>Nothing needs your attention right now</span>`}</header>
     <section class="clo-stats" aria-label="Results at a glance">
-      ${clStat('Site health', D.health != null ? `${D.health}<small>%</small>` : '—', null, 'Pages indexable and working', D.health != null ? clMeter(D.health, 'Site health') : '')}
+      ${clStat('Site health', D.health != null ? `${D.health}<small>%</small>` : '—', null, D.health != null ? `<b class="ov-hs ${ovHealth(D.health)[1]}">${ovHealth(D.health)[0]}</b> · pages indexable and working` : 'Pages indexable and working', D.health != null ? clMeter(D.health, 'Site health', ovHealth(D.health)[1]) : '')}
       ${clStat('Monthly visitors', D.org ? fmt(D.org.cur) : '—', D.org ? delta(D.org.cur, D.org.prev) : null, D.org ? `Organic · vs ${fmt(D.org.prev)} ${D.back} months ago` : 'Connect Search Console', spark(D.R?.organic.slice(-12), '#6366F1'))}
-      ${clStat('Keywords on page 1', D.t10 ? fmt(D.t10.cur) : '—', D.t10 ? delta(D.t10.cur, D.t10.prev) : null, D.R ? `of ${fmt(D.R.list.length)} tracked keywords` : 'Not tracked yet', spark(D.top10.slice(-12), '#6366F1'))}
+      ${clStat('Page 1 keywords', D.t10 ? fmt(D.t10.cur) : '—', D.t10 ? delta(D.t10.cur, D.t10.prev) : null, D.R ? `of ${fmt(D.R.list.length)} tracked keywords` : 'Not tracked yet', spark(D.top10.slice(-12), '#6366F1'))}
       ${clStat('AI answer visibility', D.ais ? `${D.ais.vis}<small>%</small>` : '—', null, D.ais ? `${D.ais.cited} citations · ${D.ais.mentions} mentions` : 'Tracking not started')}
       ${clStat('Work delivered', fmt(D.done.length), null, `${pct(D.done.length, D.items.length)}% of ${D.items.length} planned items`, clMeter(pct(D.done.length, D.items.length), 'Work delivered'))}
     </section>
@@ -292,6 +292,16 @@
       <div class="ov-feats">${cards.map(([v, n, ic, tone, val, note, cta]) => `<button class="ov-feat" data-tone="${tone}" data-a="go" data-x="${v}"><span class="ov-feat-top"><span class="ov-feat-ic" aria-hidden="true">${gqIcon(ic) || ico(ic)}</span><b>${n}</b></span><span class="ov-feat-v">${val}</span><span class="ov-feat-n">${note}</span><span class="ov-feat-cta">${cta}<span aria-hidden="true">→</span></span></button>`).join('')}</div></section>`;
   }
 
+  function workload(items){
+    const open = items.filter(i => i.flowState !== 'done'), by = {};
+    open.forEach(i => { by[i.owner || ''] = (by[i.owner || ''] || 0) + 1; });
+    const rows = Object.entries(by).sort((a, b) => b[1] - a[1]).slice(0, 7); if(!rows.length) return empty('task', 'No open work assigned yet.');
+    const max = rows[0][1], ai = open.filter(i => member(i.owner)?.type === 'ai').length;
+    return `<div class="clo-areas">${rows.map(([id, n]) => { const m = member(id), isA = m?.type === 'ai', nm = m?.name || 'Unassigned';
+      return `<div class="clo-wl" title="${esc(nm)}: ${n} open"><span class="wl-av ${isA ? 'ai' : m ? '' : 'none'}" aria-hidden="true">${esc(nm.replace(/^Dr\.? /, '').split(/\s+/).map(w => w[0]).join('').slice(0, 2).toUpperCase())}</span><span class="l">${esc(nm)}</span><span class="t" aria-hidden="true"><i style="width:${100 * n / max}%;background:${isA ? '#8B5CF6' : m ? '#3B82F6' : '#94A3B8'}"></i></span><b>${n}</b></div>`; }).join('')}</div>
+      <div class="clo-legend"><span><i style="background:#3B82F6"></i>People</span><span><i style="background:#8B5CF6"></i>AI agents</span><span><i style="background:#94A3B8"></i>Unassigned</span><span class="r">${pct(ai, open.length)}% of open work with AI</span></div>`;
+  }
+
   // Team Overview: search performance and delivery, built from the client-view chart helpers.
   function teamInsights(){
     const items = S.items || [], R = S.rank, n = R ? R.labels.length : 0, back = Math.min(3, Math.max(0, n - 1));
@@ -299,7 +309,8 @@
     if(R && n){ const cur = R.organic[n - 1], prev = R.organic[n - 1 - back], d = delta(cur, prev);
       top = `<div class="clo-grid g-2-1">${clPanel('Organic traffic', area(R.labels.slice(-12), R.organic.slice(-12), '#6366F1'), `<span class="clo-meta"><b>${fmt(cur)}</b>/mo · <span class="clo-d ${d >= 0 ? 'up' : 'down'}">${d >= 0 ? '+' : '−'}${Math.abs(d)}%</span> vs ${back} months ago</span>`, 'clo-chart')}${clPanel('Keyword positions', rankSplit(R), clMore('keywords', 'Rankings'))}</div>`; }
     return `<section class="ov-sec ov-ins"><header class="ov-sec-h"><h2>Performance & delivery</h2><p>Search results and where the work stands</p></header>${top}
-      <div class="clo-grid g-3">${clPanel('Work pipeline', pipeline(items), clMore('tasks', 'Board'))}${clPanel('AI answer visibility', aiSummary(), clMore('aivis', 'Details'))}${clPanel('Progress by area', byArea(items))}</div></section>`;
+      <div class="clo-grid g-1-1">${clPanel('Work pipeline', pipeline(items), clMore('tasks', 'Board'))}${clPanel('Team workload', workload(items), clMore('team', 'Team'))}</div>
+      <div class="clo-grid g-1-1">${clPanel('AI answer visibility', aiSummary(), clMore('aivis', 'Details'))}${clPanel('Progress by area', byArea(items))}</div></section>`;
   }
   const prevHome = VIEWS.home;
   VIEWS.home = function(){
