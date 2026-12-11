@@ -288,9 +288,11 @@ def _provider_complete(
         if p == "openai" and effort in ("low", "medium", "high") and re.match(r"(gpt-5|o\d)", model):
             body["reasoning_effort"] = effort
         j = _call("POST", f"{base}/chat/completions", headers={"Authorization": f"Bearer {srv.need(k, key_name)}"}, json=body).json()
-        text = (((j.get("choices") or [{}])[0]).get("message") or {}).get("content") or ""
+        choice = (j.get("choices") or [{}])[0]
+        text = (choice.get("message") or {}).get("content") or ""
         cites = j.get("citations") or [r["url"] for r in j.get("search_results") or [] if r.get("url")]
-        return {"text": text, "citations": cites, "model": j.get("model", model), "provider": p, "usage": j.get("usage")}
+        return {"text": text, "citations": cites, "model": j.get("model", model), "provider": p, "usage": j.get("usage"),
+                "finish": choice.get("finish_reason")}
     system = "\n\n".join(m["content"] for m in msgs if m["role"] == "system")
     convo = [m for m in msgs if m["role"] != "system"] or [{"role": "user", "content": system}]
     if p == "gemini":
@@ -306,7 +308,8 @@ def _provider_complete(
         cand = (j.get("candidates") or [{}])[0]
         text = "".join(x.get("text", "") for x in (cand.get("content") or {}).get("parts", []))
         cites = [c["web"]["uri"] for c in (cand.get("groundingMetadata") or {}).get("groundingChunks", []) if c.get("web", {}).get("uri")]
-        return {"text": text, "citations": cites, "model": j.get("modelVersion", model), "provider": p, "usage": j.get("usageMetadata")}
+        return {"text": text, "citations": cites, "model": j.get("modelVersion", model), "provider": p, "usage": j.get("usageMetadata"),
+                "finish": cand.get("finishReason") or ((j.get("promptFeedback") or {}).get("blockReason"))}
     if p == "claude":
         model = model or k.get("ANTHROPIC_MODEL") or "claude-sonnet-5-5"
         merged: list[dict] = []
@@ -323,10 +326,14 @@ def _provider_complete(
                 {"type": "text", "text": merged[idx]["content"]}
             ]
         body = {"model": model, "max_tokens": max_tokens, "messages": merged}
+        current = bool(CLAUDE_CURRENT.match(model))
         if system and convo[0]["content"] != system:
-            body["system"] = system
+            # long system prompts repeat across calls of a task: cache them (reads bill ~0.1x; short ones would not cache anyway)
+            body["system"] = [{"type": "text", "text": system, "cache_control": {"type": "ephemeral"}}] if len(system) >= 2000 else system
+        if effort in ("low", "medium", "high") and current:
+            body["output_config"] = {"effort": effort}
         if web_search:  # Anthropic server-side web search; cited URLs come back on the text blocks
-            body["tools"] = [{"type": "web_search_20250305", "name": "web_search", "max_uses": 6}]
+            body["tools"] = [{"type": "web_search_20260318" if current else "web_search_20250305", "name": "web_search", "max_uses": 6}]
         j = _call(
             "POST",
             "https://api.anthropic.com/v1/messages",
@@ -336,7 +343,8 @@ def _provider_complete(
         blocks = [b for b in j.get("content", []) if b.get("type") == "text"]
         text = "".join(b.get("text", "") for b in blocks)
         cites = list(dict.fromkeys(c["url"] for b in blocks for c in b.get("citations") or [] if c.get("url")))
-        return {"text": text, "citations": cites, "model": j.get("model", model), "provider": p, "usage": j.get("usage")}
+        return {"text": text, "citations": cites, "model": j.get("model", model), "provider": p, "usage": j.get("usage"),
+                "finish": j.get("stop_reason")}
     raise HTTPException(422, f"Unknown AI provider '{provider}'. Use one of: {', '.join(LLM_PROVIDERS)}")
 
 
