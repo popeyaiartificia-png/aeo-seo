@@ -521,6 +521,9 @@ class LoginMiddleware:
         await send({"type": "http.response.body", "body": b"Sign in required"})
 
 
+import llm_gateway  # noqa: E402
+
+app.add_middleware(llm_gateway.ContextMiddleware)  # inside LoginMiddleware: tags AI calls with workspace + user
 app.add_middleware(LoginMiddleware)  # added before the blog host rewrite, so it sees the rewritten /b/<slug> path
 app.add_middleware(blog_routes.BlogHostMiddleware)  # <slug>.BLOG_BASE_DOMAIN and connected domains serve that blog
 from fastapi.middleware.gzip import GZipMiddleware  # noqa: E402

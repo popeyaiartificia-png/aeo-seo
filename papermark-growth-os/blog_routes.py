@@ -898,7 +898,7 @@ def web_research(k: dict, question: str, keyword: str, country: str, language: s
     ask = [{"role": "user", "content": RESEARCH_PROMPT.format(q=question if not keyword else f"{question} (keyword: {keyword})", market=market or country)}]
     for prov, kw in (("perplexity", {}), ("claude", {"web_search": True})):
         try:
-            out = g.llm_complete(k, prov, ask, max_tokens=3000, **kw)
+            out = g.llm_complete(k, prov, ask, max_tokens=3000, task="research", **kw)
         except Exception as e:  # noqa: BLE001 - missing key or provider error: try the next one
             rs["notes"].append(f"{prov} research unavailable: {getattr(e, 'detail', e)}")
             continue
@@ -939,7 +939,7 @@ def engine_draft(req: Request, body: dict = Body(...)):
                                   cited=js(body.get("cited"), 8), audience=ident.get("audience") or "business decision-makers",
                                   country=ident.get("country") or ident.get("locations") or "", language=body.get("language") or "English", words=words)
     provider, model = onboard_routes.pick_llm(k, body.get("model"))
-    out = g.llm_complete(k, provider, [{"role": "system", "content": ENGINE_SYSTEM}, {"role": "user", "content": prompt}], model, max_tokens=8000)
+    out = g.llm_complete(k, provider, [{"role": "system", "content": ENGINE_SYSTEM}, {"role": "user", "content": prompt}], model, max_tokens=8000, task="blog_draft")
     d = _clean_draft(onboard_routes.parse_json(out["text"]))
     checks = quality_gate(d, domain, [p["url"] for p in pages], comps, words, name, rs["sources"])
     return {"draft": d, "checks": checks, "score": seo_score(checks), "words_target": words, "research": rs,

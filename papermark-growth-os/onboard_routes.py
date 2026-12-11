@@ -292,7 +292,7 @@ def autofill(req: Request, body: dict = Body(...)):
     detected = detect(raw, links, home)
     tools, used, skipped = gather_tools(k, own, str(client.get("country") or ""))
 
-    out = growth_routes.llm_complete(k, provider, build_prompt(client, detected, pages, tools), model, max_tokens=8000)
+    out = growth_routes.llm_complete(k, provider, build_prompt(client, detected, pages, tools), model, max_tokens=8000, task="onboard")
     fields, meta = clean(parse_json(out["text"]), own, detected)
     return {"fields": fields, "meta": meta, "detected": detected, "pages": [p["url"] for p in pages],
             "used": ["Website (" + str(len(pages)) + " pages)"] + used, "skipped": skipped,
@@ -400,7 +400,7 @@ def before_audit(req: Request, body: dict = Body(...)):
             f"TOOLS (connected data sources; empty = not connected):\n{json.dumps(tools, ensure_ascii=False)}\n\n"
             f"NOT CONNECTED:\n{json.dumps(skipped, ensure_ascii=False)}\n\n"
             f"OUTPUT SCHEMA:\n{BA_SCHEMA}")
-    out = growth_routes.llm_complete(k, provider, [{"role": "system", "content": BA_SYSTEM}, {"role": "user", "content": user}], model, max_tokens=8000)
+    out = growth_routes.llm_complete(k, provider, [{"role": "system", "content": BA_SYSTEM}, {"role": "user", "content": user}], model, max_tokens=8000, task="business_audit")
     report = clean_audit(parse_json(out["text"]))
     if not report["areas"] or not report["verdict"]:
         raise HTTPException(502, "The AI's audit came back incomplete. Run it again, or pick another model.")

@@ -396,10 +396,20 @@ def provider_test(k: dict, prov: str) -> dict | None:
 @router.post("/api/llm")
 def api_llm(req: Request, body: dict = Body(...)):
     k = srv.keys_for(req)
-    out = llm_complete(k, body.get("provider", ""), body.get("messages") or [], body.get("model"), body.get("effort"), body.get("images"))
-    with _ws(_key(req)) as ws:
-        _meter(ws, "ai_calls")
+    task = str(body.get("task") or "chat")
+    out = llm_complete(k, body.get("provider", ""), body.get("messages") or [], body.get("model"), body.get("effort"), body.get("images"),
+                       task=task if re.fullmatch(r"[a-z_]{1,30}", task) else "chat",
+                       cache=body.get("cache") is not False, fresh=bool(body.get("fresh")))
+    if not out["gateway"]["cached"]:
+        with _ws(_key(req)) as ws:
+            _meter(ws, "ai_calls")
     return out
+
+
+@router.get("/api/llm/usage")
+def api_llm_usage(req: Request, days: int = 30):
+    """AI spend for this workspace: calls, tokens, USD, cache hits and savings, guard flags; by day, task and model."""
+    return llm_gateway.report(_key(req), days)
 
 
 @router.get("/api/models")
@@ -413,9 +423,9 @@ def ai_models_run(req: Request, model: str = Body(...), prompt: str = Body(...),
     k = srv.keys_for(req)
     msgs = ([{"role": "system", "content": system}] if system else []) + [{"role": "user", "content": prompt}]
     if model.startswith("claude-") and model != "claude-live":
-        out = llm_complete(k, "claude", msgs, model)
+        out = llm_complete(k, "claude", msgs, model, task="studio")
     elif model in ("openai", "gemini"):
-        out = llm_complete(k, model, msgs)
+        out = llm_complete(k, model, msgs, task="studio")
     elif model == "custom":
         base = srv.need(k, "CUSTOM_AI_URL").rstrip("/")
         if not base.startswith("https://") and not re.match(r"http://(127\.0\.0\.1|localhost)(:\d+)?(/|$)", base):
@@ -2003,7 +2013,7 @@ def generate_questions(k: dict, service: str, country: str, count: int = 50, bra
     prompt = QUESTION_PROMPT.format(role=role, service=service, country=country, count=count, context=context, doing=doing,
                                     focus="\n".join("- " + f for f in focus), audience=audience, stages="|".join(QUESTION_STAGES))
     provider, mdl = onboard_routes.pick_llm(k, model)
-    out = llm_complete(k, provider, [{"role": "user", "content": prompt}], mdl, max_tokens=8000)
+    out = llm_complete(k, provider, [{"role": "user", "content": prompt}], mdl, max_tokens=8000, task="questions")
     rows, seen = [], set()
     for q in onboard_routes.parse_json(out["text"]).get("questions") or []:
         text = " ".join(str(q.get("question") or "").split())[:300] if isinstance(q, dict) else ""
@@ -2067,7 +2077,7 @@ def vis_playbook(req: Request, body: dict = Body(...)):
     provider, mdl = onboard_routes.pick_llm(k, body.get("model"))
     msgs = [{"role": "system", "content": PLAYBOOK_RULES},
             {"role": "user", "content": task.format(count=max(10, min(int(body.get("count") or 50), 100))) + "\n\nDATA:\n" + blob}]
-    out = llm_complete(k, provider, msgs, mdl, max_tokens=max_tokens)
+    out = llm_complete(k, provider, msgs, mdl, max_tokens=max_tokens, task="playbook_" + kind)
     return {"kind": kind, "result": onboard_routes.parse_json(out["text"]), "provider": out["provider"], "model": out["model"], "at": _now()}
 
 
