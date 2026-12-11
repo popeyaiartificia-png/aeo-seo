@@ -334,17 +334,22 @@ def num(v):
         return None
 
 @app.get("/api/backlinks/refdomains")
-def refdomains(req: Request, target: str, provider: str = "semrush"):
+def refdomains(req: Request, target: str, provider: str = "semrush", newest: bool = False):
+    """Referring domains with first-seen date; newest=1 sorts newest first (competitor watch: new backlinks)."""
     k = keys_for(req)
     if provider == "semrush":
         rows = semrush(k, "https://api.semrush.com/analytics/v1/", {
             "type": "backlinks_refdomains", "target": target, "target_type": "root_domain",
-            "export_columns": "domain_ascore,domain", "display_limit": 500})
-        return {"rows": [{"domain": r.get("domain"), "authority": num(r.get("domain_ascore"))} for r in rows]}
+            "export_columns": "domain_ascore,domain,first_seen", "display_limit": 500,
+            **({"display_sort": "first_seen_desc"} if newest else {})})
+        return {"rows": [{"domain": r.get("domain"), "authority": num(r.get("domain_ascore")),
+                          "first_seen": date.fromtimestamp(int(r["first_seen"])).isoformat() if (r.get("first_seen") or "").isdigit() else ""}
+                         for r in rows]}
     if provider == "ahrefs":
-        j = ahrefs(k, "refdomains", {"target": target, "mode": "subdomains", "select": "domain,domain_rating",
-                                     "order_by": "domain_rating:desc", "limit": 500})
-        return {"rows": [{"domain": r["domain"], "authority": r.get("domain_rating")} for r in j.get("refdomains", [])]}
+        j = ahrefs(k, "refdomains", {"target": target, "mode": "subdomains", "select": "domain,domain_rating,first_seen",
+                                     "order_by": "first_seen:desc" if newest else "domain_rating:desc", "limit": 500})
+        return {"rows": [{"domain": r["domain"], "authority": r.get("domain_rating"), "first_seen": (r.get("first_seen") or "")[:10]}
+                         for r in j.get("refdomains", [])]}
     raise HTTPException(400, f"{provider} is not connected in this backend (Semrush or Ahrefs)")
 
 @app.get("/api/positions")
@@ -356,7 +361,8 @@ def positions(req: Request, target: str, provider: str = "semrush"):
             "type": "domain_organic", "domain": target, "database": country(k), "display_limit": 500,
             "display_sort": "tr_desc", "export_columns": "Ph,Po,Pp,Ur,Nq"})
         return {"rows": [{"keyword": r.get("Keyword"), "position": num(r.get("Position")),
-                          "previous": num(r.get("Previous Position")) or None, "url": r.get("Url"),
+                          # Semrush gives previous 0 when it wasn't in the top 100 → 101, so "new to top 10" is visible on first sync
+                          "previous": num(r.get("Previous Position")) or 101, "url": r.get("Url"),
                           "volume": num(r.get("Search Volume"))} for r in rows]}
     if provider == "ahrefs":
         j = ahrefs(k, "organic-keywords", {

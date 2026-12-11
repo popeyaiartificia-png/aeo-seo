@@ -36,6 +36,11 @@ def test_all(tmp_path, monkeypatch):
     assert seen["database"] == "au" and seen["key"] == "company-key-1111"
     assert rows == [{"keyword": "dentist sydney", "position": 3.0, "previous": 5.0, "url": "https://x.com.au/", "volume": 9900.0}]
 
+    # semrush refdomains: newest first, unix first_seen → ISO date (competitor watch "new backlinks")
+    monkeypatch.setattr(server.httpx, "get", lambda url, params=None, **kw: (seen.update(params), httpx.Response(200, text="domain_ascore;domain;first_seen\n41;blog.y.com;1765411200\n"))[1])
+    rows = c.get("/api/backlinks/refdomains?target=x.com.au&provider=semrush&newest=1", headers=H).json()["rows"]
+    assert seen["display_sort"] == "first_seen_desc" and rows[0]["domain"] == "blog.y.com" and rows[0]["first_seen"].startswith("2025-12-1")
+
     # GSC: JWT signing, AU country filter, current vs previous merge
     pk = rsa.generate_private_key(public_exponent=65537, key_size=2048).private_bytes(
         serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()).decode()
