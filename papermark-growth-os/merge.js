@@ -47,12 +47,18 @@
   withKit = function(view, html){
     if(!MERGE[view] || !ORIG[view]) return prevKit(view, html);
     const cur = curOf(view);
+    // module pages (index.html mfHead) carry the tabs in their own header + nav, the same on every tab
+    if(typeof mfHead === 'function' && typeof MF_BY !== 'undefined' && MF_BY[view] && !(typeof isDemo === 'function' && isDemo())){
+      if(cur === view) return prevKit(view, html);
+      return mfHead(view, 'tools', cur) + `<div class="mf-tool">${MFO[cur] ? html : prevKit(cur, html)}</div>`;
+    }
     const bar = `<div class="tabs merge-tabs" role="tablist" style="margin:0 0 14px;flex-wrap:wrap">${tabsOf(view).map(([id, l]) => `<button class="tab ${cur === id ? 'on' : ''}" role="tab" aria-selected="${cur === id}" data-a="mergeTab" data-x="${view}" data-id="${id}">${esc(l)}</button>`).join('')}</div>`;
     const body = cur === view ? prevKit(view, html) : MFO[cur] ? html : prevKit(cur, html);
     return bar + body;
   };
 
   ACT.mergeTab = d => { mtab()[d.x] = d.id; render(); };
+  window.gqMergeTabs = host => MERGE[host] ? tabsOf(host) : null;
 
   // menu: drop merged pages everywhere NAV is read (sidebar, Ctrl+K, module list)
   // a host missing from the menu takes the slot of its first merged page
