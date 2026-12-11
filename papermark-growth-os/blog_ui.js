@@ -1,4 +1,4 @@
-// ===================== Papermark · Content Publishing (hosted blog) (blog_routes.py) =====================
+// ===================== Papermark · Hosted Blog (blog_routes.py) =====================
 // A fast, SEO-ready blog in one step: free URL at once, custom domain later. Markdown editor with live preview,
 // pre-publish SEO check, scheduling, tags, and import from Content Studio drafts.
 (function(){
@@ -62,7 +62,7 @@
   function vBlog(){
     load();
     const blogs = B.blogs || [], b = B.blog;
-    const head = pageHead('Content Publishing', 'A fast, search-friendly blog hosted by your Papermark server. It is live the moment you create it, and you can connect your own domain later.', base() ? btn('blReload', '↻ Refresh', 'ghost') : '');
+    const head = pageHead('Hosted Blog', 'A fast, search-friendly blog hosted by your Papermark server. It is live the moment you create it, and you can connect your own domain later.', base() ? btn('blReload', '↻ Refresh', 'ghost') : '');
     const create = (B.showNew || !blogs.length) ? `<div class="card col" style="gap:10px"><b>Create a blog</b><div class="faint" style="font-size:12px">Only the name is required. SEO tags, sitemap, RSS and fast pages are set up for you.</div>
       <div class="fields"><label class="f">Blog name<input id="bl_name" type="text" value="${esc(blogs.length ? '' : (S?.project?.name ? S.project.name + ' Blog' : ''))}" placeholder="Acme Notes"></label><label class="f">Tagline<input id="bl_tag" type="text" placeholder="Optional"></label><label class="f">Author<input id="bl_author" type="text" placeholder="Optional"></label></div>
       <div>${btn('blCreate', 'Create blog')}</div></div>` : '';
@@ -141,7 +141,7 @@
   VIEWS.hblog = vBlog;
   HOW.hblog = ['Publish to a fast, search-friendly blog hosted by your server.', ['Create a blog: it is live at once', 'Write or import a post, check SEO, publish', 'Connect your own domain when ready']];
   const g = NAV.find(x => x[0] === 'Content') || (NAV.push(['Content', []]), NAV[NAV.length - 1]);
-  if(!g[1].some(e => e[0] === 'hblog')) g[1].unshift(['hblog', 'Content Publishing', 'pen']);
+  if(!g[1].some(e => e[0] === 'hblog')) g[1].unshift(['hblog', 'Hosted Blog', 'pen']);
   try{ const h = (location.hash || '').slice(1); if(VIEWS[h]) S.view = h; }catch(_){}
   render();
 })();
