@@ -6126,6 +6126,56 @@ const aivSourceType=d=>/reddit|quora|youtube|linkedin|medium|wikipedia/.test(d)?
 // Head-to-head per answer: win = we rank ahead of the competitor (or only we appear), loss = the reverse, tie = neither appears.
 function aivH2H(rows,comp){ const our=ourHost(); let w=0,t=0,l=0; rows.forEach(r=>{ const o=r.rank[our], k=r.rank[comp]; if(!o&&!k) t++; else if(o&&(!k||o<k)) w++; else l++; }); return {w,t,l,rate:aivPercent(w,w+t+l)}; }
 function aivH2HAll(rows){ return aivBrands().filter(b=>!b.ours).map(b=>aivH2H(rows,b.key)).reduce((a,x)=>({w:a.w+x.w,t:a.t+x.t,l:a.l+x.l}),{w:0,t:0,l:0}); }
+// ---------- progress: per-run parameters, baseline → now, line-dot sparks, change log ----------
+const AIV_PARAMS=[
+  ['vis','AI visibility','Answers that name you','%'],
+  ['cite','Citation rate','Answers that link to your site','%'],
+  ['sov','Share of voice','Your share of all brand mentions','%'],
+  ['h2h','Head-to-head','Answers where you beat a competitor','%'],
+  ['pos','Avg position','Your place in the answer when named','#',true],
+  ['won','Prompts won','Questions where AI names you','n'],
+];
+function aivParams(rows){
+  const our=ourHost(), n=rows.length, m=aivMetrics(rows), pct=(a,b)=>b?Math.round(100*a/b):0;
+  const ranks=rows.map(r=>r.rank[our]).filter(Boolean), h=aivH2HAll(rows), hn=h.w+h.t+h.l;
+  return {vis:n?pct(m.hits,n):null, cite:n?pct(m.cited,n):null, sov:m.mentions?pct(m.hits,m.mentions):null,
+    h2h:aivBrands().some(b=>!b.ours)&&hn?pct(h.w,hn):null, pos:ranks.length?Math.round(ranks.reduce((a,b)=>a+b,0)/ranks.length*10)/10:null,
+    won:new Set(rows.filter(r=>r.mentioned.includes(our)).map(r=>r.q)).size};
+}
+const aivFmt=(u,v)=>v==null?'—':u==='%'?v+'%':u==='#'?'#'+v:String(v);
+// gain is "better" direction: positive = improved (position: lower is better)
+const aivGain=(low,a,b)=>a==null||b==null?null:Math.round((low?a-b:b-a)*10)/10;
+const aivGainTxt=(u,g)=>u==='%'?Math.abs(g)+' pts':u==='#'?Math.abs(g)+(Math.abs(g)===1?' place':' places'):String(Math.abs(g));
+function aivSpark(vals,low){
+  const W=300,H=46,pad=6, pts=vals.map((v,i)=>[i,v]).filter(p=>p[1]!=null);
+  if(!pts.length) return `<svg class="av-spark" viewBox="0 0 ${W} ${H}" aria-hidden="true"><line class="base" x1="${pad}" y1="${H-pad}" x2="${W-pad}" y2="${H-pad}"/></svg>`;
+  const ys=pts.map(p=>p[1]), lo=Math.min(...ys), hi=Math.max(...ys);
+  const x=i=>vals.length>1?pad+i*(W-2*pad)/(vals.length-1):W/2;
+  const y=v=>{ const t=hi===lo?.5:(v-lo)/(hi-lo); return H-pad-(low?1-t:t)*(H-2*pad); };
+  const xy=pts.map(([i,v])=>`${x(i).toFixed(1)},${y(v).toFixed(1)}`);
+  return `<svg class="av-spark" viewBox="0 0 ${W} ${H}" aria-hidden="true"><line class="base" x1="${pad}" y1="${H-pad}" x2="${W-pad}" y2="${H-pad}"/>${pts.length>1?`<polyline points="${xy.join(' ')}"/>`:''}${xy.map((p,k)=>{ const [cx,cy]=p.split(','); return `<circle cx="${cx}" cy="${cy}" r="${k===xy.length-1?3.6:2.4}" class="${k===xy.length-1?'last':''}"/>`; }).join('')}</svg>`;
+}
+function aivProgress(series){
+  const first=series[0]?.p, now=series[series.length-1]?.p, runs=series.length;
+  const cards=AIV_PARAMS.map(([k,label,hint,u,low])=>{
+    const a=first?.[k], b=now?.[k], g=runs>1?aivGain(low,a,b):null;
+    const pill=g==null?'':g>0?`<span class="av-pill up">▲ ${aivGainTxt(u,g)}</span>`:g<0?`<span class="av-pill down">▼ ${aivGainTxt(u,g)}</span>`:'<span class="av-pill">No change</span>';
+    const from=!runs?'Baseline is set on your first run':b==null&&a==null?(k==='h2h'?'Add competitors in Settings to measure':'Not measured yet'):runs===1?'Baseline recorded · next run shows the change':`<span>${aivFmt(u,a)}</span><i aria-hidden="true">→</i><b>${aivFmt(u,b)}</b><span class="faint">since first run</span>`;
+    return `<div class="av-param ${g>0?'is-up':g<0?'is-down':''}"><div class="av-param-top"><span class="av-eyebrow">${label}</span>${pill}</div>
+      <strong>${aivFmt(u,b)}</strong><small>${hint}</small>${aivSpark(series.map(s=>s.p[k]),low)}<div class="av-param-from">${from}</div></div>`; }).join('');
+  const wins=runs>1?AIV_PARAMS.filter(([k,,,,low])=>aivGain(low,first[k],now[k])>0).length:0;
+  return `<section class="av-card"><header><div><h2>Progress since baseline</h2><p>${runs>1?`${runs} runs tracked · <b class="up">${wins} of ${AIV_PARAMS.length}</b> measures improved since the first run on ${esc(fmtT(series[0].run.at))}.`:'Every measure is recorded on each run, so you can see exactly what moved and by how much.'}</p></div></header><div class="av-params">${cards}</div></section>`;
+}
+function aivLog(series){
+  if(!series.length) return '';
+  const items=series.map((s,i)=>{ const prev=series[i-1]?.p;
+    const chips=AIV_PARAMS.map(([k,label,,u,low])=>{ const b=s.p[k]; if(b==null) return '';
+      if(!prev) return `<span class="av-chip">${label} <b>${aivFmt(u,b)}</b></span>`;
+      const a=prev[k], g=aivGain(low,a,b); if(!g) return '';
+      return `<span class="av-chip ${g>0?'up':'down'}">${label} ${aivFmt(u,a)} → <b>${aivFmt(u,b)}</b> ${g>0?'▲':'▼'}</span>`; }).join('');
+    return `<li class="${!prev?'base':''}"><div class="av-log-hd"><b>${esc(fmtT(s.run.at))}</b><span class="av-dim">${!prev?'Baseline recorded':esc(s.run.why||'Tracking run')} · ${s.rows} answers · ${esc(s.run.providers.map(aivModelName).join(', '))}</span></div><div class="av-chips">${chips||'<span class="av-chip">No change from the previous run</span>'}</div></li>`; }).reverse();
+  return `<section class="av-card"><header><div><h2>Progress log</h2><p>Every run, newest first, with each measure that moved since the run before.</p></div></header><ol class="av-log">${items.slice(0,15).join('')}</ol>${items.length>15?`<p class="av-dim">Showing the latest 15 of ${items.length} runs.</p>`:''}</section>`;
+}
 function aivOverview(A,run){
   const market=run?.country||A.settings.country;
   const days=+S.ui.aivDays||0;
@@ -6154,7 +6204,7 @@ function aivOverview(A,run){
         <li class="${active?'done':''}"><b>Add the questions your buyers ask</b><span>${active?`${active} prompts ready`:'Write them, import a file or generate them'}</span><button class="av-link" data-a="aivTab" data-x="prompts">Open prompts →</button></li>
         <li class="${eng?'done':''}"><b>Choose the AI engines to ask</b><span>${eng?A.settings.providers.filter(p=>p!=='claudeweb').map(aivModelName).join(', '):'None selected'}</span><button class="av-link" data-a="aivTab" data-x="settings">Open settings →</button></li>
         <li><b>Run tracking</b><span>Every prompt goes to every engine. Results show here.</span></li>
-      </ol></section>`; }
+      </ol></section>${aivProgress([])}`; }
   const prevM=aivMetrics(prevRows);
   const delta=prevRows.length&&n?pct(named,n)-pct(prevM.hits,prevRows.length):null;
   const kpis=[
@@ -6199,7 +6249,8 @@ function aivOverview(A,run){
     ${comps.length?`<table class="av-table"><colgroup><col style="width:26%"><col><col style="width:96px"><col style="width:88px"></colgroup><thead><tr><th>Brand</th><th>Mention rate</th><th class="num" title="Average position when named; 1 = named first">Avg position</th><th class="num" title="Answers where you were named before / after this brand">Won / lost</th></tr></thead><tbody>
       ${brandRows.map(({b,rate,x})=>`<tr class="${b.ours?'me':''}"><td><b>${esc(b.label)}</b>${b.ours?' <span class="av-tag you">You</span>':''}</td><td><div class="av-bar mini"><span class="track"><i class="${b.ours?'':'rival'}" style="width:${rate}%"></i></span><span class="v">${rate}%</span></div></td><td class="num">${avgPos(b.key)}</td><td class="num">${x?`${x.w} / ${x.l}`:'—'}</td></tr>`).join('')}</tbody></table>`
       :`<div class="av-empty"><b>No competitors yet</b>Add the brands you lose deals to, and this compares you with them in every answer.</div>`}</section>`;
-  return `${filters}${hero}<div class="av-grid">${nextCard}${heat}</div><div class="av-grid">${trendCard}${compCard}</div>`;
+  const series=A.runs.slice(Math.max(0,A.runs.indexOf(run))).filter(r=>r.country===market).map(r=>{ const d=selectRows(r); return {run:r,rows:d.length,p:aivParams(d)}; }).filter(s=>s.rows).reverse();
+  return `${filters}${hero}${aivProgress(series)}<div class="av-grid">${nextCard}${heat}</div><div class="av-grid">${trendCard}${compCard}</div>${aivLog(series)}`;
 }
 function aivSelectedRun(A){ return A.runs.find(r=>r.id===S.ui.aivOverviewRun)||A.runs[0]; }
 function aivSelectedRows(run){
@@ -6644,6 +6695,37 @@ a.av-tag:hover{color:var(--ink)}
 .aivw .prompt-library .setup-prompts strong{font-weight:550;font-size:13px}
 .aivw .prompt-library .setup-prompts .av-tags{margin-top:5px}
 .av-embed{display:grid;gap:14px}
+/* progress: parameter cards with line-dot sparks, and the change log */
+.av-params{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.av-param{border:1px solid var(--line);border-radius:12px;padding:14px 16px 12px;display:flex;flex-direction:column;gap:4px;min-width:0;background:linear-gradient(180deg,color-mix(in srgb,var(--you) 3%,var(--panel,#fff)),var(--panel,#fff) 60%)}
+.av-param.is-up{border-color:color-mix(in srgb,var(--good) 35%,var(--line))}
+.av-param-top{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.av-param strong{font:650 28px/1.05 var(--disp);letter-spacing:-.03em;font-variant-numeric:tabular-nums;color:var(--ink);margin-top:6px}
+.av-param small{font-size:12px;color:var(--ink2)}
+.av-param-from{display:flex;align-items:baseline;gap:6px;flex-wrap:wrap;font-size:12px;color:var(--ink3);border-top:1px solid var(--line);padding-top:8px;margin-top:2px}
+.av-param-from span:first-child{font:500 12px var(--mono);color:var(--ink2)}
+.av-param-from b{font:600 12px var(--mono);color:var(--ink)}
+.av-param-from i{font-style:normal;color:var(--ink3)}
+.av-pill{font:600 11px/1 var(--mono);padding:4px 7px;border-radius:99px;background:var(--soft);color:var(--ink2);white-space:nowrap}
+.av-pill.up{background:#E7F5EE;color:var(--good)}.av-pill.down{background:#FDEDEF;color:var(--bad)}
+.av-spark{width:100%;height:auto;margin:6px 0 4px;overflow:visible}
+.av-spark .base{stroke:var(--line);stroke-width:1;stroke-dasharray:2 3}
+.av-spark polyline{fill:none;stroke:var(--you);stroke-width:1.6;stroke-linejoin:round;stroke-linecap:round}
+.av-spark circle{fill:var(--panel,#fff);stroke:var(--you);stroke-width:1.4}
+.av-spark circle.last{fill:var(--you)}
+.av-log{list-style:none;margin:0;padding:0 0 0 18px;position:relative;display:grid;gap:16px;max-height:560px;overflow:auto}
+.av-log::before{content:"";position:absolute;left:5px;top:6px;bottom:6px;width:1.5px;background:var(--line)}
+.av-log li{position:relative;display:grid;gap:7px}
+.av-log li::before{content:"";position:absolute;left:-17px;top:4px;width:10px;height:10px;border-radius:50%;background:var(--panel,#fff);box-shadow:0 0 0 2px var(--you)}
+.av-log li:first-child::before{background:var(--you)}
+.av-log li.base::before{box-shadow:0 0 0 2px var(--ink3)}
+.av-log-hd{display:flex;gap:4px 10px;flex-wrap:wrap;align-items:baseline;font-size:13px}
+.av-chips{display:flex;flex-wrap:wrap;gap:6px}
+.av-chip{font:500 11.5px/1 Geist,sans-serif;padding:5px 8px;border-radius:6px;background:var(--soft);color:var(--ink2);white-space:nowrap}
+.av-chip b{color:var(--ink);font-family:var(--mono)}
+.av-chip.up{background:#E7F5EE;color:var(--good)}.av-chip.down{background:#FDEDEF;color:var(--bad)}
+@media(max-width:1100px){.av-params{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:640px){.av-params{grid-template-columns:1fr}}
 @media(max-width:1100px){.av-grid,.av-tools{grid-template-columns:1fr}.av-tools>*{grid-column:auto!important}.av-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.av-kpis>div:nth-child(3){border-left:0}.av-kpis>div:nth-child(n+3){border-top:1px solid var(--line)}.av-start{grid-template-columns:1fr}}
 @media(max-width:640px){.av-filters{justify-content:flex-start}.av-plays li{grid-template-columns:28px minmax(0,1fr)}.av-play-act{grid-column:2;align-items:flex-start}.av-comps label{grid-template-columns:1fr}.av-bar{grid-template-columns:minmax(0,1fr) 40px}.av-bar>span:first-child{grid-column:1/-1}.aivw .av-table{table-layout:auto}}
 @media(prefers-reduced-motion:no-preference){.av-bar .track i,.av-ribbon i{transition:width .45s cubic-bezier(.2,.7,.2,1)}}`; document.head.appendChild(st); })();
@@ -7744,7 +7826,8 @@ const apKey=s=>String(s||'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
 const AP_INJ=/ignore (all|any|the )?(previous|prior|above)|disregard|system prompt|you are now|reveal|<\/?plan_data|jailbreak/i; // reply text that reads like an instruction is dropped, not just cleaned
 const apClean=(s,n)=>String(s??'').replace(/[\u0000-\u001f\u007f<>`]/g,' ').replace(/https?:\/\/\S+/gi,'').replace(/\s+/g,' ').trim().slice(0,n);
 function ap(){ const A=S.ap90=S.ap90||{}; if(!/^\d{4}-\d{2}-\d{2}$/.test(A.start||'')) A.start=apToday(); A.perDay=Math.min(AP_MAX,Math.max(AP_MIN,Math.round(+A.perDay)||AP_MIN));
-  A.days=A.days||{}; A.prio=A.prio||[]; A.tasks=A.tasks||[]; A.done=A.done||{}; A.seen=A.seen||{}; A.log=A.log||[]; A.titles=A.titles||{}; return A; }
+  A.days=A.days||{}; A.prio=A.prio||[]; A.tasks=A.tasks||[]; A.done=A.done||{}; A.seen=A.seen||{}; A.log=A.log||[]; A.titles=A.titles||{}; A.moved=A.moved||{}; return A; }
+const apFmt=d=>new Date(Date.parse(d)).toLocaleDateString('en-IN',{day:'numeric',month:'short',timeZone:'UTC'});
 const apDate=(A,i)=>new Date(Date.parse(A.start)+i*864e5).toISOString().slice(0,10);
 const apIdx=(A,d)=>Math.round((Date.parse(d)-Date.parse(A.start))/864e5);
 function apPool(){ const out=[]; const add=(title,kw,why)=>{ if(title&&kw) out.push({title:apClean(title,140),kw:apClean(kw,100),why,tag:'plan'}); };
@@ -7834,12 +7917,47 @@ async function apAi(){ if(AP_BUSY) return; if(!SAMPLE){ toast('Claude isn’t co
 // replan whenever the data changes
 { const _bi=buildIssues; buildIssues=function(reason){ const r=_bi(reason); try{ if(S?.ap90) apSync(typeof reason==='string'?'Data sync: '+reason:'Data sync'); }catch(e){ console.warn(e); } return r; }; }
 { const _rr=runReportAndPlan; runReportAndPlan=async function(...a){ const r=await _rr(...a); try{ apSync('Report run'); }catch(e){ console.warn(e); } return r; }; }
+let AP_DRAFT={};
+// plan history: a timeline grouped by day; each entry gets a kind (icon, colour, label) from its reason
+function apLogKind(why){ const w=String(why||'');
+  if(/^Settings/.test(w)) return ['⚙️','Settings changed','var(--ink3)'];
+  if(/^Task moved/.test(w)) return ['↪','Task moved','var(--accent)'];
+  if(/^Move undone/.test(w)) return ['↩','Move undone','var(--ink3)'];
+  if(/^AI refine/.test(w)) return ['✨','AI refine','#7c5cff'];
+  if(/^New 90-day/.test(w)) return ['🗓️','New 90-day cycle','var(--accent)'];
+  return ['⚡','Replanned · '+w,'var(--warn)']; }
+function apLogHtml(A){ if(!A.log.length) return '';
+  const N=15, dayOf=at=>{ const d=new Date(at); return isNaN(d)?'':d.toLocaleDateString('en-CA'); }, td=new Date().toLocaleDateString('en-CA'), yd=new Date(Date.now()-864e5).toLocaleDateString('en-CA');
+  const dayLbl=d=>d===td?'Today':d===yd?'Yesterday':new Date(d+'T00:00').toLocaleDateString('en-IN',{weekday:'short',day:'numeric',month:'short'});
+  const tm=at=>{ const d=new Date(at); return isNaN(d)?'':d.toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'}); };
+  let last='', body='';
+  A.log.slice(0,N).forEach(l=>{ const d=dayOf(l.at), [ic,lbl,c]=apLogKind(l.why);
+    if(d!==last){ body+=`<div class="aplg-day">${esc(dayLbl(d))}</div>`; last=d; }
+    body+=`<div class="aplg-i" style="--c:${c}"><span class="aplg-dot" aria-hidden="true">${ic}</span><div class="aplg-b"><div class="aplg-h"><b>${esc(lbl)}</b><time datetime="${esc(l.at)}">${esc(tm(l.at))}</time></div>
+      <ul class="aplg-w">${(l.what||[]).map(w=>`<li>${esc(w)}</li>`).join('')}${l.more?`<li class="aplg-more">+ ${l.more} more</li>`:''}</ul></div></div>`; });
+  return `<style>
+.aplg{border:1px solid var(--line);border-radius:12px;background:var(--panel);overflow:hidden}
+.aplg>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:10px;padding:11px 14px}.aplg>summary::-webkit-details-marker{display:none}
+.aplg>summary:hover{background:color-mix(in srgb,var(--accent) 5%,transparent)}
+.aplg-chev{width:8px;height:8px;border-right:2px solid var(--ink3);border-bottom:2px solid var(--ink3);transform:rotate(-45deg);transition:transform .15s;flex:none}.aplg[open] .aplg-chev{transform:rotate(45deg)}
+.aplg-tt{font-weight:700;font-size:13.5px}.aplg-sub{font-size:12px;color:var(--ink3)}.aplg-n{margin-left:auto;font-size:11.5px;font-weight:700;padding:2px 9px;border-radius:999px;background:color-mix(in srgb,var(--accent) 12%,transparent);color:var(--accent)}
+.aplg-tl{position:relative;padding:4px 16px 14px 16px;border-top:1px solid var(--line);max-height:420px;overflow:auto}
+.aplg-day{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--ink3);margin:14px 0 6px}
+.aplg-i{position:relative;display:flex;gap:12px;padding:0 0 12px 0}.aplg-i:before{content:"";position:absolute;left:13px;top:28px;bottom:0;width:2px;background:var(--line)}.aplg-i:last-child:before,.aplg-i:has(+.aplg-day):before{display:none}
+.aplg-dot{flex:none;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-size:13px;background:color-mix(in srgb,var(--c) 14%,var(--panel));border:1px solid color-mix(in srgb,var(--c) 35%,transparent);color:var(--c)}
+.aplg-b{flex:1;min-width:0;padding-top:4px}.aplg-h{display:flex;justify-content:space-between;gap:10px;align-items:baseline}.aplg-h b{font-size:13px;font-weight:650}
+.aplg-h time{font-size:11.5px;color:var(--ink3);font-variant-numeric:tabular-nums;white-space:nowrap}
+.aplg-w{list-style:none;margin:5px 0 0;padding:0;display:flex;flex-direction:column;gap:4px}.aplg-w li{font-size:12.5px;line-height:1.45;padding:5px 9px;border-radius:7px;background:color-mix(in srgb,var(--ink3) 6%,transparent)}.aplg-w li.aplg-more{background:none;color:var(--ink3);padding:0 9px}
+.aplg-foot{font-size:11.5px;color:var(--ink3);padding-top:4px}</style>
+  <details class="aplg"${S.ui.apLogOpen?' open':''}><summary data-a="apLogT"><span class="aplg-chev" aria-hidden="true"></span><span class="col" style="gap:1px"><span class="aplg-tt">Plan history</span><span class="aplg-sub">Why the plan changed · last ${esc(apLogKind(A.log[0].why)[1].toLowerCase())}, ${esc(dayLbl(dayOf(A.log[0].at)).toLowerCase())} ${esc(tm(A.log[0].at))}</span></span><span class="aplg-n">${A.log.length} change${A.log.length===1?'':'s'}</span></summary>
+  <div class="aplg-tl">${body}${A.log.length>N?`<div class="aplg-foot">Showing the latest ${N} of ${A.log.length}.</div>`:''}</div></details>`; }
 function apCard(){ const A=ap(); if(A.lastSync!==apToday()) apSync('Daily check'); const today=apToday(), ti=apIdx(A,today);
+  const dPer=AP_DRAFT.perDay||A.perDay, dStart=AP_DRAFT.start||A.start, dirty=dPer!==A.perDay||dStart!==A.start;
   const items=new Map((S.items||[]).map(i=>[i.id,i])); const blogs=Object.values(A.days).flatMap(d=>d.blogs), sent=blogs.filter(b=>b.item).length;
   const tg=t=>{ const g=AP_TAG[t]||AP_TAG.plan; return `<span class="pill" title="${esc(g[1])}">${g[0]} ${esc(g[1])}</span>`; };
-  const cell=i=>{ const d=apDate(A,i), day=A.days[d]||{blogs:[]}, ts=apTasks(A,i), sig=ts.filter(t=>!['plan','ai'].includes(t.tag)).length+day.blogs.filter(b=>b.tag!=='plan').length, done=ts.filter(t=>A.done[t.id]).length;
+  const cell=i=>{ const d=apDate(A,i), day=A.days[d]||{blogs:[]}, ts=apTasks(A,i), sig=ts.filter(t=>!['plan','ai'].includes(t.tag)).length+day.blogs.filter(b=>b.tag!=='plan').length, done=ts.filter(t=>A.done[t.id]).length, pend=i<ti?ts.filter(t=>!A.done[t.id]&&!A.moved[t.id]).length:0;
     return `<button class="ap-c${i<ti?' past':''}${d===today?' today':''}${sig?' sig':''}" data-a="apDay" data-x="${d}" aria-label="Open plan for ${esc(d)}"><span class="ap-d">${+d.slice(8)}${d===today?' <small>Today</small>':''}</span>
-      <span class="ap-l">✍️ ${day.blogs.length}/${A.perDay} blogs</span><span class="ap-l">✅ ${done}/${ts.length} tasks</span>${sig?`<span class="ap-s">⚡ ${sig} from new data</span>`:''}${day.blogs[0]?`<span class="ap-x">${esc(day.blogs[0].title)}</span>`:''}</button>`; };
+      <span class="ap-l">✍️ ${day.blogs.length}/${A.perDay} blogs</span><span class="ap-l">✅ ${done}/${ts.length} tasks</span>${sig?`<span class="ap-s">⚡ ${sig} from new data</span>`:''}${pend?`<span class="ap-s" style="color:var(--bad,#d9480f)">⏳ ${pend} pending</span>`:''}${day.blogs[0]?`<span class="ap-x">${esc(day.blogs[0].title)}</span>`:''}</button>`; };
   // month-by-month calendar (Mon-first), days outside the 90-day window left blank
   const months=[]; for(let i=0;i<AP_DAYS;i++){ const m=apDate(A,i).slice(0,7); let g=months.find(x=>x.m===m); if(!g) months.push(g={m,idx:[]}); g.idx.push(i); }
   const cal=months.map(g=>{ const first=Date.parse(g.m+'-01'), lead=(new Date(first).getUTCDay()+6)%7, dim=new Date(Date.UTC(+g.m.slice(0,4),+g.m.slice(5,7),0)).getUTCDate(); const cells=[];
@@ -7852,22 +7970,41 @@ function apCard(){ const A=ap(); if(A.lastSync!==apToday()) apSync('Daily check'
      <div class="row" style="justify-content:space-between"><b>✍️ Blogs (${day.blogs.length}/${A.perDay})</b>${day.blogs.some(b=>!b.item)&&si>=ti?`<button class="btn sm ok" data-a="apSendDay" data-x="${sel}">Send all to the writer</button>`:''}</div>
      ${day.blogs.map(b=>{ const it=b.item&&items.get(b.item); return `<div class="card flat row" style="gap:8px;align-items:flex-start;flex-wrap:wrap"><div class="col" style="flex:1;min-width:240px;gap:2px"><b style="font-weight:600">${esc(b.title)}${b.ai?' <span title="Title sharpened by AI">✨</span>':''}</b><span class="faint" style="font-size:12px">Keyword: ${esc(b.kw)}<br>Why: ${esc(b.why)}${b.angle?'<br>Angle: '+esc(b.angle):''}</span></div>${tg(b.tag)}${it?`<a href="#" data-a="open" data-id="${it.id}">${esc(statusOf(it))}</a>`:si>=ti?`<button class="btn sm" data-a="apSend" data-x="${sel}" data-id="${b.id}">To writer</button>`:'<span class="faint">not sent</span>'}</div>`; }).join('')||'<span class="faint">No blog planned</span>'}
      ${day.blogs.length<A.perDay&&si>=ti?`<span class="note" style="font-size:12px">${A.perDay-day.blogs.length} open slot${A.perDay-day.blogs.length>1?'s':''}: not enough unique keywords yet. Add keywords or run Keyword Intelligence. Empty is better than near-duplicates.</span>`:''}
-     <b>✅ Tasks (${ts.filter(t=>A.done[t.id]).length}/${ts.length} done)</b>${ts.map(t=>`<label class="row" style="gap:8px;align-items:flex-start"><input type="checkbox" data-ch="apTask" data-x="${esc(t.id)}" ${A.done[t.id]?'checked':''}><span style="flex:1;${A.done[t.id]?'text-decoration:line-through;opacity:.6':''}">${esc(t.t)}${t.why?`<br><span class="faint" style="font-size:12px">Why: ${esc(t.why)}</span>`:''}</span>${t.tag!=='plan'?tg(t.tag):''}</label>`).join('')}</div></div>`; }
+     <b>✅ Tasks (${ts.filter(t=>A.done[t.id]).length}/${ts.length} done)</b>${ts.map(t=>{ const dn=A.done[t.id], mv=A.moved[t.id], minD=apDate(A,Math.max(ti,si+1)), can=!dn&&!mv&&apIdx(A,minD)<AP_DAYS;
+       const st=mv?`<span class="pill" style="color:var(--accent)">↪ Pending here · moved to ${esc(apFmt(mv.to))}${A.done[mv.id]?' · done there':''}</span>`:(!dn&&si<ti)?`<span class="pill" style="color:var(--bad,#d9480f)">⏳ Pending · not moved</span>`:'';
+       return `<div class="row" style="gap:8px;align-items:flex-start;flex-wrap:wrap"><label class="row" style="gap:8px;align-items:flex-start;flex:1;min-width:260px"><input type="checkbox" data-ch="apTask" data-x="${esc(t.id)}" ${dn?'checked':''} ${mv?'disabled':''}><span style="flex:1;${dn?'text-decoration:line-through;opacity:.6':mv?'opacity:.6':''}">${esc(t.t)}${t.why?`<br><span class="faint" style="font-size:12px">Why: ${esc(t.why)}</span>`:''}${t.from?`<br><span class="faint" style="font-size:12px">↩ Carried over from ${esc(apFmt(t.from))}</span>`:''}</span></label>${t.tag!=='plan'?tg(t.tag):''}${st}
+        ${mv?`<button class="btn sm ghost" data-a="apUnmove" data-x="${esc(t.id)}">Undo move</button>`:''}${can?`<span class="row" style="gap:4px"><input type="date" id="apmv-${esc(t.id)}" value="${minD}" min="${minD}" max="${apDate(A,AP_DAYS-1)}" aria-label="Move this task to date"><button class="btn sm" data-a="apMove" data-x="${esc(t.id)}" data-d="${sel}">Move</button></span>`:''}</div>`; }).join('')}</div></div>`; }
   return `<style>.ap-g{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}.ap-h{font-size:11.5px;font-weight:700;text-align:center;color:var(--ink3)}.ap-e{min-height:96px;border-radius:10px}.ap-o{padding:6px 8px;font-size:12px;color:var(--ink3);opacity:.45;border:1px dashed var(--line)}.ap-c{display:flex;flex-direction:column;gap:3px;align-items:flex-start;min-height:96px;padding:7px 8px;border:1px solid var(--line);border-radius:10px;background:var(--panel);cursor:pointer;font:inherit;text-align:left;min-width:0;transition:border-color .15s,box-shadow .15s}.ap-c:hover,.ap-c:focus-visible{border-color:var(--accent);box-shadow:0 2px 10px rgba(8,182,212,.18)}.ap-c.past{opacity:.55}.ap-c.today{border:2px solid var(--accent)}.ap-c.sig{background:linear-gradient(0deg,rgba(245,159,0,.08),rgba(245,159,0,.08)),var(--panel)}.ap-d{font-weight:800;font-size:14px}.ap-d small{font-size:10px;color:var(--accent);font-weight:700}.ap-l{font-size:11px;color:var(--ink2,var(--ink3))}.ap-s{font-size:11px;color:var(--warn);font-weight:700}.ap-x{font-size:10.5px;color:var(--ink3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}.ap-m{position:fixed;inset:0;background:rgba(10,20,30,.45);z-index:80;display:flex;align-items:flex-start;justify-content:center;padding:30px 16px;overflow:auto}@media(max-width:700px){.ap-c,.ap-e{min-height:64px}.ap-x,.ap-l{display:none}}</style>
   <div class="card col" style="gap:8px"><div class="row" style="justify-content:space-between;flex-wrap:wrap;gap:8px"><span class="faint" style="font-size:12.5px">${blogs.length} blogs planned · ${sent} sent to the writer · ${A.empty||0} open slots · last replan ${esc(A.lastSync||'—')}</span><div class="row" style="gap:6px;flex-wrap:wrap">
-   <label class="row" style="gap:4px">Blogs/day<select data-ch="apPer" aria-label="Blogs per day">${[2,3,4,5].map(n=>opt(String(n),String(n),String(A.perDay))).join('')}</select></label>
-   <label class="row" style="gap:4px">Start<input type="date" data-ch="apStart" value="${esc(A.start)}" aria-label="Plan start date"></label>
-   <button class="btn sm" data-a="apSync">Replan now</button><button class="btn sm acc" data-a="apAi" ${AP_BUSY?'disabled':''}>${AP_BUSY?'Refining…':'✨ Refine next 14 days with AI'}</button>${ti>=AP_DAYS?'<button class="btn sm pri" data-a="apRestart">Start next 90 days</button>':''}</div></div>
+   <label class="row" style="gap:4px">Blogs/day<select data-ch="apPer" aria-label="Blogs per day">${[2,3,4,5].map(n=>opt(String(n),String(n),String(dPer))).join('')}</select></label>
+   <label class="row" style="gap:4px">Start<input type="date" data-ch="apStart" value="${esc(dStart)}" aria-label="Plan start date"></label>
+   ${dirty?'<button class="btn sm pri" data-a="apSave">Save</button><button class="btn sm ghost" data-a="apCancel">Cancel</button>':''}
+   <button class="btn sm" data-a="apSync" ${dirty?'disabled title="Save or cancel your changes first"':''}>Replan now</button><button class="btn sm acc" data-a="apAi" ${AP_BUSY?'disabled':''}>${AP_BUSY?'Refining…':'✨ Refine next 14 days with AI'}</button>${ti>=AP_DAYS?'<button class="btn sm pri" data-a="apRestart">Start next 90 days</button>':''}</div></div>
    <span class="faint" style="font-size:12px">Click any day to open its blogs and tasks. Keyword drops, new competitors, competitor blogs and backlinks, lost or toxic links and AI answers that skip you reshuffle the plan from today on (⚡). Past days and blogs already sent stay as they are.</span>
-   ${A.perDay>=4?'<span class="note" style="font-size:12px">⚠ At 4–5 blogs a day, quality matters more than count. Google’s scaled-content-abuse policy targets lots of pages that add no value. Every blog still waits for your approval.</span>':''}
-   ${A.log.length?`<details><summary><b>Why the plan changed</b> (${A.log.length})</summary><div class="col" style="gap:6px;margin-top:6px">${A.log.slice(0,15).map(l=>`<div><span class="faint">${fmtT(l.at)} · ${esc(l.why)}</span><ul style="margin:2px 0 0;padding-left:18px">${l.what.map(w=>`<li>${esc(w)}</li>`).join('')}${l.more?`<li class="faint">…and ${l.more} more</li>`:''}</ul></div>`).join('')}</div></details>`:''}</div>
+   ${dirty?'<span class="note" style="font-size:12px">Unsaved changes. The calendar below still shows the saved plan; press Save to apply them.</span>':''}
+  ${dPer>=4?'<span class="note" style="font-size:12px">⚠ At 4–5 blogs a day, quality matters more than count. Google’s scaled-content-abuse policy targets lots of pages that add no value. Every blog still waits for your approval.</span>':''}
+   ${apLogHtml(A)}</div>
   ${cal}${modal}`; }
 function vPlan90(){ return `${pageHead('90-Day Plan','Daily blogs + AI-visibility tasks that replan themselves when rankings, competitors or backlinks change.')}${apCard()}`; }
 const AP_ACT={ apDay:d=>{ S.ui.apDay=d.x; }, apClose:()=>{ S.ui.apDay=null; }, apSync:()=>{ const n=apSync('Manual replan'); toast(n?`Replanned: ${n} new signal${n>1?'s':''}`:'Replanned: no new signals, schedule refreshed'); },
   apSend:d=>{ const n=apSend(d.x,d.id); toast(n?'Sent to the writer — approve it to start writing':'Already sent'); }, apSendDay:d=>{ const n=apSend(d.x); toast(`${n} blog${n===1?'':'s'} sent to the writer — approve them to start writing`); },
-  apAi:async()=>{ await apAi(); }, apRestart:()=>{ const A=ap(); A.start=apToday(); A.days={}; A.prio=A.prio.filter(b=>!b.item); A.tasks=[]; apSync('New 90-day cycle'); } };
-const AP_CH={ apPer:e=>{ const A=ap(); A.perDay=+e.target.value; apLayout(); A.log.unshift({at:nowIso(),why:'Settings',what:[`Blogs per day set to ${A.perDay}`]}); },
-  apStart:e=>{ const v=e.target.value; if(!/^\d{4}-\d{2}-\d{2}$/.test(v)) return; const A=ap(); A.start=v; apLayout(); },
+  apSave:()=>{ const A=ap(), what=[]; if(AP_DRAFT.perDay&&AP_DRAFT.perDay!==A.perDay){ what.push(`Blogs per day: ${A.perDay} → ${AP_DRAFT.perDay}`); A.perDay=AP_DRAFT.perDay; } if(AP_DRAFT.start&&AP_DRAFT.start!==A.start){ what.push(`Start date: ${A.start} → ${AP_DRAFT.start}`); A.start=AP_DRAFT.start; }
+    AP_DRAFT={}; if(!what.length){ toast('Nothing to save'); return; } ap(); apLayout(); A.log.unshift({at:nowIso(),why:'Settings',what}); toast('Plan settings saved'); },
+  apLogT:()=>{ S.ui.apLogOpen=!S.ui.apLogOpen; },
+  apCancel:()=>{ AP_DRAFT={}; toast('Changes discarded'); },
+  apAi:async()=>{ await apAi(); }, apRestart:()=>{ const A=ap(); A.start=apToday(); A.days={}; A.prio=A.prio.filter(b=>!b.item); A.tasks=[]; A.moved={}; apSync('New 90-day cycle'); },
+  // move an unfinished task: the original stays on its day marked "moved to", a copy lands on the new day marked "carried over from"
+  apMove:d=>{ const A=ap(), si=apIdx(A,d.d), t=apTasks(A,si).find(x=>x.id===d.x); if(!t||A.done[t.id]||A.moved[t.id]) return;
+    const minI=Math.max(apIdx(A,apToday()),si+1), to=document.getElementById('apmv-'+d.x)?.value||apDate(A,minI), toI=apIdx(A,to);
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(to)||toI<minI||toI>=AP_DAYS){ toast('Pick a date after this day, from today on, inside the 90 days'); return; }
+    const id='APT-'+(++S.seq); A.tasks.push({id,date:to,t:t.t,why:t.why,tag:t.tag,sev:t.sev,from:d.d,fromId:t.id}); A.moved[t.id]={to,id,at:nowIso()};
+    A.log.unshift({at:nowIso(),why:'Task moved',what:[`“${apClean(t.t,90)}” was pending on ${d.d} → moved to ${to}`]}); toast(`Task moved to ${apFmt(to)}`); },
+  apUnmove:d=>{ const A=ap(), mv=A.moved[d.x]; if(!mv) return; if(A.done[mv.id]||A.moved[mv.id]){ toast(`Can’t undo: it was already done or moved again from ${apFmt(mv.to)}`); return; }
+    const c=A.tasks.find(x=>x.id===mv.id); A.tasks=A.tasks.filter(x=>x.id!==mv.id); delete A.moved[d.x];
+    A.log.unshift({at:nowIso(),why:'Move undone',what:[`“${apClean(c?.t,90)}” is pending again on ${c?.from}; removed from ${mv.to}`]}); toast('Move undone'); } };
+// settings edits stay in a draft (not saved) until Save; Cancel or a page reload drops them
+const AP_CH={ apPer:e=>{ AP_DRAFT.perDay=+e.target.value; },
+  apStart:e=>{ const v=e.target.value; if(/^\d{4}-\d{2}-\d{2}$/.test(v)) AP_DRAFT.start=v; },
   apTask:(e,d)=>{ const A=ap(); if(e.target.checked) A.done[d.x]=nowIso(); else delete A.done[d.x]; } };
 ROOT = refreshDemoBrand(loadRoot() || buildEmptyRoot());
 S = curProjectRec().state;
