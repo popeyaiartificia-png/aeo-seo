@@ -6043,7 +6043,21 @@ async function aivPushBench(){ if(!csHasBackend()) return; const be=gqBackend().
   try{ const {benchmarks=[]}=await (await fetch(be+'/api/visibility/benchmarks')).json(); const bm=benchmarks.find(b=>(b.brand?.domains||[]).some(d=>hostOf(d)===dom)); if(!bm) return;
     await fetch(be+`/api/visibility/benchmarks/${encodeURIComponent(bm.id)}/competitors`,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({competitors:(S.competitors||[]).map(c=>hostOf(c.domain)).filter(Boolean).map(d=>({name:d,domains:[d],aliases:[d.split('.')[0],...String(al[d]||'').split(',')].map(x=>x.trim()).filter(Boolean)}))})}); }catch(e){} }
 // ---------- prompts ----------
-function aivAdd(q, o={}){ const A=aiv(); q=String(q||'').trim(); if(q.length<4 || A.prompts.some(p=>p.q.toLowerCase()===q.toLowerCase())) return null; const p={id:'AP'+(++S.seq),q,intent:o.intent||kwIntent(q),tags:o.tags||[],src:o.src||'Manual',active:true,at:nowIso()}; A.prompts.push(p); return p; }
+function aivAdd(q, o={}){ const A=aiv(); q=String(q||'').trim(); if(q.length<4 || A.prompts.some(p=>p.q.toLowerCase()===q.toLowerCase())) return null; const p={id:'AP'+(++S.seq),q,intent:o.intent||kwIntent(q),tags:o.tags||[],src:o.src||'Manual',active:true,at:nowIso(),cat:o.cat||'',page:o.page||'',make:o.make||''}; A.prompts.push(p); return p; }
+// ---------- per-question test: ask one question on every selected engine (kept on the prompt; "Test all" records a full run) ----------
+const AIV_TEST=new Set();
+async function aivTestOne(id){ const A=aiv(), p=A.prompts.find(x=>x.id===id), prov=A.settings.providers.filter(x=>x!=='claudeweb');
+  if(!p||AIV_TEST.has(id)) return; if(!prov.length){ toast('Pick at least one AI engine in Settings'); return; }
+  AIV_TEST.add(id); render(); const results=[], errors=[];
+  await Promise.all(prov.map(async pr=>{ try{ const r=await aivAsk(pr,p.q); results.push(Object.assign({pid:p.id,q:p.q,prov:pr},aivAnalyse(r.text,r.citations))); }catch(e){ errors.push(`${aivModelName(pr)}: ${e.message}`); } }));
+  AIV_TEST.delete(id); if(results.length) p.test={at:nowIso(),results,errors}; else toast('No answers: '+errors.join(' · ')); save(); render(); }
+// latest evidence for a question: its own test or the newest run that asked it, whichever is newer
+function aivEvidence(p){ const run=aiv().runs.find(r=>r.results.some(x=>x.pid===p.id||x.q===p.q));
+  const fromRun=run?{at:run.at,results:run.results.filter(x=>x.pid===p.id||x.q===p.q),errors:[]}:null, t=p.test;
+  return !fromRun?t||null:!t?fromRun:(t.at>fromRun.at?t:fromRun); }
+function aivQScore(ev){ const our=ourHost(), R=ev?.results||[];
+  const named=R.filter(r=>r.mentioned.includes(our)), ranks=named.map(r=>r.rank[our]);
+  return {n:R.length, named:named.length, cited:R.filter(r=>r.citedBrands.includes(our)).length, lost:!named.length&&R.some(r=>r.mentioned.length), best:ranks.length?Math.min(...ranks):null}; }
 async function aivGenerate(n){ const A0=aiv(), mode=S.ui.aivMode||(S.profile?.goal==='E-commerce sales'?'ecommerce':'b2b');
   if(S.setup?.backend){ S.ui.aivBusy='gen'; render(); try{ const I=aivIdentity(); const svc=String(I.services||I.industry).split(/[\n,]/).map(x=>x.trim()).filter(Boolean).slice(0,6).join(', ');
       if(!svc) throw new Error('add your services in Project setup first');
@@ -6276,13 +6290,13 @@ function aivPlayData(kind,run){ const A=aiv(), our=ourHost(), B=aivBrands();
   return {...base,run:{date:run.at.slice(0,10),answers:R.length,prompts:new Set(R.map(r=>r.q)).size},engines,lost_prompts:lostRows,
     own_cited_urls:tally(u=>host(u).endsWith(our)),competitor_cited_urls:kind==='audit'?tally(u=>[...comps].some(c=>host(u).endsWith(c))):undefined,
     source_domains:kind==='audit'?aivGaps(run).slice(0,25).map(g=>({domain:g.domain,answers:g.count,competitor:g.isComp,competitors_alongside:g.comps,prompts:g.prompts.slice(0,3)})):undefined}; }
-async function aivPlay(kind){ const A=aiv(), run=aivSelectedRun(A); if(!S.setup?.backend){ toast('Add your backend URL in Setup first'); return; }
-  const I=aivIdentity(); if(!I.name||!I.services){ toast('Fill in the brand name and services under “What the AI receives” first'); return; }
+async function aivPlay(kind,count=50){ const A=aiv(), run=aivSelectedRun(A); if(!S.setup?.backend){ toast('Add your backend URL in Setup first'); return; }
+  const I=aivIdentity(); if(!I.name||!I.services){ toast('Add your brand name and services under “What the AI is told about you” first'); return; }
   if(kind!=='bank'&&!run){ toast('Run tracking first: this playbook reads your recorded AI answers'); return; }
   S.ui.aivPlayBusy=kind; render();
-  try{ const r=await fetch(S.setup.backend+'/api/visibility/playbook',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({kind,count:50,data:aivPlayData(kind,run)})}); const j=await r.json(); if(!r.ok) throw new Error(j.detail||('HTTP '+r.status));
+  try{ const r=await fetch(S.setup.backend+'/api/visibility/playbook',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({kind,count,data:aivPlayData(kind,run)})}); const j=await r.json(); if(!r.ok) throw new Error(j.detail||('HTTP '+r.status));
     A.play=A.play||{}; A.play[kind]={at:j.at,model:j.model,run:run?.id||null,runAt:run?.at||null,result:j.result};
-    if(kind==='bank'){ let k=0; (j.result.questions||[]).forEach(q=>{ if(aivAdd(q.question,{intent:q.intent?q.intent[0].toUpperCase()+q.intent.slice(1):undefined,tags:[q.category].filter(Boolean),src:'Question bank'})) k++; }); toast(k+' questions added to Prompts'); }
+    if(kind==='bank'){ let k=0; (j.result.questions||[]).forEach(q=>{ const none=!q.landing_page||/^none/i.test(q.landing_page); if(aivAdd(q.question,{intent:q.intent?q.intent[0].toUpperCase()+q.intent.slice(1):undefined,tags:[q.category].filter(Boolean),src:'Question bank',cat:q.category||'',page:none?'':q.landing_page,make:none?(q.content_to_create||'New page needed'):''})) k++; }); toast(k+' questions added to Prompts'); }
     else toast((kind==='audit'?'Visibility audit':'Fix pack')+' ready'); S.ui.aivPlayOpen=kind;
   }catch(e){ toast('Playbook stopped: '+e.message); } S.ui.aivPlayBusy=null; save(); render(); }
 function aivPlayTable(rows,cols,act){ rows=(rows||[]).filter(Boolean); if(!rows.length) return '<p class="aiv-empty">Nothing in this result.</p>';
@@ -6460,6 +6474,73 @@ function vBlogPipe(){ const B=blogS(), D=B.dests; if(!D) setTimeout(()=>blogDest
       ${gaps.length?`<button class="btn" data-a="blogGaps">+ Add ${gaps.length} research gaps</button>`:''}<button class="btn pri" data-a="blogRunAll" ${ideas?'':'disabled'}>✍ Draft all ${ideas} idea${ideas===1?'':'s'}</button>
       <span style="flex:1"></span><input type="text" id="bpNew" placeholder="Or type a buyer question to write about…" style="min-width:300px"><button class="btn" data-a="blogNew">Add</button></div>
     <div class="col" style="gap:8px">${items.length?items.map(blogItem).join(''):`<p class="aiv-empty">${B.items.length?'Nothing in this stage.':'No articles yet. Run the Question bank in AI visibility → Strategy and send its content gaps here, or type a question above.'}</p>`}</div></section>`; }
+// ---------- Prompts tab: 1 generate (ai-skills question bank) → 2 test on every engine and score each question ----------
+function aivPromptsTab(A){
+  const our=ourHost(), query=(S.ui.aivQ||'').toLowerCase(), method=S.ui.aivGenM||'bank';
+  const provSet=A.settings.providers.filter(p=>p!=='claudeweb');
+  const rows=A.prompts.map(p=>{ const ev=aivEvidence(p); return {p,ev,s:aivQScore(ev),cat:p.cat||p.tags?.[0]||p.intent||'General'}; });
+  const engines=[...new Set([...provSet,...rows.flatMap(r=>(r.ev?.results||[]).map(x=>x.prov))])];
+  const tested=rows.filter(r=>r.s.n), namedQ=tested.filter(r=>r.s.named), lostQ=tested.filter(r=>r.s.lost), gapQ=rows.filter(r=>r.p.make);
+  const pct=(a,b)=>b?Math.round(100*a/b)+'%':'—';
+  const busy=S.ui.aivPlayBusy==='bank'||S.ui.aivBusy==='gen', R=AIV_RUN, active=A.prompts.filter(p=>p.active).length;
+  const bank=A.play?.bank, I=aivIdentity(), needId=!I.name||!I.services;
+  // 1. generate (needs brand name + services: the generator writes questions about what you sell)
+  const gen=`<section class="av-card aq-gen"><header><div><span class="av-eyebrow">Step 1 · Discover</span><h2>Generate the questions buyers ask AI</h2>
+      <p>${method==='bank'?'Question bank method from <b>ai-citation-intelligence-tracker</b>: questions across 13 categories (recommendation, comparison, pricing, trust, local, competitor alternatives…), each mapped to the page on your site that should win it. Questions with no matching page are flagged as content gaps.':'Buyer-intent method: high-intent questions by buying stage, written for your business type.'} Your brand is never named in a question, so each test shows whether AI recommends you unprompted.</p></div>
+      ${bank?`<span class="av-tag ok">Last bank ${esc(fmtT(bank.at))} · ${(bank.result?.questions||[]).length} questions</span>`:''}</header>
+    <div class="aq-genrow">
+      <div class="av-seg" role="group" aria-label="Generation method">${[['bank','Question bank (13 categories)'],['buyer','Buyer intent']].map(([k,l])=>`<button class="${method===k?'on':''}" data-a="ui" data-k="aivGenM" data-x="${k}" aria-pressed="${method===k}">${l}</button>`).join('')}</div>
+      ${method==='buyer'?`<select id="aivMode" aria-label="Business type" data-ch="aivMode">${[['b2b','B2B services'],['local','Local business'],['ecommerce','E-commerce']].map(([v,l])=>opt(v,l,S.ui.aivMode||(S.profile?.goal==='E-commerce sales'?'ecommerce':'b2b'))).join('')}</select>`:''}
+      <select id="aivN" aria-label="How many questions">${[25,50,100].map(n=>opt(String(n),n+' questions',String(S.ui.aivN||50))).join('')}</select>
+      <button class="btn pri" data-a="aivGen" ${busy?'disabled':''}>${busy?'Writing questions…':'Generate questions'}</button>
+      ${needId?`<span class="av-warn">First add your ${[!I.name&&'brand name',!I.services&&'services'].filter(Boolean).join(' and ')} above: the questions are written about what you sell.</span>`:''}
+    </div>
+    <div class="setup-add"><input type="text" id="aivNew" aria-label="New question" placeholder="Or type a question your buyers would ask an AI assistant"><button class="btn" data-a="aivAdd">Add question</button></div>
+    <div class="av-inline aq-more"><button class="btn ghost sm" data-a="aivPickFile">Import file</button><input id="aivImport" type="file" accept=".csv,.txt,.xlsx" data-ch="aivImp" hidden><button class="btn ghost sm" data-a="aivFromProj">From keywords</button><button class="btn ghost sm" data-a="aivPromptsCsv" ${A.prompts.length?'':'disabled'}>Export with scores</button></div>
+  </section>`;
+  // 2. scorecard
+  const perEng=engines.map(k=>{ const a=tested.flatMap(r=>r.ev.results.filter(x=>x.prov===k)); const y=a.filter(x=>x.mentioned.includes(our)).length, c=a.filter(x=>x.citedBrands.includes(our)).length, comp=a.filter(x=>x.mentioned.some(b=>b!==our)).length;
+    return `<tr><td><b>${esc(aivModelName(k))}</b></td><td class="num">${a.length}</td><td><div class="av-bar mini"><span class="track"><i style="width:${a.length?100*y/a.length:0}%"></i></span><span class="v">${pct(y,a.length)}</span></div><small class="av-dim">${y} of ${a.length}</small></td><td class="num">${c} <small class="av-dim">(${pct(c,a.length)})</small></td><td class="num">${comp} <small class="av-dim">(${pct(comp,a.length)})</small></td></tr>`; }).join('');
+  const cats=Object.entries(tested.reduce((m,r)=>{ const x=m[r.cat]=m[r.cat]||{n:0,y:0}; x.n++; if(r.s.named) x.y++; return m; },{})).sort((a,b)=>b[1].n-a[1].n).slice(0,8);
+  const tiles=[[`${tested.length}<small>/${rows.length}</small>`,'Questions tested',!rows.length?'No questions yet':rows.length-tested.length?`${rows.length-tested.length} not tested yet`:'All tested'],
+    [namedQ.length,'Named on 1+ engine',tested.length?`${pct(namedQ.length,tested.length)} of tested questions`:'Test to see'],
+    [lostQ.length,'Lost to competitors','A competitor is named, you are not'],
+    [gapQ.length,'Need a page','No page on your site can win these']];
+  const score=`<section class="av-card"><header><div><span class="av-eyebrow">Step 2 · Test & score</span><h2>Which AI engines name you</h2>
+      <p>Every question is asked on each selected engine. Mentions, citations and competitor mentions are counted separately per engine, always out of the answers tested. Engines are not blended into one score.</p></div>
+      <div class="av-inline"><button class="btn" data-a="aivTab" data-x="settings">Engines: ${esc(provSet.map(aivModelName).join(', ')||'none')}</button><button class="btn pri" data-a="aivRun" ${R||!active||!provSet.length?'disabled':''}>${R?`Testing ${R.done} of ${R.total}…`:`Test all ${active} questions`}</button></div></header>
+    <div class="aq-tiles">${tiles.map(([v,l,s])=>`<div><strong>${v}</strong><span>${l}</span><small>${s}</small></div>`).join('')}</div>
+    ${tested.length?`<div class="aq-split"><table class="av-table"><colgroup><col style="width:22%"><col style="width:13%"><col><col style="width:17%"><col style="width:19%"></colgroup><thead><tr><th>Engine</th><th class="num">Answers</th><th>Names you</th><th class="num">Cites your site</th><th class="num">Names a competitor</th></tr></thead><tbody>${perEng}</tbody></table>
+      <div><span class="av-eyebrow">Named, by question category</span><div class="av-bars aq-cats">${cats.map(([c,x])=>`<div class="av-bar"><span><b>${esc(c)}</b><small>${x.y} of ${x.n} questions</small></span><span class="track"><i style="width:${100*x.y/x.n}%"></i></span><span class="v">${pct(x.y,x.n)}</span></div>`).join('')}</div></div></div>`
+      :`<div class="av-empty"><b>No question tested yet</b>Press <b>Test</b> on any question below, or test all of them at once. Results stay here and feed the Overview.</div>`}
+  </section>`;
+  // the question grid
+  const f=S.ui.aqF||'all', F={all:()=>true,untested:r=>!r.s.n,named:r=>r.s.named,lost:r=>r.s.lost,gap:r=>r.p.make};
+  const list=rows.filter(F[f]||F.all), shown=list.filter(r=>r.p.q.toLowerCase().includes(query)).length;
+  const cell=(r,k)=>{ if(AIV_TEST.has(r.p.id)) return '<span class="aq-c wait" title="Asking…">···</span>'; const x=r.ev?.results.find(y=>y.prov===k);
+    if(!x) return `<span class="aq-c na" title="Not tested on ${esc(aivModelName(k))}">—</span>`;
+    const comps=x.mentioned.filter(b=>b!==our), cited=x.citedBrands.includes(our);
+    if(x.rank[our]) return `<span class="aq-c yes" title="Named at position ${x.rank[our]}${cited?' and your site is cited':''}${comps.length?' · also named: '+esc(comps.join(', ')):''}">#${x.rank[our]}${cited?'<i>🔗</i>':''}</span>`;
+    return comps.length?`<span class="aq-c no" title="Not named · named instead: ${esc(comps.join(', '))}">✕</span>`:`<span class="aq-c open" title="${cited?'Your site is cited, but no brand is named':'No tracked brand named'}">○${cited?'<i>🔗</i>':''}</span>`; };
+  const grid=`<section class="av-card prompt-library"><header><div><h2>Questions</h2><p>${active} of ${A.prompts.length} are asked on every run. Untick a question to pause it. Hover over a cell to see who was named instead.</p></div><span class="av-mono">${esc(A.settings.country)}</span></header>
+    <div class="av-toolbar"><div class="av-seg" role="group" aria-label="Filter questions">${[['all','All'],['untested','Not tested'],['named','Named'],['lost','Lost'],['gap','Need a page']].map(([k,l])=>`<button class="${f===k?'on':''}" data-a="ui" data-k="aqF" data-x="${k}" aria-pressed="${f===k}">${l} <em>${rows.filter(F[k]).length}</em></button>`).join('')}</div>
+      <input type="search" id="aivSearch" aria-label="Search questions" value="${esc(S.ui.aivQ||'')}" placeholder="Search questions" style="min-width:240px"></div>
+    <div class="aq-legend av-dim"><span><span class="aq-c yes">#2</span> named, position</span><span><span class="aq-c yes">#1<i>🔗</i></span> named and site cited</span><span><span class="aq-c no">✕</span> competitor named instead</span><span><span class="aq-c open">○</span> no brand named</span><span><span class="aq-c na">—</span> not tested</span></div>
+    <p class="av-sub" id="aivPromptCount" role="status">Showing ${shown} of ${list.length} questions</p>
+    ${list.length?`<div class="aq-wrap"><table class="av-table aq-t"><colgroup><col style="width:34px"><col>${engines.map(()=>'<col style="width:92px">').join('')}<col style="width:96px"><col style="width:${window.blogBtn?250:150}px"></colgroup>
+      <thead><tr><th></th><th>Question</th>${engines.map(k=>`<th class="ctr">${esc(aivModelName(k))}</th>`).join('')}<th class="ctr">Score</th><th></th></tr></thead><tbody>
+      ${list.map(r=>{ const {p,s,ev}=r, open=S.ui.aqOpen===p.id;
+        return `<tr data-prompt-query="${esc(p.q.toLowerCase())}" ${p.q.toLowerCase().includes(query)?'':'hidden'} class="${p.active?'':'paused'}"><td><input type="checkbox" data-ch="aivAct" data-x="${p.id}" aria-label="Track ${esc(p.q)}" ${p.active?'checked':''}></td>
+          <td><b class="aq-q">${esc(p.q)}</b><div class="av-tags">${r.cat?`<span class="av-tag">${esc(r.cat)}</span>`:''}${p.intent&&p.intent!==r.cat?`<span class="av-tag">${esc(p.intent)}</span>`:''}${p.make?`<span class="av-tag miss" title="${esc(p.make)}">Needs a page</span>`:p.page?`<a class="av-tag" href="${esc(p.page)}" target="_blank" rel="noopener" title="Page that should win this">${esc(p.page.replace(/^https?:\/\/[^/]+/,'')||'/')} ↗</a>`:''}<span class="av-tag">${esc(p.src)}</span>${ev?`<button class="av-link" data-a="ui" data-k="aqOpen" data-x="${open?'':p.id}" aria-expanded="${open}">${open?'Hide answers':'Read answers'}</button>`:''}</div></td>
+          ${engines.map(k=>`<td class="ctr">${cell(r,k)}</td>`).join('')}
+          <td class="ctr">${s.n?`<span class="aq-score ${s.named?'':'zero'}"><b>${s.named}</b>/${s.n}</span><small class="av-dim">${s.named?'engines name you':s.lost?'lost':'not named'}</small>`:'<small class="av-dim">Not tested</small>'}</td>
+          <td><div class="aq-act"><button class="btn sm" data-a="aivTestQ" data-x="${p.id}" ${AIV_TEST.has(p.id)||R||!provSet.length?'disabled':''}>${AIV_TEST.has(p.id)?'Testing…':s.n?'Retest':'Test'}</button>${window.blogBtn?.(p.q,'AI prompts')||''}<button class="btn sm ghost" data-a="aivDel" data-x="${p.id}" aria-label="Remove ${esc(p.q)}">✕</button></div></td></tr>
+          ${open&&ev?`<tr class="av-open"><td></td><td colspan="${engines.length+3}"><p class="av-dim" style="margin:0 0 8px">Tested ${esc(fmtT(ev.at))}${p.make?` · <b>Content gap:</b> ${esc(p.make)}`:''}</p><div class="av-answers">${ev.results.map(x=>`<article><header><b>${esc(aivModelName(x.prov))}</b>${x.rank[our]?`<span class="av-tag you">Named #${x.rank[our]}</span>`:'<span class="av-tag miss">Not named</span>'}</header><p>${esc(x.snippet)}</p><footer>${x.citations.slice(0,6).map(u=>`<a class="av-tag" href="${esc(u)}" target="_blank" rel="noopener">${esc(hostOf(u))} ↗</a>`).join('')||'<span class="av-dim">No sources cited</span>'}</footer></article>`).join('')}</div>${(ev.errors||[]).length?`<p class="av-warn">${esc(ev.errors.join(' · '))}</p>`:''}</td></tr>`:''}`; }).join('')}
+      </tbody></table></div>`:''}
+    <p id="aivPromptEmpty" class="setup-empty" ${shown?'hidden':''}>${A.prompts.length?'No questions match this filter or search.':'No questions yet. Generate a set above, or add your own.'}</p>
+  </section>`;
+  return (needId?aivIdentityCard():'')+gen+score+grid;
+}
 function vAiVis(){ aivEnsureScored(); const A=aiv();const run=aivSelectedRun(A); const r=AIV_RUN;
   const legacy={results:'answers',gaps:'sources',reports:'history',blogs:'overview'}; if(S.ui.aivTab==='gaps') S.ui.aivSrc='gaps'; if(legacy[S.ui.aivTab]) S.ui.aivTab=legacy[S.ui.aivTab];
   const tab=S.ui.aivTab||'overview', our=ourHost();
@@ -6470,25 +6551,7 @@ function vAiVis(){ aivEnsureScored(); const A=aiv();const run=aivSelectedRun(A);
   if(tab==='overview') body=aivOverview(A,run);
   else if(tab==='strategy') body=aivStrategy(A);
   else if(tab==='readiness') body=`<p class="av-sub av-lead">Checks on ${esc(S.project.domain)} that decide whether AI engines can read, trust and cite it. Results are evidence to review, not a promise of citations.</p>${typeof vAeoTools==='function'?vAeoTools():''}`;
-  else if(tab==='prompts'){
-    const query=(S.ui.aivQ||'').toLowerCase();
-    const shown=A.prompts.filter(p=>p.q.toLowerCase().includes(query)).length, active=A.prompts.filter(p=>p.active).length;
-    body=`${window.vosSimCard?.()||''}<section class="av-card prompt-library">
-      <header><div><h2>Tracked prompts</h2><p>${active} of ${A.prompts.length} are asked on every run. Untick a prompt to pause it.</p></div><span class="av-mono">${esc(A.settings.country)}</span></header>
-      <div class="setup-add"><input type="text" id="aivNew" aria-label="New prompt" placeholder="Type a question your buyers would ask an AI assistant"><button class="btn pri" data-a="aivAdd">Add prompt</button></div>
-      <div class="av-toolbar">
-        <div class="av-inline"><select id="aivMode" aria-label="Business type for generated prompts" data-ch="aivMode">${[['b2b','B2B services'],['local','Local business'],['ecommerce','E-commerce']].map(([v,l])=>opt(v,l,S.ui.aivMode||(S.profile?.goal==='E-commerce sales'?'ecommerce':'b2b'))).join('')}</select><select id="aivN" aria-label="Number of prompts to generate">${[25,50,100].map(n=>opt(String(n),n+' prompts','50')).join('')}</select><button class="btn ai" data-a="aivGen" ${S.ui.aivBusy?'disabled':''}>${S.ui.aivBusy==='gen'?'Writing…':'Generate buyer questions'}</button></div>
-        <div class="av-inline"><button class="btn ghost" data-a="aivPickFile">Import file</button><input id="aivImport" type="file" accept=".csv,.txt,.xlsx" data-ch="aivImp" hidden><button class="btn ghost" data-a="aivFromProj">From keywords</button><button class="btn ghost" data-a="aivPromptsCsv">Export</button></div>
-      </div>
-      <input type="search" id="aivSearch" aria-label="Search prompts" value="${esc(S.ui.aivQ||'')}" placeholder="Search prompts">
-      <p class="av-sub" id="aivPromptCount" role="status">Showing ${shown} of ${A.prompts.length} prompts</p>
-      <ul class="setup-prompts">${A.prompts.map(p=>{
-        const rs=(run?.results||[]).filter(x=>x.pid===p.id||x.q===p.q);
-        const hits=rs.filter(x=>x.mentioned.includes(our)).length;
-        return `<li data-prompt-query="${esc(p.q.toLowerCase())}" ${p.q.toLowerCase().includes(query)?'':'hidden'}><input type="checkbox" data-ch="aivAct" data-x="${p.id}" aria-label="Track ${esc(p.q)}" ${p.active?'checked':''}><div class="setup-item-text"><strong>${esc(p.q)}</strong><div class="av-tags">${p.intent?`<span class="av-tag">${esc(p.intent)}</span>`:''}<span class="av-tag">${esc(p.src)}</span>${rs.length?`<span class="av-tag ${hits?'you':'miss'}">Named in ${hits} of ${rs.length}</span>`:''}</div></div>${window.blogBtn?.(p.q,'AI prompts')||''}<button class="btn sm ghost" data-a="aivDel" data-x="${p.id}" aria-label="Remove ${esc(p.q)}">✕</button></li>`;
-      }).join('')}</ul>
-      <p id="aivPromptEmpty" class="setup-empty" ${shown?'hidden':''}>${A.prompts.length?'No prompts match your search.':'No prompts yet. Add one above or generate a set.'}</p>
-    </section>`; }
+  else if(tab==='prompts') body=(window.vosSimCard?.()||'')+aivPromptsTab(A);
   else if(tab==='answers'){ if(!run) body='<div class="av-empty"><b>No answers yet</b>Run tracking to ask every engine your prompts.</div>'; else {
     const pf=S.ui.aivProv||'all', of=S.ui.aivOut||'all';
     const byOut={all:()=>true,named:x=>x.mentioned.includes(our),lost:x=>!x.mentioned.includes(our)&&x.mentioned.length>0,open:x=>!x.mentioned.length};
@@ -6724,6 +6787,40 @@ a.av-tag:hover{color:var(--ink)}
 .av-chip{font:500 11.5px/1 Geist,sans-serif;padding:5px 8px;border-radius:6px;background:var(--soft);color:var(--ink2);white-space:nowrap}
 .av-chip b{color:var(--ink);font-family:var(--mono)}
 .av-chip.up{background:#E7F5EE;color:var(--good)}.av-chip.down{background:#FDEDEF;color:var(--bad)}
+/* prompts: generate → test & score */
+.aq-gen{background:linear-gradient(135deg,color-mix(in srgb,var(--you) 5%,var(--panel,#fff)),var(--panel,#fff) 55%)}
+.aq-genrow{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.aq-genrow select{min-height:36px}
+.aq-more{gap:4px}
+.aq-tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.aq-tiles>div{border:1px solid var(--line);border-radius:12px;padding:14px 16px;display:flex;flex-direction:column;gap:3px}
+.aq-tiles strong{font:650 28px/1.05 var(--disp);letter-spacing:-.03em;font-variant-numeric:tabular-nums;color:var(--ink)}
+.aq-tiles strong small{font-size:15px;color:var(--ink3);font-weight:500}
+.aq-tiles span{font-size:13px;font-weight:600;color:var(--ink)}
+.aq-tiles small{font-size:12px;color:var(--ink2)}
+.aq-split{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:28px;align-items:start}
+.aq-cats{margin-top:12px;gap:12px}
+.aq-legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:12px}
+.aq-legend>span{display:inline-flex;align-items:center;gap:6px}
+.aq-wrap{overflow-x:auto}
+.aivw .aq-t td{vertical-align:middle}
+.aivw .aq-t .ctr{text-align:center}
+.aivw .aq-t tr.paused td{opacity:.55}
+.aq-q{font-weight:550;font-size:13.5px;line-height:1.4}
+.aq-t .av-tags{align-items:center}
+.aq-c{display:inline-flex;align-items:center;justify-content:center;gap:2px;min-width:40px;height:28px;padding:0 7px;border-radius:7px;font:600 12px var(--mono);cursor:default}
+.aq-c i{font-style:normal;font-size:10px}
+.aq-c.yes{background:#E7F5EE;color:var(--good)}
+.aq-c.no{background:#FDEDEF;color:var(--bad)}
+.aq-c.open{background:var(--soft);color:var(--ink2)}
+.aq-c.na{color:var(--ink3);background:repeating-linear-gradient(135deg,#F1F2F7 0 3px,#fff 3px 7px)}
+.aq-c.wait{background:var(--accentSoft,#ECEFFF);color:var(--accentInk,#1C2FB8);animation:aqp 1s ease-in-out infinite}
+@keyframes aqp{50%{opacity:.45}}
+.aq-score{display:block;font:600 13px var(--mono);color:var(--ink2)}
+.aq-score b{font:650 20px var(--disp);color:var(--good)}
+.aq-score.zero b{color:var(--bad)}
+.aq-act{display:flex;gap:6px;justify-content:flex-end;align-items:center;flex-wrap:wrap}
+@media(max-width:1100px){.aq-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}.aq-split{grid-template-columns:1fr}}
 @media(max-width:1100px){.av-params{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:640px){.av-params{grid-template-columns:1fr}}
 @media(max-width:1100px){.av-grid,.av-tools{grid-template-columns:1fr}.av-tools>*{grid-column:auto!important}.av-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.av-kpis>div:nth-child(3){border-left:0}.av-kpis>div:nth-child(n+3){border-top:1px solid var(--line)}.av-start{grid-template-columns:1fr}}
@@ -6755,8 +6852,13 @@ const AIV_ACT={
   aivFixAll:()=>{ const n=aivFixes().reduce((a,f)=>a+aivFixToIssue(f),0); toast(n+' fixes sent to Issues'); },
   aivPickFile: ()=>{ $('aivImport')?.click(); return 'norender'; },
   aivRun:()=>{ S.ui.aivOverviewRun=''; S.ui.aivOverviewModel=''; S.ui.aivProv='all'; aivRun('Manual'); return 'norender'; }, aivAdd:()=>{ const v=document.getElementById('aivNew')?.value; if(aivAdd(v,{src:'Manual'})) toast('Prompt added'); else toast('Enter at least four characters and use a prompt that isn’t already tracked.'); },
-  aivGen:()=>{ const n=+(document.getElementById('aivN')?.value||50); aivGenerate(n).then(k=>toast(k+' prompts added — untick any you don’t want')); return 'norender'; }, aivFromProj:()=>{ toast(aivFromProject()+' prompts added from this project'); },
-  aivDel:ds=>{ const A=aiv(); A.prompts=A.prompts.filter(p=>p.id!==ds.x); }, aivPromptsCsv:()=>{ saveFile(`ai-prompts-${S.project.domain}.csv`,'prompt,intent,source,active\n'+aiv().prompts.map(p=>[p.q,p.intent,p.src,p.active].map(v=>`"${String(v).replace(/"/g,'""')}"`).join(',')).join('\n')); return 'norender'; },
+  aivGen:()=>{ const n=+(document.getElementById('aivN')?.value||50); S.ui.aivN=n;
+    const I=aivIdentity(); if(!I.name||!I.services){ AIV_ACT.aivIdEdit(); toast('Add your brand name and services, then press Generate again'); const field=I.name?document.querySelector('#aivIdentityForm textarea'):$('aivIdName'); field?.scrollIntoView({block:'center'}); field?.focus(); return 'norender'; }
+    if((S.ui.aivGenM||'bank')==='bank'){ S.ui.aqF='untested'; aivPlay('bank',n); return 'norender'; }
+    aivGenerate(n).then(k=>toast(k+' questions added. Untick any you don’t want.')); return 'norender'; },
+  aivTestQ:ds=>{ aivTestOne(ds.x); return 'norender'; }, aivFromProj:()=>{ toast(aivFromProject()+' prompts added from this project'); },
+  aivDel:ds=>{ const A=aiv(); A.prompts=A.prompts.filter(p=>p.id!==ds.x); }, aivPromptsCsv:()=>{ const our=ourHost(); saveFile(`ai-prompts-${S.project.domain}.csv`,'prompt,category,intent,source,active,page_to_win,content_gap,tested_at,engines_tested,engines_naming_you,engines_citing_you,per_engine\n'+aiv().prompts.map(p=>{ const ev=aivEvidence(p), s=aivQScore(ev);
+    return [p.q,p.cat||p.tags?.[0]||'',p.intent,p.src,p.active,p.page||'',p.make||'',ev?.at||'',s.n,s.named,s.cited,(ev?.results||[]).map(x=>`${aivModelName(x.prov)}: ${x.rank[our]?'#'+x.rank[our]:'not named'}${x.citedBrands.includes(our)?' cited':''}`).join(' | ')].map(v=>`"${String(v??'').replace(/"/g,'""')}"`).join(','); }).join('\n')); return 'norender'; },
   aivTask:ds=>{ createContent({title:`Get recommended by AI for: ${ds.x.slice(0,90)}`,kw:ds.x,evidence:'AI visibility: competitors are mentioned for this prompt, we are not. Write a page that answers it directly with facts, comparisons and proof.',by:'A3'}); toast('Content task created'); },
   aivGapTask:ds=>{ const [d,k]=ds.x.split('|'); if(k==='content') createContent({title:`Counter-content vs ${d}`,kw:d,evidence:'AI cites this competitor page where we are absent',by:'A3'}); else createItem({mod:'backlinks',kind:'outreach',prefix:'AIV',title:`Get listed / mentioned on ${d}`,evidence:'Cited by AI answers where competitors appear and we do not',dedupe:'aivgap:'+d}); toast('Task created'); },
   aivGapAll:()=>{ const g=aivGaps({results:aivSelectedRows(aivSelectedRun(aiv()))}).slice(0,10); g.forEach(x=>AIV_ACT.aivGapTask({x:x.domain+'|'+(x.isComp?'content':'outreach')})); toast(g.length+' tasks created'); },
