@@ -187,7 +187,7 @@ def test_blog_engine_live_research(c, monkeypatch):
     monkeypatch.setattr(br, "_outline", lambda u: {"url": u, "title": "Top guide", "words": 2100, "headings": ["H2: What is FOB?"]})
     ident = {"name": "Acme", "domain": "acme.ai", "services": "Tiles", "country": "India"}
     j = c.post("/api/blog-engine/draft", headers=H, json={"question": "FOB vs CIF for tile imports?", "identity": ident, "competitors": ["rival.ai"]}).json()
-    rs, draft_prompt = j["research"], sent[-1][2]
+    rs, draft_prompt = j["research"], next(x[2] for x in sent if isinstance(x[2], str) and "TARGET QUESTION" in x[2])
     assert rs["serp"] == [{"url": "https://top.com/guide", "title": "Top guide", "words": 2100, "headings": ["H2: What is FOB?"]}]  # own page skipped
     assert rs["sources"] == ["https://iccwbo.org/incoterms"] and "web search (claude)" in rs["via"]  # competitor + own dropped
     assert ("serp", "IN", 2356) in sent and any(x[0] == "claude" and x[1].get("web_search") for x in sent)
@@ -203,7 +203,7 @@ def test_master_prompt_and_blog_images(c, monkeypatch, tmp_path):
                country="India", language="English", words=900)
     p = br.engine_prompt(fmt, "Write for {name} in {country}. Keep {this} as-is.")
     assert "Write for Acme in India. Keep {this} as-is." in p and "STEP 1: PLAN" not in p and '"markdown"' in p and "TARGET QUESTION: What is FOB?" in p
-    assert "STEP 1: PLAN" in br.engine_prompt(fmt) and br.engine_prompt(fmt) == br.ENGINE_PROMPT.format(**fmt)
+    assert "STEP 1: PLAN" in br.engine_prompt(fmt) and br.engine_prompt(fmt) == br.ENGINE_PROMPT.format(**fmt, min_score=95)
 
     # images: exact size, under the cap, served publicly, accepted as a hosted-post cover
     from PIL import Image
@@ -222,3 +222,25 @@ def test_master_prompt_and_blog_images(c, monkeypatch, tmp_path):
     assert got.status_code == 200 and got.headers["content-type"] == "image/jpeg" and got.content[:2] == b"\xff\xd8"
     assert c.get("/b/_img/../keys.json").status_code == 404 and c.get("/b/_img/0123456789abcdef0123.webp").status_code == 404
     assert br._cover_ok(r["url"]) == r["url"] and br._cover_ok("/b/_img/x.webp") == "" and br._cover_ok("http://x/a.jpg") == ""
+
+
+def test_revises_draft_to_target_seo_score(c, monkeypatch):
+    fmt = dict(serp="[]", research="", sources="[]", name="Acme", domain="acme.ai", question="q", related="[]", keyword="k", keywords="[]",
+               posts="[]", rules="", facts="{}", pages="[]", cited="[]", audience="a", country="India", language="English", words=900)
+    assert "must score 95/100" in br.engine_prompt(fmt) and "must score 100/100" in br.engine_prompt(fmt | {"min_score": 100}, "My own prompt")
+
+    good, bad = {"title": "t", "markdown": "good"}, {"title": "t", "markdown": "bad"}
+    gate = lambda d: [{"check": f"c{i}", "ok": d["markdown"] == "good" or i < 15, "detail": "", "level": "warn"} for i in range(20)]  # noqa: E731
+    asked = []
+    monkeypatch.setattr(g, "llm_complete", lambda k, p, m, model=None, **kw: asked.append(m) or {"text": json.dumps(good)})
+    msgs = [{"role": "system", "content": "s"}, {"role": "user", "content": "u"}]
+    d, checks, rounds = br.improve({}, "claude", None, msgs, br._clean_draft(bad), gate, 95, ["https://acme.ai/x"])
+    assert d["markdown"] == "good" and br.seo_score(checks) == 100 and rounds == 1
+    assert asked[0][-2]["role"] == "assistant" and "- c15" in asked[0][-1]["content"] and "https://acme.ai/x" in asked[0][-1]["content"]
+    monkeypatch.setattr(g, "llm_complete", lambda *a, **kw: {"text": json.dumps(bad)})  # a revision that does not help: keep the best, stop after 2
+    d, checks, rounds = br.improve({}, "claude", None, msgs, br._clean_draft(bad), gate, 95, [])
+    assert d["markdown"] == "bad" and br.seo_score(checks) == 75 and rounds == 2
+
+    monkeypatch.setattr(server, "env_keys", lambda: dict(KEYS, ANTHROPIC_KEY="k"))
+    j = c.post("/api/blog-engine/fix", headers=H, json={"draft": bad, "identity": {"name": "Acme", "domain": "acme.ai"}, "min_score": 100}).json()
+    assert j["target"] == 100 and j["revisions"] == 2 and "checks" in j

@@ -853,7 +853,10 @@ Confirm that the focus keyword appears in title, meta_title, meta_description, s
 character counts are in range; that there are 3+ question headings, a FAQ, 3+ distinct internal links and no competitor links;
 and that every company fact is in COMPANY FACTS or SITE PAGES and there are no hype words. Fix anything that fails, then answer."""
 
-ENGINE_RETURN = """Return JSON only: {{"title":"45-65 characters, starts with or contains the focus keyword","slug":"focus-keyword-as-slug",
+ENGINE_RETURN = """SEO SCORE: the article is scored by automated checks (the on-page SEO items, links, FAQ, readability, length and
+truth checks above). It must score {min_score}/100 or higher, so every check must pass.
+
+Return JSON only: {{"title":"45-65 characters, starts with or contains the focus keyword","slug":"focus-keyword-as-slug",
 "meta_title":"30-60 characters","meta_description":"120-155 characters","excerpt":"max 200 characters","primary_keyword":"the focus
 keyword, exactly as used","tags":["3 to 6 secondary keywords"],"markdown":"the article body","faq":[{{"q":"","a":""}}]}}"""
 
@@ -864,12 +867,45 @@ MASTER_VARS = ("name", "domain", "country", "question", "keyword", "words", "aud
 def engine_prompt(fmt: dict, master: str = "") -> str:
     """Brief + writing instructions + JSON contract. A master prompt is used as-is except for {variable} tokens,
     so braces in the client's own text are safe."""
+    fmt = {"min_score": 95, **fmt}
     if not master.strip():
         return ENGINE_PROMPT.format(**fmt)
     for v in MASTER_VARS:
         master = master.replace("{" + v + "}", str(fmt[v]))
     return (f"{ENGINE_BRIEF.format(**fmt)}\n\n=== MASTER PROMPT: the client's own writing instructions. Follow them exactly; "
-            f"only the truth rules in the system message override them ===\n{master.strip()}\n\n{ENGINE_RETURN.format()}")
+            f"only the truth rules in the system message override them ===\n{master.strip()}\n\n{ENGINE_RETURN.format(**fmt)}")
+
+
+REVISE_PROMPT = """Your article scored {score}/100 on the SEO and quality checks. The target is {target}/100 or higher.
+Fix every failed check below. Keep everything that already passes: facts, links, structure and voice.
+Never invent a fact, number, URL or link to remove a failure; a [placeholder] that needs the client's own facts may stay.
+Internal links may only use these exact URLs: {pages}
+
+FAILED CHECKS:
+{failed}
+
+Return the complete article again as the same JSON object, nothing else."""
+
+
+def improve(k: dict, provider: str, model: str | None, msgs: list[dict], d: dict, gate, target: int, pages: list[str], rounds: int = 2) -> tuple[dict, list[dict], int]:
+    """Ask the model to fix failed checks until the draft reaches the target score. Keeps the best-scoring version."""
+    import onboard_routes
+
+    best = (d, gate(d)); used = 0
+    while seo_score(best[1]) < target and used < rounds:
+        used += 1
+        failed = "\n".join(f"- {c['check']}" + (f" ({c['detail']})" if c["detail"] else "") for c in best[1] if not c["ok"])
+        ask = msgs + [{"role": "assistant", "content": json.dumps(best[0], ensure_ascii=False)},
+                      {"role": "user", "content": REVISE_PROMPT.format(score=seo_score(best[1]), target=target, failed=failed, pages=json.dumps(pages))}]
+        try:
+            out = g.llm_complete(k, provider, ask, model, max_tokens=8000, task="blog_revise")
+            nd = _clean_draft(onboard_routes.parse_json(out["text"]))
+        except Exception as e:  # noqa: BLE001 - a failed revision keeps the draft we have
+            g.log.info("blog revise failed: %s", e)
+            break
+        if nd["markdown"] and seo_score(c := gate(nd)) > seo_score(best[1]):
+            best = (nd, c)
+    return best[0], best[1], used
 
 _PLACEHOLDER = re.compile(r"\[(?![^\]]*\]\()[^\]\n]{2,80}\]")
 _HYPE = re.compile(r"\b(the best|best-in-class|leading|no\.?\s?1|number one|#1|top-rated|world-class)\b", re.I)
@@ -1055,13 +1091,39 @@ def engine_draft(req: Request, body: dict = Body(...)):
                cited=js(body.get("cited"), 8), audience=ident.get("audience") or "business decision-makers",
                country=ident.get("country") or ident.get("locations") or "", language=body.get("language") or "English", words=words)
     master = str(body.get("master_prompt") or "")[:20_000]
+    target = max(50, min(int(body.get("min_score") or 95), 100))
+    fmt["min_score"] = target
     prompt = engine_prompt(fmt, master)
     provider, model = onboard_routes.pick_llm(k, body.get("model"))
-    out = g.llm_complete(k, provider, [{"role": "system", "content": ENGINE_SYSTEM}, {"role": "user", "content": prompt}], model, max_tokens=8000, task="blog_draft")
+    msgs = [{"role": "system", "content": ENGINE_SYSTEM}, {"role": "user", "content": prompt}]
+    out = g.llm_complete(k, provider, msgs, model, max_tokens=8000, task="blog_draft")
     d = _clean_draft(onboard_routes.parse_json(out["text"]))
-    checks = quality_gate(d, domain, [p["url"] for p in pages], comps, words, name, rs["sources"])
-    return {"draft": d, "checks": checks, "score": seo_score(checks), "words_target": words, "research": rs,
+    gate = lambda x: quality_gate(x, domain, [p["url"] for p in pages], comps, words, name, rs["sources"])  # noqa: E731
+    d, checks, rounds = improve(k, provider, model, msgs, d, gate, target, [p["url"] for p in pages])
+    return {"draft": d, "checks": checks, "score": seo_score(checks), "target": target, "revisions": rounds, "words_target": words, "research": rs,
             "provider": out["provider"], "model": out["model"], "at": g._now(), "prompt": "master" if master.strip() else "built-in"}
+
+
+@router.post("/api/blog-engine/fix")
+def engine_fix(req: Request, body: dict = Body(...)):
+    """Raise an edited draft to the target SEO score: the model fixes only the failed checks."""
+    import onboard_routes
+
+    ident = body.get("identity") or {}
+    domain, name = _host(str(ident.get("domain") or "")), str(ident.get("name") or "")
+    pages = [str(u.get("url") if isinstance(u, dict) else u) for u in body.get("pages") or []][:60]
+    sources = body.get("sources") if isinstance(body.get("sources"), list) else None
+    comps, words = [_host(c) for c in body.get("competitors") or []], int(body.get("words") or 1400)
+    target = max(50, min(int(body.get("min_score") or 95), 100))
+    gate = lambda x: quality_gate(x, domain, pages, comps, words, name, sources)  # noqa: E731
+    k = srv.keys_for(req)
+    provider, model = onboard_routes.pick_llm(k, body.get("model"))
+    brief = (f"You edit a blog article for {name} ({domain}) about: {body.get('question') or ''}. Length about {words} words. "
+             f"Focus keyword: {body.get('keyword') or 'keep the one in primary_keyword'}. Internal links only to: {json.dumps(pages)}. "
+             f"External links only to: {json.dumps(sources or [])}.")
+    d, checks, rounds = improve(k, provider, model, [{"role": "system", "content": ENGINE_SYSTEM}, {"role": "user", "content": brief}],
+                                _clean_draft(body.get("draft") or {}), gate, target, pages)
+    return {"draft": d, "checks": checks, "score": seo_score(checks), "target": target, "revisions": rounds}
 
 
 @router.get("/api/blog-engine/defaults")
