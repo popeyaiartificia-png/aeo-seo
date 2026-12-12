@@ -798,7 +798,12 @@ def create_change(key: str, kind: str, title: str, edits: list | None = None, ve
           "branch": f"papermark/{cid.lower()}", "base_sha": base_sha, "state": "queued", "t_state": _clock(), "created_at": _now_iso(),
           "log": [{"at": _now_iso(), "state": "queued", "msg": f"Prepared {len(files)} file change(s) against {base_sha[:7]}"}], "v": 0}
     with g._ws(key) as ws:
-        _sr(ws)["changes"][cid] = ch
+        changes = _sr(ws)["changes"]
+        changes[cid] = ch
+        # ponytail: file contents live in the workspace row; keep the newest 200 finished changes (merges stay in the audit log)
+        done = sorted((c for c in changes.values() if c["state"] not in ACTIVE), key=lambda c: c["created_at"])
+        for c in done[:-200]:
+            del changes[c["id"]]
     return advance(key, cid) or ch  # opens the PR now, so the caller gets its link
 
 

@@ -57,8 +57,11 @@ html[data-skin] .navi.on svg,html[data-skin] .navi.on .gi{color:#4F46E5}
 #view .card h2 svg,#view .card h3 svg,#view .card>b svg,#view .card>.row>b svg{color:var(--pm-indigo)}
 #view details.card>summary{cursor:pointer;font-weight:650}
 #view .grid:not([style*="align-items"]){align-items:stretch}
-#view .grid.g4{grid-template-columns:repeat(4,minmax(0,1fr))}
-@media(max-width:900px){#view .grid.g4{grid-template-columns:repeat(2,minmax(0,1fr))}}
+/* g4 stat grids: fill the row when short, never leave a lone orphan when long */
+#view .grid.g4:has(>:nth-child(5)){grid-template-columns:repeat(4,minmax(0,1fr))}
+#view .grid.g4:has(>:nth-child(5):last-child){grid-template-columns:repeat(5,minmax(0,1fr))}
+#view .grid.g4:has(>:nth-child(6):last-child),#view .grid.g4:has(>:nth-child(9):last-child){grid-template-columns:repeat(3,minmax(0,1fr))}
+@media(max-width:900px){#view .grid.g4{grid-template-columns:repeat(2,minmax(0,1fr))!important}}
 
 /* blog studio stage counters: separate coloured tiles, no underline rail */
 #view .bs-rail{gap:10px;border:0;background:none;overflow:visible}
@@ -158,3 +161,13 @@ html[data-theme="dark"] #view .btn.ai{color:#C4B5FD} html[data-theme="dark"] #vi
 html[data-theme="dark"] #view .pill{color:color-mix(in srgb,var(--tone) 70%,#fff)}
 html[data-theme="dark"] #view .kpi .v,html[data-theme="dark"] #view .ov-stat-v{color:color-mix(in srgb,var(--tone) 55%,#fff)}
 html[data-theme="dark"] #view .hd h1{background:linear-gradient(92deg,var(--ink),#C7D2FE);-webkit-background-clip:text;background-clip:text}
+
+/* ---------------------------------------------------------------- fixes found in the page-by-page pass */
+/* dashboard widgets keep their own source colours: no tile tint inside them */
+#view .dashboard-layout .kpi{background:none;border:0;box-shadow:none;overflow:visible}
+#view .dashboard-layout .kpi::after{display:none}
+/* "highlighted" cards (inline 2px accent border, accent is near-black in this skin) → indigo glow ring */
+#view .card[style*="border:2px solid var(--accent)"]{border:1px solid color-mix(in srgb,var(--pm-indigo) 45%,var(--line))!important;
+  box-shadow:0 0 0 3px rgba(99,102,241,.14),var(--pm-card-sh)}
+/* tables: wrap at word breaks, never letter by letter; wide tables scroll inside their frame */
+#view .tbl td,#view .tbl th,#view .card table td{overflow-wrap:break-word;word-break:normal}
