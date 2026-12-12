@@ -399,6 +399,10 @@ app.include_router(accounts.router)  # per-person logins, client scoping, invite
 import free_audit_routes  # noqa: E402  public pre-purchase health check at /audit
 
 app.include_router(free_audit_routes.router)
+import site_repo  # noqa: E402  client website repo + host: changes ship through their CI/CD, verified, auto-rollback
+
+site_repo.srv = sys.modules[__name__]
+app.include_router(site_repo.router)
 
 # ---------------- Connect Google (Search Console + GA4) with one click ----------------
 # The client signs in with Google; we keep a read-only refresh token per project and pick the property matching the site.
@@ -490,7 +494,7 @@ def google_disconnect(req: Request):
     if rt:
         fg._revoke(rt)
     return {"ok": True}
-ASSETS = ("xlsx.full.min.js", "fonts.css", "aeo_toolkit.js", "sve_features.js", "vantage_ui.js", "before_audit.js", "onboard_ai.js", "persist.js", "start.js", "growth_backend.js", "rank_ui.js", "blog_ui.js", "portal.js", "portal.css", "theme.css", "atelier.css", "icons.js", "topbar.js", "merge.js")
+ASSETS = ("xlsx.full.min.js", "fonts.css", "aeo_toolkit.js", "sve_features.js", "vantage_ui.js", "before_audit.js", "onboard_ai.js", "persist.js", "start.js", "growth_backend.js", "rank_ui.js", "blog_ui.js", "blog_studio.js", "portal.js", "portal.css", "premium.css", "theme.css", "atelier.css", "icons.js", "topbar.js", "site_repo.js", "merge.js")
 PUBLIC_PATHS = {"/audit", "/directory", "/healthz", "/manifest.webmanifest", "/sw.js"} | {"/" + a for a in ASSETS}
 PUBLIC_PREFIXES = ("/b/", "/r/", "/live/", "/embed/", "/free-audit/", "/api/free-audit", "/invite/")  # blogs, token links, free audit, set-password
 APP_PASSWORD = os.getenv("APP_PASSWORD") or env_keys().get("APP_PASSWORD", "")
@@ -568,6 +572,7 @@ def asset(name: str):
 if __name__ == "__main__":
     import uvicorn
     growth_routes.start_scheduler()  # recurring audits, AI collection, reports and alerts (PAPERMARK_SCHEDULER=0 disables)
+    site_repo.start()  # advances repo changes: checks -> merge -> deploy -> verify -> rollback
     host, port = os.getenv("HOST", "127.0.0.1"), int(os.getenv("PORT", "8787"))
     if host not in ("127.0.0.1", "localhost") and not accounts.enabled(APP_PASSWORD):
         raise SystemExit("Set APP_PASSWORD before serving on a public address: without it anyone can read and change all data")

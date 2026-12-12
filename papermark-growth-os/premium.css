@@ -1,0 +1,160 @@
+/* Papermark · premium layer. Loaded last; one look for every page.
+   Rules: no top/left "rail" boxes — colour lives in tinted fills, full soft borders and icon chips.
+   Scoped under #view (id specificity beats the older class rules without !important). */
+
+:root{
+  --pm-indigo:#6366F1; --pm-violet:#8B5CF6; --pm-sky:#0EA5E9; --pm-emerald:#10B981;
+  --pm-amber:#F59E0B; --pm-rose:#F43F5E; --pm-teal:#14B8A6; --pm-fuchsia:#D946EF;
+  --pm-grad:linear-gradient(135deg,#4F46E5 0%,#7C3AED 55%,#C026D3 110%);
+  --pm-ring:0 0 0 4px rgba(99,102,241,.16);
+  --pm-card-sh:0 1px 2px rgba(16,24,40,.04),0 12px 32px -20px rgba(49,46,129,.28);
+  --pm-r:18px;
+}
+
+/* ---------------------------------------------------------------- canvas */
+html[data-skin] body{
+  background:
+    radial-gradient(900px 420px at 92% -8%,rgba(139,92,246,.10),transparent 62%),
+    radial-gradient(760px 380px at 18% -10%,rgba(14,165,233,.08),transparent 60%),
+    var(--bg);
+  background-attachment:fixed;
+}
+html[data-skin] .app,html[data-skin] .main{background:transparent}
+
+/* ---------------------------------------------------------------- sidebar active item: tinted pill, no rail */
+html[data-skin] .navi.on,html[data-skin] .gq-sec-b .navi.on{
+  background:linear-gradient(90deg,rgba(99,102,241,.14),rgba(139,92,246,.06))!important;color:#3730A3!important;font-weight:650;box-shadow:inset 0 0 0 1px rgba(99,102,241,.14)!important}
+html[data-skin] .navi.on::before,html[data-skin] .gq-sec-b .navi.on::before{display:none!important}
+html[data-skin] .navi.on svg,html[data-skin] .navi.on .gi{color:#4F46E5}
+
+/* ---------------------------------------------------------------- page frame + header */
+#view.wrap{display:flex;flex-direction:column;gap:18px}
+#view.wrap>*{margin-top:0!important;margin-bottom:0!important}
+#view .hd{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap;padding:4px 0 2px}
+#view .hd h1,#view .av-head h1,#view .bs h1,#view .ov h1,html[data-skin] #view .hd.insight-page h1{
+  font:700 30px/1.12 var(--f-display);letter-spacing:-.028em;
+  background:linear-gradient(92deg,var(--ink) 0%,var(--ink) 45%,#4338CA 100%);-webkit-background-clip:text;background-clip:text;color:transparent}
+#view .hd .muted,#view .hd>div>p{margin-top:6px;color:var(--ink2);font-size:14px;max-width:78ch}
+
+/* ---------------------------------------------------------------- module tabs: one segmented tray */
+#view .tabs.merge-tabs{display:flex;width:fit-content;max-width:100%;flex-wrap:wrap;gap:4px;padding:5px;border-radius:14px;
+  background:color-mix(in srgb,var(--panel) 86%,transparent);border:1px solid var(--line);box-shadow:0 1px 2px rgba(16,24,40,.04),0 8px 24px -18px rgba(49,46,129,.35);backdrop-filter:blur(8px)}
+#view .tabs.merge-tabs .tab{border:0;background:transparent;color:var(--ink2);border-radius:10px;padding:8px 14px;font-weight:600;font-size:13px;box-shadow:none;transition:background .15s,color .15s}
+#view .tabs.merge-tabs .tab:hover{background:color-mix(in srgb,var(--pm-indigo) 8%,transparent);color:var(--ink)}
+#view .tabs.merge-tabs .tab.on{background:var(--pm-grad);color:#fff;box-shadow:0 6px 16px -8px rgba(99,102,241,.75)}
+
+/* in-page sub tabs and filters: soft chips */
+#view .tabs:not(.merge-tabs){gap:6px;flex-wrap:wrap}
+#view .tabs:not(.merge-tabs) .tab,#view .tab:not(.merge-tabs .tab){border:1px solid var(--line);background:var(--panel);color:var(--ink2);border-radius:999px;padding:6px 13px;font-weight:600;font-size:12.5px;box-shadow:0 1px 1px rgba(16,24,40,.03)}
+#view .tabs:not(.merge-tabs) .tab:hover,#view .tab:not(.merge-tabs .tab):hover{border-color:color-mix(in srgb,var(--pm-indigo) 35%,var(--line));color:var(--ink)}
+#view .tabs:not(.merge-tabs) .tab.on,#view .tab.on:not(.merge-tabs .tab){background:color-mix(in srgb,var(--pm-indigo) 12%,var(--panel));border-color:color-mix(in srgb,var(--pm-indigo) 40%,var(--line));color:#3730A3}
+
+/* ---------------------------------------------------------------- cards */
+#view .card{border-radius:var(--pm-r);border:1px solid color-mix(in srgb,var(--pm-indigo) 7%,var(--line));
+  background:linear-gradient(180deg,color-mix(in srgb,var(--pm-indigo) 2.5%,var(--panel)) 0,var(--panel) 140px);box-shadow:var(--pm-card-sh)}
+#view .card .card,#view .card.flat{background:var(--panel);box-shadow:0 1px 2px rgba(16,24,40,.04);border-radius:14px}
+#view .card h2,#view .card h3{font-weight:650;letter-spacing:-.012em}
+#view .card h2 svg,#view .card h3 svg,#view .card>b svg,#view .card>.row>b svg{color:var(--pm-indigo)}
+#view details.card>summary{cursor:pointer;font-weight:650}
+#view .grid:not([style*="align-items"]){align-items:stretch}
+#view .grid.g4{grid-template-columns:repeat(4,minmax(0,1fr))}
+@media(max-width:900px){#view .grid.g4{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* blog studio stage counters: separate coloured tiles, no underline rail */
+#view .bs-rail{gap:10px;border:0;background:none;overflow:visible}
+#view .bs-rail button{--tone:var(--pm-indigo);border:1px solid color-mix(in srgb,var(--tone) 22%,var(--line))!important;border-radius:14px;
+  background:linear-gradient(150deg,color-mix(in srgb,var(--tone) 11%,var(--panel)),color-mix(in srgb,var(--tone) 2%,var(--panel)));color:color-mix(in srgb,var(--tone) 50%,var(--ink2))}
+#view .bs-rail button b{color:color-mix(in srgb,var(--tone) 62%,var(--ink))}
+#view .bs-rail button:nth-child(2){--tone:var(--pm-sky)} #view .bs-rail button:nth-child(3){--tone:var(--pm-amber)} #view .bs-rail button:nth-child(4){--tone:var(--pm-teal)}
+#view .bs-rail button:nth-child(5){--tone:var(--pm-violet)} #view .bs-rail button:nth-child(6){--tone:var(--pm-emerald)}
+#view .bs-rail button.on{box-shadow:0 0 0 2px color-mix(in srgb,var(--tone) 55%,transparent),0 12px 26px -18px var(--tone)}
+#view .bs-rail button.on:after{display:none}
+
+/* ---------------------------------------------------------------- stat tiles: colour per tile */
+#view .kpi,#view .grid.g4>.card,#view .fast-strip>.card,#view .ov-stat{
+  --tone:var(--pm-indigo);position:relative;overflow:hidden;
+  background:linear-gradient(150deg,color-mix(in srgb,var(--tone) 13%,var(--panel)) 0%,color-mix(in srgb,var(--tone) 3%,var(--panel)) 70%);
+  border:1px solid color-mix(in srgb,var(--tone) 24%,var(--line));box-shadow:0 1px 2px rgba(16,24,40,.04),0 14px 30px -22px color-mix(in srgb,var(--tone) 80%,transparent)}
+#view .kpi::after,#view .grid.g4>.card::after,#view .fast-strip>.card::after{content:"";position:absolute;right:-28px;top:-28px;width:96px;height:96px;border-radius:50%;
+  background:radial-gradient(circle,color-mix(in srgb,var(--tone) 26%,transparent),transparent 70%);pointer-events:none}
+#view :is(.grid,.row,.ov-stats)>:is(.kpi,.card,.ov-stat):nth-child(6n+1){--tone:var(--pm-indigo)}
+#view :is(.grid,.row,.ov-stats)>:is(.kpi,.card,.ov-stat):nth-child(6n+2){--tone:var(--pm-emerald)}
+#view :is(.grid,.row,.ov-stats)>:is(.kpi,.card,.ov-stat):nth-child(6n+3){--tone:var(--pm-amber)}
+#view :is(.grid,.row,.ov-stats)>:is(.kpi,.card,.ov-stat):nth-child(6n+4){--tone:var(--pm-sky)}
+#view :is(.grid,.row,.ov-stats)>:is(.kpi,.card,.ov-stat):nth-child(6n+5){--tone:var(--pm-rose)}
+#view :is(.grid,.row,.ov-stats)>:is(.kpi,.card,.ov-stat):nth-child(6n+6){--tone:var(--pm-violet)}
+#view .fast-strip>.card:nth-child(1){--tone:var(--pm-violet)}
+#view .fast-strip>.card:nth-child(2){--tone:var(--pm-amber)}
+#view .fast-strip>.card:nth-child(3){--tone:var(--pm-emerald)}
+#view .kpi .l,#view .ov-stat-l{font-size:11px;font-weight:650;letter-spacing:.06em;text-transform:uppercase;color:color-mix(in srgb,var(--tone) 55%,var(--ink2))}
+#view .kpi .v,#view .ov-stat-v{color:color-mix(in srgb,var(--tone) 62%,var(--ink));font-weight:700;letter-spacing:-.03em}
+#view .fast-strip>.card b{color:color-mix(in srgb,var(--tone) 55%,var(--ink))}
+#view .fast-strip>.card span{color:color-mix(in srgb,var(--tone) 70%,var(--ink));font-weight:700}
+#view .ov-stats{gap:12px;background:none;border:0;box-shadow:none;padding:0}
+#view .ov-stat{border-radius:16px}
+#view .ov-stat+.ov-stat{border-left:1px solid color-mix(in srgb,var(--tone) 24%,var(--line))}
+
+/* overview feature cards: tinted fill + full border (was a top rail) */
+#view .ov-feat{box-shadow:var(--pm-card-sh)!important;border:1px solid color-mix(in srgb,var(--tone,var(--pm-indigo)) 26%,var(--line));border-radius:16px;
+  background:linear-gradient(160deg,color-mix(in srgb,var(--tone,var(--pm-indigo)) 12%,var(--panel)) 0%,var(--panel) 75%)}
+#view .ov-feat-ic{width:34px;height:34px;border-radius:10px;color:#fff;background:linear-gradient(135deg,var(--tone,var(--pm-indigo)),color-mix(in srgb,var(--tone,var(--pm-indigo)) 60%,#000));box-shadow:0 6px 14px -6px var(--tone,var(--pm-indigo))}
+#view .ov-feat-v{color:color-mix(in srgb,var(--tone,var(--pm-indigo)) 60%,var(--ink))}
+#view .ov-panel{border-radius:var(--pm-r);box-shadow:var(--pm-card-sh)}
+
+/* AI-made content marker: full tinted frame, no left rail */
+[data-ai]{box-shadow:none!important;border:1px solid color-mix(in srgb,var(--ai) 30%,transparent)!important;border-radius:12px}
+[data-ai="low"],[data-ai="none"]{border-color:color-mix(in srgb,var(--warn) 35%,transparent)!important;background:color-mix(in srgb,var(--warnSoft) 60%,transparent)!important}
+
+/* ---------------------------------------------------------------- AI composer + automation box + notes */
+#view .panel-chat{border:1px solid transparent;
+  background:linear-gradient(var(--panel),var(--panel)) padding-box,linear-gradient(120deg,rgba(99,102,241,.55),rgba(168,85,247,.45),rgba(236,72,153,.35)) border-box;
+  box-shadow:0 14px 34px -22px rgba(124,58,237,.45)}
+#view .cmd{border-radius:var(--pm-r);border:1px solid color-mix(in srgb,var(--pm-violet) 22%,var(--line));
+  background:linear-gradient(150deg,color-mix(in srgb,var(--pm-violet) 8%,var(--panel)),color-mix(in srgb,var(--pm-sky) 4%,var(--panel)));box-shadow:var(--pm-card-sh)}
+#view .cmd textarea{background:color-mix(in srgb,var(--panel) 80%,transparent)}
+#view .note{border-radius:14px;border:1px solid color-mix(in srgb,var(--pm-sky) 28%,var(--line));background:linear-gradient(120deg,color-mix(in srgb,var(--pm-sky) 9%,var(--panel)),color-mix(in srgb,var(--pm-sky) 2%,var(--panel)));padding:12px 16px}
+
+/* ---------------------------------------------------------------- buttons */
+#view .btn{border-radius:10px;transition:background .15s,border-color .15s,box-shadow .15s,transform .15s}
+#view .btn:not(.pri):not(.ghost):not(.ai):not(.ok):not(.bad):not(.acc):hover{border-color:color-mix(in srgb,var(--pm-indigo) 40%,var(--line));background:color-mix(in srgb,var(--pm-indigo) 5%,var(--panel))}
+html[data-skin] .btn.pri{background:var(--pm-grad);border:1px solid transparent;color:#fff;box-shadow:0 8px 18px -10px rgba(99,102,241,.85)}
+html[data-skin] .btn.pri:hover{filter:brightness(1.07);transform:translateY(-1px)}
+html[data-skin] .btn.pri:disabled,html[data-skin] .btn.pri[disabled]{filter:saturate(.35) opacity(.6);transform:none;box-shadow:none}
+#view .btn.ai{background:color-mix(in srgb,var(--pm-violet) 11%,var(--panel));border:1px solid color-mix(in srgb,var(--pm-violet) 30%,var(--line));color:#6D28D9}
+#view .btn.acc{background:color-mix(in srgb,var(--pm-indigo) 11%,var(--panel));border:1px solid color-mix(in srgb,var(--pm-indigo) 30%,var(--line));color:#4338CA}
+#view .btn.ok{background:color-mix(in srgb,var(--pm-emerald) 12%,var(--panel));border:1px solid color-mix(in srgb,var(--pm-emerald) 32%,var(--line));color:#047857}
+#view .btn.bad{color:#BE123C}
+#view .btn.bad:hover{background:color-mix(in srgb,var(--pm-rose) 8%,var(--panel))}
+
+/* ---------------------------------------------------------------- pills */
+#view .pill{--tone:#64748B;display:inline-flex;align-items:center;gap:5px;border-radius:999px;padding:3px 10px;font-weight:600;font-size:11.5px;
+  background:color-mix(in srgb,var(--tone) 12%,var(--panel));color:color-mix(in srgb,var(--tone) 78%,var(--ink));border:1px solid color-mix(in srgb,var(--tone) 22%,transparent)}
+#view .pill.ok{--tone:var(--pm-emerald)} #view .pill.warn,#view .pill.p2{--tone:var(--pm-amber)} #view .pill.bad,#view .pill.p0{--tone:var(--pm-rose)}
+#view .pill.p1{--tone:#F97316} #view .pill.acc{--tone:var(--pm-indigo)} #view .pill.ai{--tone:var(--pm-violet)} #view .pill.p3{--tone:#64748B}
+
+/* ---------------------------------------------------------------- tables */
+#view .tbl{border-radius:14px;border:1px solid var(--line);overflow:auto;background:var(--panel);box-shadow:0 1px 2px rgba(16,24,40,.04)}
+#view .tbl th{background:linear-gradient(180deg,color-mix(in srgb,var(--pm-indigo) 7%,var(--panel)),color-mix(in srgb,var(--pm-indigo) 4%,var(--panel)));
+  color:color-mix(in srgb,var(--pm-indigo) 45%,var(--ink2));font-size:11px;font-weight:650;letter-spacing:.05em;text-transform:uppercase}
+#view .tbl tbody tr:hover td{background:color-mix(in srgb,var(--pm-indigo) 3.5%,var(--panel))}
+#view .tbl td.num,#view .tbl th.num{font-variant-numeric:tabular-nums}
+
+/* ---------------------------------------------------------------- form fields */
+#view input:not([type=checkbox]):not([type=radio]):not([type=range]),#view select,#view textarea{border-radius:10px;border-color:var(--line);transition:border-color .15s,box-shadow .15s}
+#view input:focus,#view select:focus,#view textarea:focus{outline:none;border-color:color-mix(in srgb,var(--pm-indigo) 60%,var(--line));box-shadow:var(--pm-ring)}
+#view input[type=checkbox],#view input[type=radio]{accent-color:var(--pm-indigo)}
+#view label.f{font-weight:600;color:var(--ink2)}
+
+/* ---------------------------------------------------------------- AI visibility + blog studio headers line up with the rest */
+#view .av-nav{display:flex;width:fit-content;max-width:100%;flex-wrap:wrap;gap:4px;padding:5px;border-radius:14px;border:1px solid var(--line);background:var(--panel);box-shadow:0 1px 2px rgba(16,24,40,.04)}
+#view .av-nav button,#view .av-nav a{border:0!important;border-radius:10px;padding:7px 13px;box-shadow:none!important}
+#view .av-nav [aria-selected=true],#view .av-nav .on,#view .av-nav [aria-current]{background:color-mix(in srgb,var(--pm-indigo) 12%,var(--panel))!important;color:#3730A3!important}
+#view .av-card{border-radius:var(--pm-r);box-shadow:var(--pm-card-sh)}
+
+/* ---------------------------------------------------------------- dark theme: keep text legible on tints */
+html[data-theme="dark"] #view .tabs:not(.merge-tabs) .tab.on,html[data-theme="dark"] #view .av-nav .on,
+html[data-theme="dark"] .navi.on{color:#C7D2FE!important}
+html[data-theme="dark"] #view .btn.ai{color:#C4B5FD} html[data-theme="dark"] #view .btn.acc{color:#C7D2FE} html[data-theme="dark"] #view .btn.ok{color:#6EE7B7}
+html[data-theme="dark"] #view .pill{color:color-mix(in srgb,var(--tone) 70%,#fff)}
+html[data-theme="dark"] #view .kpi .v,html[data-theme="dark"] #view .ov-stat-v{color:color-mix(in srgb,var(--tone) 55%,#fff)}
+html[data-theme="dark"] #view .hd h1{background:linear-gradient(92deg,var(--ink),#C7D2FE);-webkit-background-clip:text;background-clip:text}

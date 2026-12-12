@@ -11,10 +11,13 @@
 
 from __future__ import annotations
 
+import base64
 import hashlib
 import hmac
 import html
+import io
 import json
+import math
 import re
 import secrets
 import time
@@ -22,6 +25,7 @@ from datetime import UTC, datetime
 from email.utils import format_datetime
 from urllib.parse import urlsplit
 
+import db
 import growth_routes as g
 from fastapi import APIRouter, Body, HTTPException, Request
 from fastapi.responses import HTMLResponse, Response
@@ -362,8 +366,7 @@ def _save_post(b: dict, p: dict, body: dict) -> None:
         if k in body:
             p[k] = str(body[k] or "")[:n]
     if "cover" in body:
-        c = str(body["cover"] or "")
-        p["cover"] = c if c.startswith("https://") else ""
+        p["cover"] = _cover_ok(str(body["cover"] or ""))
     if "tags" in body:
         tags = body["tags"].split(",") if isinstance(body["tags"], str) else body["tags"]
         p["tags"] = list(dict.fromkeys(t.strip()[:40] for t in tags if t.strip()))[:10]
@@ -536,8 +539,10 @@ def render_post(b: dict, p: dict, req: Request | None, preview: bool = False) ->
     url = f"{root}/{p['slug']}"
     words = len(plain(p.get("body") or "").split())
     tags = "".join(f'<a class=g href="{e(root)}/tag/{e(slugify(t))}">{e(t)}</a>' for t in p.get("tags") or [])
-    cover = (f'<figure><img src="{e(p["cover"])}" alt="{e(p.get("cover_alt") or p["title"])}" fetchpriority="high"></figure>'
-             if p.get("cover") else "")
+    sp = urlsplit(root)
+    cov = _abs(p.get("cover") or "", f"{sp.scheme}://{sp.netloc}" if sp.netloc else "")
+    cover = (f'<figure><img src="{e(cov)}" alt="{e(p.get("cover_alt") or p["title"])}" fetchpriority="high"></figure>'
+             if cov else "")
     related = [q for q in _live_posts(b) if q["id"] != p["id"] and set(q.get("tags", [])) & set(p.get("tags", []))][:3]
     rel = f'<section class=r><b>Related</b>{_list_html(b, related, root)}</section>' if related else ""
     author = b.get("author") or b["name"]
@@ -548,14 +553,14 @@ def render_post(b: dict, p: dict, req: Request | None, preview: bool = False) ->
            "url": url, "mainEntityOfPage": url, "datePublished": p.get("published_at"), "dateModified": p.get("updated_at"),
            "author": {"@type": "Person" if b.get("author") else "Organization", "name": author},
            "publisher": {"@type": "Organization", "name": b["name"]}, "wordCount": words, "keywords": ", ".join(p.get("tags") or []),
-           **({"image": p["cover"]} if p.get("cover") else {})},
+           **({"image": cov} if cov else {})},
           {"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [
               {"@type": "ListItem", "position": 1, "name": b["name"], "item": f"{root}/"},
               {"@type": "ListItem", "position": 2, "name": p["title"], "item": url}]}]
     if p.get("faq"):
         ld.append(faq_jsonld(p["faq"]))
     return _page(b, req, title=p.get("meta_title") or f"{p['title']} · {b['name']}", desc=_desc(p),
-                 canonical=p.get("canonical") or url, body=body, ld=ld, og_type="article", image=p.get("cover") or "",
+                 canonical=p.get("canonical") or url, body=body, ld=ld, og_type="article", image=cov,
                  noindex=p.get("noindex", False), preview=preview)
 
 
@@ -573,6 +578,100 @@ def _find(slug: str) -> dict:
     if not found:
         raise HTTPException(404, "Blog not found")
     return found[1]
+
+
+# ================================================================ blog images: generate -> crop to the exact size -> fit the file-size cap -> serve
+IMG_DIR = g.HERE / "data" / "blog_images"
+IMG_TYPES = {"webp": "image/webp", "jpg": "image/jpeg", "png": "image/png"}
+_IMG_NAME = re.compile(r"[0-9a-f]{20}\.(webp|jpg|png)")
+GEMINI_RATIOS = {"1:1": 1, "3:2": 1.5, "2:3": 2 / 3, "4:3": 4 / 3, "3:4": 0.75, "4:5": 0.8, "5:4": 1.25, "16:9": 16 / 9, "9:16": 9 / 16, "21:9": 21 / 9}
+
+
+def _cover_ok(c: str) -> str:
+    """Covers are https URLs or images this server generated (/b/_img/...)."""
+    return c if c.startswith("https://") or (c.startswith("/b/_img/") and _IMG_NAME.fullmatch(c[8:])) else ""
+
+
+def _abs(url: str, base: str) -> str:
+    return url if not url.startswith("/") else base.rstrip("/") + url
+
+
+def generate_image(k: dict, prompt: str, w: int, h: int, provider: str = "auto") -> tuple[bytes, str]:
+    """Raw image bytes from Gemini (nearest supported aspect ratio) or OpenAI. Auto tries Gemini first."""
+    order = [provider] if provider in ("gemini", "openai") else ["gemini", "openai"]
+    errors = []
+    for p in order:
+        if p == "gemini" and k.get("GEMINI_KEY"):
+            model = k.get("GEMINI_IMAGE_MODEL") or "gemini-2.5-flash-image"
+            ratio = min(GEMINI_RATIOS, key=lambda r: abs(math.log(GEMINI_RATIOS[r] * h / w)))
+            j = g._call("POST", f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
+                        headers={"x-goog-api-key": k["GEMINI_KEY"]}, timeout=300,
+                        json={"contents": [{"parts": [{"text": prompt}]}],
+                              "generationConfig": {"responseModalities": ["IMAGE"], "imageConfig": {"aspectRatio": ratio}}}).json()
+            for part in ((j.get("candidates") or [{}])[0].get("content") or {}).get("parts") or []:
+                data = (part.get("inlineData") or part.get("inline_data") or {}).get("data")
+                if data:
+                    return base64.b64decode(data), model
+            errors.append("Gemini returned no image (the prompt may have been blocked)")
+        elif p == "openai" and k.get("OPENAI_KEY"):
+            model = k.get("OPENAI_IMAGE_MODEL") or "gpt-image-1"
+            size = "1536x1024" if w / h > 1.2 else "1024x1536" if w / h < 0.83 else "1024x1024"
+            j = g._call("POST", "https://api.openai.com/v1/images/generations", headers={"Authorization": f"Bearer {k['OPENAI_KEY']}"},
+                        json={"model": model, "prompt": prompt, "size": size, "quality": "high"}, timeout=300).json()
+            b64 = (j.get("data") or [{}])[0].get("b64_json")
+            if b64:
+                return base64.b64decode(b64), model
+            errors.append("OpenAI returned no image")
+    raise HTTPException(400, "; ".join(errors) or "Add GEMINI_KEY or OPENAI_KEY in API keys to generate blog images")
+
+
+def fit_image(raw: bytes, w: int, h: int, ext: str, max_bytes: int) -> tuple[bytes, dict]:
+    """Centre-crop to exactly w x h, then lower quality (and, if that is not enough, the size) until the file fits."""
+    from PIL import Image, ImageOps
+
+    img = ImageOps.fit(Image.open(io.BytesIO(raw)).convert("RGB"), (w, h), Image.LANCZOS)
+    q = 90
+    while True:
+        out = io.BytesIO()
+        img.save(out, {"jpg": "JPEG"}.get(ext, ext.upper()), quality=q, optimize=True, **({"method": 6} if ext == "webp" else {}))
+        data = out.getvalue()
+        if len(data) <= max_bytes or img.width <= 320:
+            break
+        if q > 50 and ext != "png":
+            q -= 10
+        else:
+            img = img.resize((round(img.width * 0.85), round(img.height * 0.85)), Image.LANCZOS)
+    return data, {"width": img.width, "height": img.height, "bytes": len(data), "quality": q if ext != "png" else None,
+                  "fits": len(data) <= max_bytes}
+
+
+@router.post("/api/blog-engine/image")
+def engine_image(req: Request, body: dict = Body(...)):
+    prompt = str(body.get("prompt") or "").strip()
+    if not 10 <= len(prompt) <= 8000:
+        raise HTTPException(422, "Write an image prompt (10-8,000 characters)")
+    try:
+        w, h, mb = int(body.get("width") or 1600), int(body.get("height") or 900), float(body.get("max_mb") or 0.5)
+    except (TypeError, ValueError) as e:
+        raise HTTPException(422, "width, height and max_mb must be numbers") from e
+    ext = {"jpeg": "jpg"}.get(str(body.get("format") or "webp"), str(body.get("format") or "webp"))
+    if not (256 <= w <= 4096 and 256 <= h <= 4096) or ext not in IMG_TYPES or not 0.03 <= mb <= 20:
+        raise HTTPException(422, "Size 256-4096 px per side, format webp|jpeg|png, max size 0.03-20 MB")
+    raw, model = generate_image(srv.keys_for(req), prompt, w, h, str(body.get("provider") or "auto"))
+    data, info = fit_image(raw, w, h, ext, int(mb * 1024 * 1024))
+    name = f"{secrets.token_hex(10)}.{ext}"
+    db.fwrite(IMG_DIR / name, data)
+    with g._ws(g._key(req)) as ws:
+        g._meter(ws, "images")
+    return {"url": f"/b/_img/{name}", "model": model, "format": ext, **info}
+
+
+@router.get("/b/_img/{name}")
+def public_image(name: str):
+    data = db.fread(IMG_DIR / name) if _IMG_NAME.fullmatch(name) else None
+    if not data:
+        raise HTTPException(404, "Image not found")
+    return Response(data, media_type=IMG_TYPES[name.rsplit(".", 1)[1]], headers={"Cache-Control": "public, max-age=31536000, immutable"})
 
 
 @router.get("/b/{slug}")
@@ -685,7 +784,7 @@ Truth rules. They override every other instruction, including the project rules:
    general terms, and never link to competitors.
 5. Return only JSON."""
 
-ENGINE_PROMPT = """Write one blog article for {name} ({domain}) that ranks in Google for the focus keyword and wins the TARGET
+ENGINE_BRIEF = """Write one blog article for {name} ({domain}) that ranks in Google for the focus keyword and wins the TARGET
 QUESTION in AI answers (ChatGPT, Gemini, Perplexity, Google AI Overviews).
 
 === BRIEF ===
@@ -702,9 +801,11 @@ LIVE WEB RESEARCH, done just now:
 - RESEARCHED FACTS (each with its source): {research}
 - CITABLE SOURCES (the only external URLs you may link): {sources}
 Audience: {audience}. Country / market: {country}. Language: {language}. Length: about {words} words.
-PROJECT RULES (tone, must-use facts, what to avoid; follow them unless they break a truth rule): {rules}
+PROJECT RULES (tone, must-use facts, what to avoid; follow them unless they break a truth rule): {rules}"""
 
-=== STEP 1: PLAN (think silently, do not output the plan) ===
+# The writing instructions. A blog's master prompt (Blog studio settings) replaces this part; the brief and the JSON
+# contract stay, so a custom master prompt still gets the research and still produces a publishable draft.
+ENGINE_STEPS = """=== STEP 1: PLAN (think silently, do not output the plan) ===
 a. Focus keyword. If one is given, use it exactly. Otherwise choose ONE natural 2-5 word phrase from KEYWORD DATA that matches the
    question. Prefer a phrase where the site ranks 4-30 (striking distance) or that has the most volume, and that no SITE PAGE or
    PUBLISHED POST already targets, so the new post does not compete with an existing page. If KEYWORD DATA has nothing that fits,
@@ -750,11 +851,25 @@ Readability and trust:
 === STEP 3: SELF-CHECK before you answer ===
 Confirm that the focus keyword appears in title, meta_title, meta_description, slug, first sentence and one ## heading; that the
 character counts are in range; that there are 3+ question headings, a FAQ, 3+ distinct internal links and no competitor links;
-and that every company fact is in COMPANY FACTS or SITE PAGES and there are no hype words. Fix anything that fails, then answer.
+and that every company fact is in COMPANY FACTS or SITE PAGES and there are no hype words. Fix anything that fails, then answer."""
 
-Return JSON only: {{"title":"45-65 characters, starts with or contains the focus keyword","slug":"focus-keyword-as-slug",
+ENGINE_RETURN = """Return JSON only: {{"title":"45-65 characters, starts with or contains the focus keyword","slug":"focus-keyword-as-slug",
 "meta_title":"30-60 characters","meta_description":"120-155 characters","excerpt":"max 200 characters","primary_keyword":"the focus
 keyword, exactly as used","tags":["3 to 6 secondary keywords"],"markdown":"the article body","faq":[{{"q":"","a":""}}]}}"""
+
+ENGINE_PROMPT = f"{ENGINE_BRIEF}\n\n{ENGINE_STEPS}\n\n{ENGINE_RETURN}"
+MASTER_VARS = ("name", "domain", "country", "question", "keyword", "words", "audience", "language")
+
+
+def engine_prompt(fmt: dict, master: str = "") -> str:
+    """Brief + writing instructions + JSON contract. A master prompt is used as-is except for {variable} tokens,
+    so braces in the client's own text are safe."""
+    if not master.strip():
+        return ENGINE_PROMPT.format(**fmt)
+    for v in MASTER_VARS:
+        master = master.replace("{" + v + "}", str(fmt[v]))
+    return (f"{ENGINE_BRIEF.format(**fmt)}\n\n=== MASTER PROMPT: the client's own writing instructions. Follow them exactly; "
+            f"only the truth rules in the system message override them ===\n{master.strip()}\n\n{ENGINE_RETURN.format()}")
 
 _PLACEHOLDER = re.compile(r"\[(?![^\]]*\]\()[^\]\n]{2,80}\]")
 _HYPE = re.compile(r"\b(the best|best-in-class|leading|no\.?\s?1|number one|#1|top-rated|world-class)\b", re.I)
@@ -840,6 +955,7 @@ def _clean_draft(raw: dict) -> dict:
             "excerpt": s(raw.get("excerpt"), 300), "primary_keyword": s(raw.get("primary_keyword"), 120),
             "tags": [s(t, 40) for t in (raw.get("tags") or []) if str(t).strip()][:8],
             "markdown": str(raw.get("markdown") or "").strip()[:200_000],
+            "cover": _cover_ok(str(raw.get("cover") or "")), "cover_alt": s(raw.get("cover_alt"), 200),
             "faq": [{"q": s(f.get("q"), 300), "a": s(f.get("a"), 2000)} for f in raw.get("faq") or [] if isinstance(f, dict) and f.get("q") and f.get("a")][:10]}
 
 
@@ -930,20 +1046,28 @@ def engine_draft(req: Request, body: dict = Body(...)):
     rs = (web_research(k, q, str(body.get("keyword") or "").strip(), cc, str(body.get("language_code") or "en"),
                        str(ident.get("country") or ident.get("locations") or ""), domain, comps) if body.get("research", True) else
           {"serp": [], "facts": "", "sources": [], "via": [], "notes": ["research turned off"]})
-    prompt = ENGINE_PROMPT.format(serp=json.dumps(rs["serp"], ensure_ascii=False), research=rs["facts"] or "(none: write without industry numbers)",
-                                  sources=json.dumps(rs["sources"], ensure_ascii=False),name=name, domain=domain, question=q, related=js(body.get("related"), 8),
-                                  keyword=str(body.get("keyword") or "").strip()[:120] or "(none given: choose one in step 1)",
-                                  keywords=js(body.get("keywords"), 60), posts=js(body.get("posts"), 60),
-                                  rules=str(body.get("rules") or "").strip()[:4000] or "(none)",
-                                  facts=json.dumps(facts, ensure_ascii=False), pages=json.dumps(pages, ensure_ascii=False),
-                                  cited=js(body.get("cited"), 8), audience=ident.get("audience") or "business decision-makers",
-                                  country=ident.get("country") or ident.get("locations") or "", language=body.get("language") or "English", words=words)
+    fmt = dict(serp=json.dumps(rs["serp"], ensure_ascii=False), research=rs["facts"] or "(none: write without industry numbers)",
+               sources=json.dumps(rs["sources"], ensure_ascii=False), name=name, domain=domain, question=q, related=js(body.get("related"), 8),
+               keyword=str(body.get("keyword") or "").strip()[:120] or "(none given: choose one in step 1)",
+               keywords=js(body.get("keywords"), 60), posts=js(body.get("posts"), 60),
+               rules=str(body.get("rules") or "").strip()[:4000] or "(none)",
+               facts=json.dumps(facts, ensure_ascii=False), pages=json.dumps(pages, ensure_ascii=False),
+               cited=js(body.get("cited"), 8), audience=ident.get("audience") or "business decision-makers",
+               country=ident.get("country") or ident.get("locations") or "", language=body.get("language") or "English", words=words)
+    master = str(body.get("master_prompt") or "")[:20_000]
+    prompt = engine_prompt(fmt, master)
     provider, model = onboard_routes.pick_llm(k, body.get("model"))
     out = g.llm_complete(k, provider, [{"role": "system", "content": ENGINE_SYSTEM}, {"role": "user", "content": prompt}], model, max_tokens=8000, task="blog_draft")
     d = _clean_draft(onboard_routes.parse_json(out["text"]))
     checks = quality_gate(d, domain, [p["url"] for p in pages], comps, words, name, rs["sources"])
     return {"draft": d, "checks": checks, "score": seo_score(checks), "words_target": words, "research": rs,
-            "provider": out["provider"], "model": out["model"], "at": g._now()}
+            "provider": out["provider"], "model": out["model"], "at": g._now(), "prompt": "master" if master.strip() else "built-in"}
+
+
+@router.get("/api/blog-engine/defaults")
+def engine_defaults():
+    """The built-in writing instructions, so the Blog studio can show them as the starting point for a master prompt."""
+    return {"master_prompt": ENGINE_STEPS, "variables": list(MASTER_VARS)}
 
 
 @router.post("/api/blog-engine/check")
@@ -961,9 +1085,11 @@ def engine_check(body: dict = Body(...)):
 def engine_destinations(req: Request):
     k = srv.keys_for(req)
     ws = g._read(g._key(req))
+    rc = (ws.get("site_repo") or {}).get("conn") or {}
     return {"hosted": [{"id": b["id"], "name": b["name"], "url": blog_url(b, req)} for b in _blogs(ws).values()],
             "wordpress": {"ready": all(k.get(x) for x in ("WP_URL", "WP_USER", "WP_APP_PASSWORD")), "site": k.get("WP_URL", "")},
-            "webhook": {"ready": bool(k.get("BLOG_WEBHOOK_URL")), "url": k.get("BLOG_WEBHOOK_URL", ""), "signed": bool(k.get("BLOG_WEBHOOK_SECRET"))}}
+            "webhook": {"ready": bool(k.get("BLOG_WEBHOOK_URL")), "url": k.get("BLOG_WEBHOOK_URL", ""), "signed": bool(k.get("BLOG_WEBHOOK_SECRET"))},
+            "repo": {"ready": bool(rc.get("blog")), "connected": bool(rc), "repo": rc.get("repo", ""), "dir": (rc.get("blog") or {}).get("dir", "")}}
 
 
 def _article_ld(d: dict, url: str, brand: str) -> list[dict]:
@@ -979,8 +1105,8 @@ def engine_publish(req: Request, body: dict = Body(...)):
     if g._sve_pauses(key).get("publishing"):
         raise HTTPException(409, "Publishing is paused by workspace governance")
     dest, mode = body.get("destination"), body.get("mode") or "draft"
-    if dest not in ("hosted", "wordpress", "webhook") or mode not in ("draft", "publish", "schedule"):
-        raise HTTPException(422, "destination must be hosted|wordpress|webhook and mode draft|publish|schedule")
+    if dest not in ("hosted", "wordpress", "webhook", "repo") or mode not in ("draft", "publish", "schedule"):
+        raise HTTPException(422, "destination must be hosted|wordpress|webhook|repo and mode draft|publish|schedule")
     d = _clean_draft(body.get("draft") or {})
     if not d["markdown"]:
         raise HTTPException(422, "The draft is empty")
@@ -1007,15 +1133,21 @@ def engine_publish(req: Request, body: dict = Body(...)):
                 b["posts"][p["id"]] = p
             _save_post(b, p, {"title": d["title"], "body": d["markdown"], "excerpt": d["excerpt"], "meta_title": d["meta_title"],
                               "meta_description": d["meta_description"], "tags": d["tags"], "faq": d["faq"], "slug": d["slug"],
+                              **({"cover": d["cover"], "cover_alt": d["cover_alt"]} if d["cover"] else {}),
                               "status": "draft" if mode == "draft" else "published", "publish_at": at if mode == "schedule" else ""})
             o = _post_out(b, p)
         return {"destination": dest, "remote_id": p["id"], "url": o["url"], "status": "scheduled" if mode == "schedule" else p["status"], "live": o["live"]}
+    d["cover"] = _abs(d["cover"], srv.keys_for(req).get("PUBLIC_URL") or str(req.base_url))
+    if dest == "repo":  # a file in the site's own repo, shipped through its CI/CD (site_repo.py)
+        import site_repo
+        return site_repo.publish_blog(key, d, mode, remote)
     if dest == "wordpress":
         k = srv.keys_for(req)
         base = srv.need(k, "WP_URL").rstrip("/")
         auth = (srv.need(k, "WP_USER"), srv.need(k, "WP_APP_PASSWORD"))
         ld = json.dumps(_article_ld(d, "", brand)[1:], ensure_ascii=False).replace("</", "<\\/")  # FAQPage; WP themes/SEO plugins add BlogPosting
-        content = md_to_html(d["markdown"]) + (f'\n<!-- wp:html --><script type="application/ld+json" data-papermark="faq">{ld}</script><!-- /wp:html -->' if d["faq"] else "")
+        fig = f'<figure><img src="{html.escape(d["cover"])}" alt="{html.escape(d["cover_alt"] or d["title"])}"></figure>\n' if d["cover"] else ""
+        content = fig + md_to_html(d["markdown"]) + (f'\n<!-- wp:html --><script type="application/ld+json" data-papermark="faq">{ld}</script><!-- /wp:html -->' if d["faq"] else "")
         payload = {"title": d["title"], "slug": d["slug"], "content": content, "excerpt": d["meta_description"] or d["excerpt"],
                    "status": {"draft": "draft", "publish": "publish", "schedule": "future"}[mode], **({"date_gmt": at[:19]} if mode == "schedule" else {})}
         j = g._call("POST", f"{base}/wp-json/wp/v2/posts" + (f"/{remote}" if remote else ""), auth=auth, json=payload, timeout=60).json()

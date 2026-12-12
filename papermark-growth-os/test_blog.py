@@ -194,3 +194,31 @@ def test_blog_engine_live_research(c, monkeypatch):
     assert "H2: What is FOB?" in draft_prompt and "iccwbo.org/incoterms" in draft_prompt
     ext = {x["check"]: x for x in j["checks"]}["External links only to researched sources"]
     assert not ext["ok"] and "made.up" in ext["detail"] and "iccwbo" not in ext["detail"]
+
+
+def test_master_prompt_and_blog_images(c, monkeypatch, tmp_path):
+    # master prompt replaces the writing steps, keeps brief + JSON contract, fills {vars}, leaves other braces alone
+    fmt = dict(serp="[]", research="", sources="[]", name="Acme", domain="acme.ai", question="What is FOB?", related="[]",
+               keyword="fob", keywords="[]", posts="[]", rules="", facts="{}", pages="[]", cited="[]", audience="buyers",
+               country="India", language="English", words=900)
+    p = br.engine_prompt(fmt, "Write for {name} in {country}. Keep {this} as-is.")
+    assert "Write for Acme in India. Keep {this} as-is." in p and "STEP 1: PLAN" not in p and '"markdown"' in p and "TARGET QUESTION: What is FOB?" in p
+    assert "STEP 1: PLAN" in br.engine_prompt(fmt) and br.engine_prompt(fmt) == br.ENGINE_PROMPT.format(**fmt)
+
+    # images: exact size, under the cap, served publicly, accepted as a hosted-post cover
+    from PIL import Image
+    buf = __import__("io").BytesIO()
+    Image.effect_noise((1344, 768), 90).convert("RGB").save(buf, "PNG")
+    data, info = br.fit_image(buf.getvalue(), 1200, 630, "webp", 5_000_000)
+    assert (info["width"], info["height"]) == (1200, 630) and Image.open(__import__("io").BytesIO(data)).size == (1200, 630)
+    data, info = br.fit_image(buf.getvalue(), 1200, 630, "webp", 60_000)  # noise barely compresses: must shrink to fit
+    assert info["fits"] and len(data) <= 60_000 and abs(info["width"] / info["height"] - 1200 / 630) < 0.02
+    monkeypatch.setattr(br, "IMG_DIR", tmp_path / "img")
+    monkeypatch.setattr(br, "generate_image", lambda k, prompt, w, h, prov: (buf.getvalue(), "fake-model"))
+    assert c.post("/api/blog-engine/image", headers=H, json={"prompt": "x"}).status_code == 422
+    r = c.post("/api/blog-engine/image", headers=H, json={"prompt": "A tiled hotel lobby", "width": 1600, "height": 900, "format": "jpeg", "max_mb": 0.3}).json()
+    assert r["url"].startswith("/b/_img/") and r["url"].endswith(".jpg") and r["bytes"] <= 0.3 * 1024 * 1024 and r["model"] == "fake-model"
+    got = c.get(r["url"])
+    assert got.status_code == 200 and got.headers["content-type"] == "image/jpeg" and got.content[:2] == b"\xff\xd8"
+    assert c.get("/b/_img/../keys.json").status_code == 404 and c.get("/b/_img/0123456789abcdef0123.webp").status_code == 404
+    assert br._cover_ok(r["url"]) == r["url"] and br._cover_ok("/b/_img/x.webp") == "" and br._cover_ok("http://x/a.jpg") == ""

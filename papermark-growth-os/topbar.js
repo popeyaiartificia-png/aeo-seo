@@ -13,7 +13,7 @@
     const fast = !!S.policy.fast, auto = !!S.autopilot;
     const isDark = document.documentElement.dataset.theme === 'dark';
     const isCompact = document.documentElement.dataset.density === 'compact';
-    const page = ({welcome:'Projects',hub:'Projects',home:'Overview',aivis:'AI Visibility Tracking'})[S.view] || viewName(S.view);
+    const page = ({welcome:'Projects',hub:'Projects',home:'Overview',aivis:'AI Visibility Tracking',plan90:'90-Day Plan'})[S.view] || viewName(S.view);
     return `<button class="btn menu" data-a="menu" aria-label="Menu" aria-controls="nav">${ico('menu')}</button>
   <div class="tb-ctx">
     <div class="tb-crumb">

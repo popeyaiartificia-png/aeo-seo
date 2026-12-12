@@ -244,6 +244,7 @@
 
   // Core features, in priority order, always visible. Their sub-pages are tabs inside them (merge.js).
   const PRIMARY = [
+    ['Plan', [['plan90', '90-Day Plan', 'chart', 'teal']]],
     ['Core', [
       ['home', 'Overview', 'chart', 'teal'],
       ['aivis', 'AI Visibility', 'spark', 'violet'],

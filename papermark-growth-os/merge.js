@@ -5,7 +5,7 @@
 (function(){
   const MERGE = {
     // core features (sidebar top, see portal.js PRIMARY)
-    hblog:     [['hblog', 'Posts & publishing'], ['aivblog', 'From AI questions'], ['studio90', '90-day plan & writer'], ['content', 'Content tasks'], ['contentqa', 'Content QA'], ['gqintel', 'Content intelligence'], ['svefacts', 'Brand facts']],
+    hblog:     [['aivblog', 'Blog studio'], ['hblog', 'Published posts'], ['studio90', '90-day plan & writer'], ['content', 'Content tasks'], ['contentqa', 'Content QA'], ['gqintel', 'Content intelligence'], ['svefacts', 'Brand facts']],
     keywords:  [['keywords', 'Keywords & ranks'], ['rktrack', 'Live Google ranks'], ['rkresearch', 'Research & clusters'], ['kwi', 'Keyword gaps']],
     technical: [['technical', 'Technical health'], ['gqaudit', 'Full site audit'], ['baudit', 'Before audit'], ['checklist', 'Page checklist'], ['images', 'Images'], ['vcwv', 'Speed budget'], ['rkindex', 'Index status']],
     tasks:     [['tasks', 'Tasks & board'], ['approvals', 'Approvals']],
@@ -20,7 +20,7 @@
     agency:    [['agency', 'Agency admin'], ['org', 'Organization'], ['platform', 'Platform console']],
     team:      [['team', 'Team: human + AI'], ['skills', 'Skills & prompts'], ['training', 'Training'], ['flowmap', 'How the flow works']],
     gqauto:    [['gqauto', 'Automation & alerts'], ['svealerts', 'Alert channels']],
-    setup:     [['setup', 'Setup & connections'], ['datahub', 'Data uploads'], ['apikeys', 'API keys'], ['svegov', 'Governance & security'], ['activity', 'Activity log']],
+    setup:     [['setup', 'Setup & connections'], ['datahub', 'Data uploads'], ['apikeys', 'API keys'], ['siterepo', 'Website code & deploys'], ['svegov', 'Governance & security'], ['activity', 'Activity log']],
   };
   // AI visibility has its own section bar; its old pages open the section that replaced them.
   const AIV_SUB = {aisearch: 'strategy', vmatrix: 'prompts', gqvis: 'settings', aeotools: 'readiness'};
@@ -33,7 +33,7 @@
 
   const mtab = () => (S.ui.mtab = S.ui.mtab || {});
   const tabsOf = host => MERGE[host].filter(([id]) => id === host || HOST[id]);
-  const curOf = host => tabsOf(host).some(([id]) => id === mtab()[host]) ? mtab()[host] : host;
+  const curOf = host => tabsOf(host).some(([id]) => id === mtab()[host]) ? mtab()[host] : tabsOf(host)[0][0];  // first tab opens by default
   // The host tab keeps its usual frame; another tab shows that page's own tool, without a module shell
   // (shell buttons act on S.view, which is the host here).
   const MFO = typeof MF_ORIG !== 'undefined' ? MF_ORIG : {};
@@ -65,7 +65,7 @@
   const inNav = id => NAV.some(g => g[1].some(e => e[0] === id));
   Object.keys(MERGE).forEach(host => {
     if(!ORIG[host] || inNav(host)) return;
-    const [hid, hl] = MERGE[host][0];
+    const [hid, hl] = MERGE[host].find(([id]) => id === host);
     for(const g of NAV){ const i = g[1].findIndex(e => HOST[e[0]] === host); if(i >= 0){ g[1][i] = [hid, hl, g[1][i][2]]; break; } }
   });
   NAV.forEach(g => { g[1] = g[1].filter(e => !HOST[e[0]] && !AIV_SUB[e[0]]); });
@@ -78,7 +78,7 @@
   render = function(){
     if(S && AIV_SUB[S.view]){ S.ui.aivTab = AIV_SUB[S.view]; S.view = 'aivis'; }
     if(S && HOST[S.view]){ mtab()[HOST[S.view]] = S.view; S.view = HOST[S.view]; }
-    else if(S && MERGE[S.view] && last && S.view !== last) mtab()[S.view] = S.view;
+    else if(S && MERGE[S.view] && last && S.view !== last) mtab()[S.view] = tabsOf(S.view)[0][0];
     if(S) last = S.view;
     return prev.apply(this, arguments);
   };

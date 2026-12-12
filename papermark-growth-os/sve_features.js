@@ -99,7 +99,7 @@
 
   // ================================================================ 1) SEO & WEB TOOLBOX (48 TOOLS)
   async function loadToolsCatalog(){
-    if(st().toolsCatalog || ui().sveToolsLoading) return;
+    if(st().toolsCatalog || st().toolsErr || ui().sveToolsLoading) return; // toolsErr: a failed load renders once, not render→load→fail→render until the tab crashes
     ui().sveToolsLoading = true;
     try{
       st().toolsCatalog = await sveApi('/api/sve/tools');
