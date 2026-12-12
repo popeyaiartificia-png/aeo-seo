@@ -403,6 +403,10 @@ import site_repo  # noqa: E402  client website repo + host: changes ship through
 
 site_repo.srv = sys.modules[__name__]
 app.include_router(site_repo.router)
+import github_app  # noqa: E402  repo access by installing the Papermark GitHub App instead of pasting a token
+
+github_app.srv = sys.modules[__name__]
+app.include_router(github_app.router)
 
 # ---------------- Connect Google (Search Console + GA4) with one click ----------------
 # The client signs in with Google; we keep a read-only refresh token per project and pick the property matching the site.

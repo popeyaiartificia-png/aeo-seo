@@ -241,6 +241,12 @@ def _text(raw: bytes, path: str) -> str:
 
 
 def git(conn: dict, k: dict):
+    if conn.get("auth") == "app":  # GitHub App: a fresh 1-hour token narrowed to this one repo
+        import github_app
+        try:
+            return GitHub(conn, github_app.token(conn["installation_id"], conn["repo"])[0])
+        except github_app.AppError as e:
+            raise RepoError(str(e)) from e
     if not k.get("SITE_GIT_TOKEN"):
         raise RepoError("The repo token is missing: reconnect the repo")
     return PROVIDERS[conn["provider"]](conn, k["SITE_GIT_TOKEN"])
@@ -918,19 +924,37 @@ def repo_connect(req: Request, body: dict = Body(...)):
     if policy not in ("content", "all", "none") or method not in ("squash", "merge", "rebase"):
         raise HTTPException(422, "auto_merge must be content|all|none and merge_method squash|merge|rebase")
     k = srv.keys_for(req)
-    tokens = {"SITE_GIT_TOKEN": str(body.get("token") or "").strip() or k.get("SITE_GIT_TOKEN", ""),
+    app_inst = None
+    if body.get("auth") == "app":  # only an installation GitHub confirmed for this project's team (github_app.callback)
+        import github_app
+        mine = {int(i["id"]) for i in (_sr(g._read(key)).get("gh_installations") or [])}
+        try:
+            app_inst = int(body.get("installation_id") or 0)
+        except (TypeError, ValueError):
+            app_inst = 0
+        if provider != "github" or app_inst not in mine:
+            raise HTTPException(403, "Install the Papermark GitHub App on that account first (Connect with GitHub)")
+        try:
+            app_tok, perms = github_app.token(app_inst, repo)
+        except github_app.AppError as e:
+            raise HTTPException(400, str(e)) from e
+        if miss := github_app.missing_permissions(perms):
+            raise HTTPException(400, "The GitHub App needs these permissions (accept them on GitHub): " + ", ".join(miss))
+    tokens = {"SITE_GIT_TOKEN": "" if app_inst else str(body.get("token") or "").strip() or k.get("SITE_GIT_TOKEN", ""),
               "SITE_HOST_TOKEN": str(body.get("host_token") or "").strip() or (k.get("SITE_HOST_TOKEN", "") if host != "other" else "")}
-    if not tokens["SITE_GIT_TOKEN"]:
-        raise HTTPException(422, "Give an access token for the repo")
+    if not tokens["SITE_GIT_TOKEN"] and not app_inst:
+        raise HTTPException(422, "Give an access token for the repo, or connect with the GitHub App")
     if host != "other" and not tokens["SITE_HOST_TOKEN"]:
         raise HTTPException(422, "Give an API token for the host")
     conn = {"provider": provider, "repo": repo, "api_base": api_base, "site_url": _site(body.get("site_url")), "host": host,
             "host_project": hp, "host_team": str(body.get("host_team") or "").strip(), "auto_merge": policy, "merge_method": method,
             "allow_no_checks": bool(body.get("allow_no_checks")), "connected_at": _now_iso()}
+    if app_inst:
+        conn.update(auth="app", installation_id=app_inst, api_base="")
     try:
-        gp = PROVIDERS[provider](conn, tokens["SITE_GIT_TOKEN"])
+        gp = GitHub(conn, app_tok) if app_inst else PROVIDERS[provider](conn, tokens["SITE_GIT_TOKEN"])
         info = gp.info()
-        if not info["push"]:
+        if not info["push"] and not app_inst:  # an app token's rights were checked above (repo permissions are per user)
             raise HTTPException(400, "This token can read the repo but cannot push branches: it needs write access to contents and pull requests")
         conn["branch"] = str(body.get("branch") or "").strip() or info["default_branch"]
         conn["repo_url"] = info["url"]

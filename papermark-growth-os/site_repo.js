@@ -21,6 +21,7 @@
   async function load(){
     R.busy = true;
     try{ R.data = await blogApi('/api/site-repo'); R.err = ''; }catch(e){ R.err = e.message; }
+    try{ R.app = await blogApi('/api/site-repo/github'); }catch(e){ R.app = {configured: false}; }
     R.busy = false; redraw();
   }
   async function act(path, body, ok){
@@ -38,12 +39,26 @@
   const field = (label, inner, hint) => `<label class="f">${label}${inner}${hint ? `<span class="faint" style="font-size:11.5px">${hint}</span>` : ''}</label>`;
   const inp = (id, v, ph, type) => `<input type="${type || 'text'}" id="${id}" value="${esc(v || '')}" placeholder="${esc(ph || '')}" autocomplete="off">`;
 
+  function appBlock(c){
+    const A = R.app, insts = A.installations || [], repos = insts.flatMap(i => (i.repos || []).map(r => [i.id + '|' + r, r + '  ·  ' + i.account]));
+    const cur = c.auth === 'app' ? c.installation_id + '|' + c.repo : '';
+    return `<div class="card flat col" style="gap:8px;padding:10px 12px"><div class="row" style="gap:8px;align-items:center;flex-wrap:wrap">
+        <b>GitHub</b><span class="faint" style="font-size:12.5px">Install the Papermark app on the client’s GitHub and pick the website repo: no tokens to copy, access only to the repos they choose.</span></div>
+      ${repos.length ? field('Website repository', `<select id="srAppRepo">${repos.map(([v, l]) => opt(v, l, cur)).join('')}</select>`,
+          `Repo missing? <a href="${esc(A.manage_url)}" target="_blank" rel="noopener">Give the app access to it on GitHub</a>, then <a href="#" data-a="srReload">refresh</a>.`)
+        : `<span class="faint" style="font-size:12.5px">${insts.some(i => i.error) ? esc(insts.find(i => i.error).error) : 'Not installed for this project yet.'}</span>`}
+      <div class="row" style="gap:8px"><button class="btn ${repos.length ? '' : 'pri'}" data-a="srGhInstall">${repos.length ? 'Add another GitHub account' : 'Connect with GitHub'}</button>
+        <button class="btn ghost sm" data-a="srUseToken">${R.useToken ? 'Use the GitHub App instead' : 'Use an access token or GitLab instead'}</button></div></div>`;
+  }
+
   function form(c){
     c = c || {}; const b = c.blog || {};
+    const app = R.app?.configured && !R.useToken && (c.auth === 'app' || !c.repo);
     return `<div class="col" style="gap:10px">
-      <div class="fields">${field('Code is on', `<select id="srProv">${opt('github', 'GitHub', c.provider)}${opt('gitlab', 'GitLab', c.provider)}</select>`)}
-        ${field('Repository', inp('srRepo', c.repo, 'owner/website'), 'GitLab: group/subgroup/project')}
-        ${field('Access token', inp('srTok', '', c.git_token ? 'saved — leave empty to keep' : 'github_pat_… / glpat-…', 'password'), 'Needs write access to contents and pull requests, read access to checks. It is stored with this project’s API keys, never in the browser.')}</div>
+      ${R.app?.configured && !app ? '<div><button class="btn ghost sm" data-a="srUseToken">Use the GitHub App instead</button></div>' : ''}
+      ${app ? appBlock(c) : `<div class="fields">${field('Code is on', `<select id="srProv">${opt('github', 'GitHub', c.provider)}${opt('gitlab', 'GitLab', c.provider)}</select>`)}
+        ${field('Repository', inp('srRepo', c.auth === 'app' ? '' : c.repo, 'owner/website'), 'GitLab: group/subgroup/project')}
+        ${field('Access token', inp('srTok', '', c.git_token ? 'saved — leave empty to keep' : 'github_pat_… / glpat-…', 'password'), 'Needs write access to contents and pull requests, read access to checks. It is stored with this project’s API keys, never in the browser.')}</div>`}
       <div class="fields">${field('Live site', inp('srSite', c.site_url, 'https://www.example.com'))}
         ${field('Hosted on', `<select id="srHost">${HOSTS.map(([v, l]) => opt(v, l, c.host || 'vercel')).join('')}</select>`)}
         ${field('Host project', inp('srHp', c.host_project, 'see hint'), Object.entries(HOST_ID).map(([k, v]) => `${k}: ${v}`).join(' · '))}
@@ -52,7 +67,7 @@
         ${field('Vercel team ID', inp('srTeam', c.host_team, 'team_… (only for team projects)'))}</div>
       <details><summary>Advanced</summary><div class="fields" style="margin-top:8px">
         ${field('Branch', inp('srBr', c.branch, 'default branch'))}
-        ${field('API address', inp('srApi', c.api_base, 'GitHub Enterprise / self-hosted GitLab, https only'))}
+        ${app ? '' : field('API address', inp('srApi', c.api_base, 'GitHub Enterprise / self-hosted GitLab, https only'))}
         ${field('Posts folder', inp('srDir', b.dir, 'found automatically, e.g. src/content/blog'))}
         ${field('Post URL pattern', inp('srUrl', b.url, '/blog/{slug}'), '{slug} {yyyy} {mm} {dd}')}
         ${field('Post file type', `<select id="srExt">${opt('', 'Same as existing posts', b.ext)}${opt('md', '.md', '')}${opt('mdx', '.mdx', '')}</select>`)}
@@ -114,10 +129,16 @@
   Object.assign(CH, {srMode: e => { S.ui.srMode = e.target.value; S.ui.srCodeOpen = true; render(); }});
   Object.assign(ACT, {
     srReload: () => { R.err = ''; load(); },
+    srUseToken: () => { R.useToken = !R.useToken; redraw(); },
+    srGhInstall: () => { const be = (typeof gqBackend === 'function' ? gqBackend() : S.setup.backend).replace(/\/+$/, '');
+      location.href = be + '/api/site-repo/github/install?' + new URLSearchParams({company: ROOT.cur.a || '', project: ROOT.cur.p || '', back: location.origin + location.pathname}); return 'norender'; },
     srEdit: () => { R.edit = !R.edit; redraw(); },
     srLog: ds => { R.open[ds.x] = !R.open[ds.x]; redraw(); },
     srConnect: async () => {
-      const body = {provider: val('srProv'), repo: val('srRepo'), token: val('srTok'), site_url: val('srSite'), host: val('srHost'),
+      const pick = val('srAppRepo'), [inst, appRepo] = pick ? pick.split('|') : [];
+      if(R.app?.configured && !R.useToken && !pick && !val('srRepo')){ toast('Connect with GitHub first, then pick the repo'); return; }
+      const body = {provider: pick ? 'github' : val('srProv'), repo: pick ? appRepo : val('srRepo'), token: val('srTok'), site_url: val('srSite'), host: val('srHost'),
+        ...(pick ? {auth: 'app', installation_id: +inst} : {}),
         host_project: val('srHp'), host_token: val('srHt'), host_team: val('srTeam'), auto_merge: val('srAuto'), branch: val('srBr'),
         api_base: val('srApi'), blog_dir: val('srDir'), blog_url: val('srUrl'), blog_ext: val('srExt'), merge_method: val('srMm'),
         allow_no_checks: !!document.getElementById('srNoChk')?.checked};
@@ -141,4 +162,14 @@
     srCancel: ds => act(`/api/site-repo/changes/${ds.x}/cancel`, {}, 'Cancelled'),
     srRollback: ds => { if(confirm('Roll this change back? A revert pull request is opened and merged.')) act(`/api/site-repo/changes/${ds.x}/rollback`, {}, 'Rolling back'); },
   });
+
+  // back from GitHub: open this tab and say what happened
+  const q = new URLSearchParams(location.search), gh = q.get('github');
+  if(gh){
+    history.replaceState(null, '', location.pathname + location.hash);
+    const msg = {ok: 'GitHub connected: pick the website repo and press Connect & test.', cancelled: 'GitHub sign-in was cancelled.',
+      expired: 'That took too long. Press Connect with GitHub again.', error: 'GitHub sign-in failed. Press Connect with GitHub again.',
+      noinstall: 'The Papermark app is not installed on any account you can access.', notsetup: 'The GitHub App is not set up on this server yet (GITHUB_APP_* in .env).'}[gh];
+    setTimeout(() => { try{ S.view = 'siterepo'; R.data = null; render(); }catch(e){} toast(msg || 'GitHub: ' + gh); }, 600);
+  }
 })();
