@@ -242,3 +242,19 @@ def test_usage_log_goes_to_postgres_when_enabled(monkeypatch):
     gw.reset()  # a new deploy: the budget is rebuilt from the database
     with pytest.raises(HTTPException):
         run(fake([]), [{"role": "user", "content": "x"}], k={**K, "LLM_DAILY_TOKENS": "1000"})
+
+
+def test_brand_memory_reaches_every_task_but_visibility():
+    import base64
+
+    raw = base64.b64encode("- Pricing: from ₹40/sq ft\n- Never say cheap".encode()).decode()
+    assert gw.brand_memory(raw) == "- Pricing: from ₹40/sq ft\n- Never say cheap"
+    assert gw.brand_memory("not base64!") == ""
+    token = gw._ctx.set({"tenant": "a::p", "user": "u", "memory": gw.brand_memory(raw)})
+    try:
+        chat, _, _ = gw.guard_input(K, [{"role": "system", "content": "be brief"}, {"role": "user", "content": "hi"}], "chat")
+        assert "Never say cheap" in chat[0]["content"] and chat[0]["content"].endswith("be brief")
+        vis, _, _ = gw.guard_input(K, [{"role": "user", "content": "best tiles in Morbi?"}], "visibility")
+        assert "cheap" not in str(vis)
+    finally:
+        gw._ctx.reset(token)

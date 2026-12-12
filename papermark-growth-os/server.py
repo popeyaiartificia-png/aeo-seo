@@ -494,7 +494,7 @@ def google_disconnect(req: Request):
     if rt:
         fg._revoke(rt)
     return {"ok": True}
-ASSETS = ("xlsx.full.min.js", "fonts.css", "aeo_toolkit.js", "sve_features.js", "vantage_ui.js", "before_audit.js", "onboard_ai.js", "persist.js", "start.js", "growth_backend.js", "rank_ui.js", "blog_ui.js", "blog_studio.js", "portal.js", "portal.css", "premium.css", "theme.css", "atelier.css", "icons.js", "topbar.js", "site_repo.js", "merge.js")
+ASSETS = ("xlsx.full.min.js", "fonts.css", "aeo_toolkit.js", "sve_features.js", "vantage_ui.js", "before_audit.js", "brand_memory.js", "onboard_ai.js", "persist.js", "start.js", "growth_backend.js", "rank_ui.js", "blog_ui.js", "blog_studio.js", "portal.js", "portal.css", "premium.css", "theme.css", "atelier.css", "icons.js", "topbar.js", "site_repo.js", "merge.js")
 PUBLIC_PATHS = {"/audit", "/directory", "/healthz", "/manifest.webmanifest", "/sw.js"} | {"/" + a for a in ASSETS}
 PUBLIC_PREFIXES = ("/b/", "/r/", "/live/", "/embed/", "/free-audit/", "/api/free-audit", "/invite/")  # blogs, token links, free audit, set-password
 APP_PASSWORD = os.getenv("APP_PASSWORD") or env_keys().get("APP_PASSWORD", "")

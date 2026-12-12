@@ -22,6 +22,8 @@ Settings are ordinary API keys (Setup -> API keys, or .env), so each company/pro
 
 from __future__ import annotations
 
+import base64
+import binascii
 import contextvars
 import hashlib
 import json
@@ -77,6 +79,7 @@ CARD = re.compile(r"(?<![\d.])(?:\d[ -]?){12,18}\d(?![\d.])")
 CARD_PREFIX = re.compile(r"4|5[1-5]|2(?:2[2-9]|[3-6]\d|7[01]|720)|3[47]|6011|64[4-9]|65|35|3(?:0[0-5]|[689])|62|60|81|82|508|50|5[6-9]|6[37]")
 PII = (("AADHAAR", re.compile(r"(?<!\d)\d{4}[ -]?\d{4}[ -]?\d{4}(?!\d)")), ("EMAIL", re.compile(r"[\w.+-]+@[\w-]+\.[\w.-]+")),
        ("PAN", re.compile(r"\b[A-Z]{5}\d{4}[A-Z]\b")), ("PHONE", re.compile(r"(?<![\w+])\+?\d[\d ().-]{8,}\d(?!\w)")))
+MEMORY_MAX = 8192  # base64 chars of X-Brand-Memory (~6 KB of text); h11 caps all request headers at 16 KB
 TRANSIENT = {408, 409, 425, 429, 500, 502, 503, 504, 529}
 
 _ctx: contextvars.ContextVar[dict] = contextvars.ContextVar("llm_ctx", default={"tenant": "system", "user": "system"})
@@ -102,11 +105,21 @@ class ContextMiddleware:
             return await self.app(scope, receive, send)
         h = {k.decode("latin-1").lower(): v.decode("latin-1") for k, v in scope.get("headers") or []}
         user = ((scope.get("state") or {}).get("user") or {}).get("email") or "anonymous"
-        token = _ctx.set({"tenant": f"{h.get('x-company') or 'default'}::{h.get('x-project') or 'default'}", "user": user})
+        token = _ctx.set({"tenant": f"{h.get('x-company') or 'default'}::{h.get('x-project') or 'default'}", "user": user,
+                          "memory": brand_memory(h.get("x-brand-memory") or "")})
         try:
             return await self.app(scope, receive, send)
         finally:
             _ctx.reset(token)
+
+
+def brand_memory(header: str) -> str:
+    """The project's Brand Memory page, sent by the app as base64 UTF-8 in X-Brand-Memory (brand_memory.js).
+    ponytail: rides on every request as a header, so ~6 KB at most; store it server-side per project if brands need more."""
+    try:
+        return HIDDEN.sub("", base64.b64decode(header[:MEMORY_MAX]).decode("utf-8", "ignore")).strip()
+    except (binascii.Error, ValueError):
+        return ""
 
 
 def reset(log_file: Path | None = None) -> None:
@@ -230,10 +243,16 @@ def guard_input(k: dict, messages: list[dict], task: str) -> tuple[list[dict], l
         raise HTTPException(422, "This request contains text that looks like a prompt injection "
                                  "(e.g. 'ignore previous instructions'). Remove it, or set LLM_INJECTION=flag.")
     if task != "visibility":  # measurement prompts go out exactly as a real user would type them
+        note = GUARD_NOTE
+        if mem := _ctx.get().get("memory"):
+            mem, f = scrub(mem, k)
+            flags += f
+            note += ("\n\nBrand memory: facts and rules the user saved about their brand. Use them wherever they are "
+                     "relevant, and never contradict them:\n" + mem)
         if out and out[0]["role"] == "system":
-            out[0] = {"role": "system", "content": GUARD_NOTE + "\n\n" + out[0]["content"]}
+            out[0] = {"role": "system", "content": note + "\n\n" + out[0]["content"]}
         else:
-            out.insert(0, {"role": "system", "content": GUARD_NOTE})
+            out.insert(0, {"role": "system", "content": note})
     return out, sorted(set(flags)), vault
 
 

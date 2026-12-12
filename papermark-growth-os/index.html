@@ -7222,7 +7222,7 @@ function gqBackend(){ return S?.setup?.backendOwn ? S.setup.backend : (curAgency
 function gqSyncBackend(){ if(!S||!ROOT) return; S.setup=S.setup||{}; if(!S.setup.backendOwn){ const b=curAgency()?.backend||(/^https?:$/.test(location.protocol)?location.origin:''); if(b && S.setup.backend!==b){ S.setup.backend=b; KS.stat=null; } } }
 { const _r=render; render=function(){ try{ gqSyncBackend(); }catch(e){} return _r.apply(this,arguments); }; }
 // every call to the backend says which company + project it is for, so the right keys are used
-{ const _f=window.fetch.bind(window); window.fetch=function(input,init){ try{ const url=typeof input==='string'?input:input?.url||''; const be=gqBackend(); if(be && url.startsWith(be.replace(/\/+$/,''))){ init=Object.assign({},init); const h=new Headers(init.headers||(typeof input!=='string'?input.headers:undefined)||{}); h.set('X-Company',String(ROOT?.cur?.a||'')); h.set('X-Project',String(ROOT?.cur?.p||'')); const tok=curAgency()?.apiToken; if(tok) h.set('X-Papermark-Token',tok); init.headers=h; } }catch(e){} return _f(input,init); }; }
+{ const _f=window.fetch.bind(window); window.fetch=function(input,init){ try{ const url=typeof input==='string'?input:input?.url||''; const be=gqBackend(); if(be && url.startsWith(be.replace(/\/+$/,''))){ init=Object.assign({},init); const h=new Headers(init.headers||(typeof input!=='string'?input.headers:undefined)||{}); h.set('X-Company',String(ROOT?.cur?.a||'')); h.set('X-Project',String(ROOT?.cur?.p||'')); const bm=typeof brandMemoryHeader==='function'?brandMemoryHeader():''; if(bm) h.set('X-Brand-Memory',bm); const tok=curAgency()?.apiToken; if(tok) h.set('X-Papermark-Token',tok); init.headers=h; } }catch(e){} return _f(input,init); }; }
 async function ksLoad(force){ const be=gqBackend(); if(!be){ KS.stat=null; KS.err='no-backend'; return; } if(!force && KS.stat && Date.now()-KS.at<60000 && KS.for===ROOT.cur.p) return; KS.busy=true;
   try{ const r=await fetch(be.replace(/\/+$/,'')+'/api/keys/status'); if(r.status===401){ KS.err='token'; KS.stat=null; } else if(!r.ok){ KS.err='HTTP '+r.status; } else { KS.stat=await r.json(); KS.err=''; KS.at=Date.now(); KS.for=ROOT.cur.p; } }catch(e){ KS.err='unreachable'; KS.stat=null; } KS.busy=false; bgRender(); }
 const ksLevel=k=>{ const s=KS.stat; if(!s) return null; return s.project?.[k]?['Project',s.project[k]]:s.company?.[k]?['Company',s.company[k]]:(s.server||[]).includes(k)?['Server','✓']:null; };
@@ -8342,6 +8342,7 @@ setInterval(()=>{ try{ if(S.autopilot && !S.ui.clientView){ const n=checkSLA(fal
 <script src="./growth_backend.js"></script><script src="./rank_ui.js"></script><script src="./blog_ui.js"></script>
 <script src="./vantage_ui.js"></script>
 <script src="./before_audit.js"></script>
+<script src="./brand_memory.js"></script>
 <script src="./onboard_ai.js"></script>
 <script src="./portal.js"></script>
 <script src="./persist.js"></script>
