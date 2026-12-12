@@ -576,6 +576,11 @@ BING_ERRORS = {
 }
 
 
+def ai_teaser(ai: dict | None) -> dict | None:
+    """Free report: score, risk and what could go wrong; the solutions are the paid product."""
+    return {k: v for k, v in ai.items() if k != "solutions"} if ai else None
+
+
 def build_report(run: dict, findings: list[dict], google: dict | None = None, speed: dict | None = None,
                  sources: dict | None = None, limit: int = 25, *, data: dict | None = None) -> dict:
     card = run.get("scorecard") or {}
@@ -654,7 +659,7 @@ def build_report(run: dict, findings: list[dict], google: dict | None = None, sp
         "score": score, "grade": grade(score), "verdict": verdict(score, issues, strict=strict),
         "pillars": ps, "insights": insights(score, grade(score), ps, gsc, ga, speed, crawl, pages_checked, opp,
                                           strict=strict) + provider_insights,
-        "opportunity": opp, "authorized_sources": sorted(data), "bing": bing or None, "backlinks": backlinks or None,
+        "opportunity": opp, "ai_content": ai_teaser(run.get("ai_content")), "authorized_sources": sorted(data), "bing": bing or None, "backlinks": backlinks or None,
         "counts": {s: by_sev.get(s, 0) for s in SEV}, "areas": areas, "issues": issues,
         "search_console": public(gsc, "page_clicks"), "analytics": public(ga, "landing_sessions"), "speed": speed,
         "sources": sources or {}, "based_on": based_on,

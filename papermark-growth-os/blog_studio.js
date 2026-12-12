@@ -107,10 +107,65 @@ No text, letters, numbers, logos, watermarks, signage, UI elements or borders. N
     }catch(err){ it.log.push({at: nowIso(), msg: 'Image failed: ' + err.message}); toast('Image failed: ' + err.message); }
     RUN.delete(id); it.busy = null; save(); render();
   }
-  { const _pub = blogPublish; blogPublish = async function(id, mode){
-    const it = blogS().items.find(x => x.id === id);
-    if(it && mode !== 'draft' && low(it)){ toast(`SEO score ${score(it)}: this studio needs ${cfg().minScore}+ to publish. Press Auto-fix.`); return; }
-    RUN.add(id); try{ return await _pub(id, mode); }finally{ RUN.delete(id); } }; }
+  // ---------------------------------------------------------------- where a blog goes: every destination the backend can publish to
+  const DEST = {hosted: 'Papermark blog', wordpress: 'WordPress', ghost: 'Ghost', shopify: 'Shopify blog', webhook: 'Webhook · Zapier, Make, n8n or your own site', repo: 'Website repo · GitHub / GitLab pull request', download: 'Download · HTML + Markdown'};
+  function destOpts(){  // [value, label, connected, what to set up]
+    const D = blogS().dests || {}, hosted = D.hosted || [];
+    return [...(hosted.length ? hosted.map(h => ['hosted:' + h.id, 'Papermark blog · ' + h.name, true]) : [['hosted', DEST.hosted, false, 'create one in ⚙ Settings']]),
+      ...[['wordpress', 'WP_URL, WP_USER, WP_APP_PASSWORD'], ['ghost', 'GHOST_URL, GHOST_ADMIN_KEY'], ['shopify', 'SHOPIFY_STORE, SHOPIFY_TOKEN, SHOPIFY_BLOG_ID'], ['webhook', 'BLOG_WEBHOOK_URL'], ['repo', 'Setup → Website code']]
+        .map(([k, need]) => [k, DEST[k], !!D[k]?.ready, need]), ['download', DEST.download, true]];
+  }
+  const defTo = () => { const B = blogS(); return B.dest === 'hosted' ? 'hosted:' + B.blogId : B.dest; };
+  const pick = v => { const o = destOpts(); return [v, defTo()].find(x => o.some(y => y[0] === x && y[2])) || o.find(y => y[2])[0]; };
+  const pubTo = it => pick(it.pubTo);
+  const destName = v => { const k = String(v || '').split(':')[0]; return k === 'hosted' ? (destOpts().find(o => o[0] === v)?.[1] || DEST.hosted) : (DEST[k] || k).split(' · ')[0]; };
+  const destSel = (v, attrs) => { const o = destOpts(), off = o.filter(x => !x[2]);
+    return `<select class="bs-dsel" ${attrs} aria-label="Publish to"><optgroup label="Connected">${o.filter(x => x[2]).map(x => opt(x[0], x[1], v)).join('')}</optgroup>${off.length ? `<optgroup label="Not connected · add in API keys">${off.map(x => `<option disabled>${esc(x[1])} (${esc(x[3])})</option>`).join('')}</optgroup>` : ''}</select>`; };
+
+  async function download(it){
+    const d = it.draft, slug = d.slug || 'blog';
+    try{
+      const j = await blogApi('/api/blog-engine/html', {draft: d, identity: blogIdent()});
+      const img = (j.document.match(/property="og:image" content="([^"]+)"/) || [])[1];
+      const fm = ['---', ['title', d.title], ['meta_title', d.meta_title], ['description', d.meta_description], ['slug', slug], ['date', new Date().toISOString()], ['tags', d.tags || []], ['image', img], ['image_alt', d.cover_alt]]
+        .map(x => typeof x === 'string' ? x : x[1] ? `${x[0]}: ${JSON.stringify(x[1])}` : '').filter(Boolean).join('\n');
+      const faq = (d.faq || []).length ? '\n\n## Frequently asked questions\n\n' + d.faq.map(f => `### ${f.q}\n\n${f.a}`).join('\n\n') : '';
+      await saveFile(slug + '.html', j.document); await saveFile(slug + '.md', `${fm}\n---\n\n${d.markdown}${faq}\n`);
+      if(it.stage === 'review') it.stage = 'ready';
+      it.log.push({at: nowIso(), msg: `Downloaded ${slug}.html and ${slug}.md`});
+    }catch(err){ toast('Download failed: ' + err.message); }
+    save(); render();
+  }
+
+  // One publish for the list, the preview and the editor: SEO gate, the blog's own destination, update-in-place, then track the question.
+  async function publishTo(id, mode){
+    mode = mode || 'publish';
+    const B = blogS(), it = B.items.find(x => x.id === id); if(!it?.draft || RUN.has(id)) return;
+    const to = pubTo(it), [dest, blogId = ''] = to.split(':'), bl = blogBlocking(it);
+    if(mode !== 'draft' && (bl.length || low(it))){ toast(bl.length ? 'Fix first: ' + bl.map(c => c.check).join('; ') : `SEO score ${score(it)}: needs ${cfg().minScore}+ to publish. Press Auto-fix.`); return; }
+    if(dest === 'download') return download(it);
+    const at = mode === 'schedule' ? document.getElementById('bpAt_' + id)?.value : ''; if(mode === 'schedule' && !at){ toast('Pick a date and time to schedule'); return; }
+    const same = it.dest === to || (it.dest === dest && blogId === B.blogId);  // older posts stored just "hosted"
+    RUN.add(id); it.busy = mode === 'draft' ? 'Saving draft' : 'Publishing'; render();
+    try{
+      const r = await blogApi('/api/blog-engine/publish', {destination: dest, mode, draft: it.draft, identity: blogIdent(), blog_id: blogId, remote_id: same ? it.remoteId || '' : '', publish_at: at ? new Date(at).toISOString() : ''});
+      Object.assign(it, {dest: to, remoteId: r.remote_id, url: r.url || (same ? it.url : ''), prUrl: r.pr_url || '', stage: mode === 'publish' ? 'published' : mode === 'schedule' ? 'scheduled' : 'ready', publishedAt: mode === 'publish' ? nowIso() : it.publishedAt, scheduledFor: at || null});
+      it.log.push({at: nowIso(), msg: `${mode === 'draft' ? 'Saved as draft' : mode === 'schedule' ? 'Scheduled' : same && it.publishedAt ? 'Published / updated' : 'Published'} on ${destName(to)}${r.url ? ' · ' + r.url : ''}${r.pr_url ? ' · pull request ' + r.pr_url : ''}`});
+      if(mode !== 'draft'){ aivAdd(it.q, {src: 'Blog pipeline', tags: ['published blog']}); const Q = aiv().play?.bank?.result?.questions?.find(x => blogNorm(x.question) === blogNorm(it.q)); if(Q && r.url) Q.landing_page = r.url; }
+      toast(dest === 'repo' ? 'Pull request opened: it goes live after the repo checks pass' : mode === 'draft' ? `Draft saved on ${destName(to)}` : mode === 'schedule' ? 'Scheduled' : `Live on ${destName(to)}: tracking this question in AI visibility`);
+    }catch(err){ it.log.push({at: nowIso(), msg: 'Publish failed: ' + err.message}); toast('Publish failed: ' + err.message); }
+    RUN.delete(id); it.busy = null; save(); render();
+  }
+  blogPublish = publishTo;
+
+  const PREV = new Map();  // blog id → {k, html}: the article rendered by the server, kept until the text changes
+  async function loadPrev(it){
+    const d = it.draft, k = d.title + '\n' + d.markdown; if(PREV.get(it.id)?.k === k) return;
+    PREV.set(it.id, {k, html: ''});
+    try{ PREV.set(it.id, {k, html: (await blogApi('/api/blog-engine/html', {draft: {...d, cover: ''}, identity: blogIdent()})).html}); }
+    catch(err){ PREV.set(it.id, {k, html: `<p class="bs-err">Preview failed: ${esc(err.message)}</p>`}); }
+    render();
+  }
   async function blogFix(id){
     const it = blogS().items.find(x => x.id === id); if(!it?.draft || RUN.has(id)) return;
     const ctx = blogCtx(), before = score(it); RUN.add(id); it.busy = 'Raising SEO score'; render();
@@ -135,16 +190,54 @@ No text, letters, numbers, logos, watermarks, signage, UI elements or borders. N
     return `<div class="bs-cover empty${big ? ' big' : ''}" style="--h:${h}"><span>${esc(it.kw || it.q)}</span>${it.busy === 'Creating image' ? '<i>Creating image…</i>' : ''}</div>`;
   }
 
-  function card(it){
-    const d = it.draft, s = score(it), busy = !!it.busy;
-    const act = it.stage === 'idea'
-      ? `<button class="btn pri sm" data-a="blogDraft" data-x="${it.id}" ${busy ? 'disabled' : ''}>✍ Write</button><button class="btn ghost sm" data-a="bsOpen" data-x="${it.id}">Settings</button><button class="btn ghost sm bs-x" data-a="blogDel" data-x="${it.id}" title="Remove from studio" aria-label="Remove">✕</button>`
-      : `<button class="btn pri sm" data-a="bsOpen" data-x="${it.id}">Open</button>${it.url ? `<a class="btn ghost sm" href="${esc(it.url)}" target="_blank" rel="noopener">View ↗</a>` : ''}`;
-    return `<article class="bs-card${busy ? ' is-busy' : ''}">${cover(it)}
-      <div class="bs-card-b"><div class="bs-row">${stagePill(it)}<span class="bs-kind">${it.kw && blogNorm(it.kw) === blogNorm(it.q) ? 'Keyword' : 'Question'} · ${esc(it.src)}</span></div>
-      <h3>${esc(d?.title || it.q)}</h3>${d ? `<p class="bs-target">Answers: ${esc(it.q)}</p>` : ''}
-      <div class="bs-stats">${d ? `<span>${words(d.markdown)} words</span>` : `<span>~${eff(it).words} words</span>`}${s != null ? `<span class="bs-score${low(it) ? ' low' : ''}" style="--s:${s}"><i></i>SEO ${s}</span>` : ''}${overrides(it).length ? '<span title="Has its own settings">⚙ custom</span>' : ''}${it.err ? `<span class="bs-err" title="${esc(it.err)}">failed</span>` : ''}</div>
-      <div class="bs-row bs-act">${act}</div></div></article>`;
+  const ring = (it, big) => { const s = score(it); if(s == null) return `<span class="bs-ring none" title="Scored after the blog is written">–</span>`;
+    return `<button class="bs-ring${low(it) ? ' low' : ''}${big ? ' big' : ''}" style="--s:${s}" ${low(it) ? `data-a="bsFix" data-x="${it.id}" title="Below ${cfg().minScore}: click to auto-fix"` : `data-a="bsPrev" data-x="${it.id}" title="SEO score ${s}/100"`}><b>${s}</b></button>`; };
+  const spin = t => `<span class="bs-run"><i></i>${t}…</span>`;
+
+  // One row per blog: title → Generate blog → Generate image → SEO score → Publish to [dropdown]
+  function row(it){
+    const d = it.draft, busy = !!it.busy, chk = (S.ui.bsChk || {})[it.id], img = it.img || (d?.cover ? {url: d.cover} : null), live = it.stage === 'published' || it.stage === 'scheduled';
+    const content = it.busy === 'Writing' || it.busy === 'Raising SEO score' ? spin(it.busy === 'Writing' ? 'Writing' : 'Fixing')
+      : d ? `<span class="bs-done">✓ ${words(d.markdown).toLocaleString()} words</span><span class="bs-mini"><button class="bs-link" data-a="bsPrev" data-x="${it.id}">Preview</button><button class="bs-link" data-a="blogDraft" data-x="${it.id}" ${busy ? 'disabled' : ''} title="Write it again">Rewrite</button></span>`
+      : `<button class="btn pri sm" data-a="blogDraft" data-x="${it.id}" ${busy ? 'disabled' : ''}>✍ Generate blog</button>${it.err ? `<span class="bs-err" title="${esc(it.err)}">Last try failed</span>` : `<span class="bs-mini">~${eff(it).words} words</span>`}`;
+    const image = it.busy === 'Creating image' ? spin('Creating')
+      : img ? `<span class="bs-done">✓ ${it.img?.width ? `${it.img.width}×${it.img.height} · ${kb(it.img.bytes)}` : 'Image set'}</span><span class="bs-mini"><button class="bs-link" data-a="bsImg" data-x="${it.id}" ${busy ? 'disabled' : ''}>New image</button></span>`
+      : `<button class="btn sm" data-a="bsImg" data-x="${it.id}" ${busy ? 'disabled' : ''}>🖼 Generate image</button><span class="bs-mini">${eff(it).img.size.replace('x', '×')}</span>`;
+    const pub = it.busy === 'Publishing' || it.busy === 'Saving draft' ? spin(it.busy)
+      : live ? `<span class="bs-live"><i></i>${it.stage === 'scheduled' ? 'Scheduled' : 'Live'} · ${esc(destName(it.dest))}</span><span class="bs-mini">${it.url ? `<a class="bs-link" href="${esc(it.url)}" target="_blank" rel="noopener">View ↗</a>` : ''}<button class="bs-link" data-a="blogPub" data-x="${it.id}" data-m="publish" ${busy || low(it) ? 'disabled' : ''}>Update</button></span>`
+      : `<span class="bs-pubc">${destSel(pubTo(it), `data-ch="bsTo" data-x="${it.id}" ${d ? '' : 'disabled'}`)}<button class="btn ok sm" data-a="blogPub" data-x="${it.id}" data-m="publish" ${!d || busy || low(it) || blogBlocking(it).length ? 'disabled' : ''} title="${!d ? 'Generate the blog first' : low(it) ? `SEO score must be ${cfg().minScore}+` : ''}">Publish</button></span>`;
+    return `<div class="bs-tr${chk ? ' on' : ''}${busy ? ' is-busy' : ''}" role="row">
+      <label class="bs-cb"><input type="checkbox" data-ch="bsChk" data-x="${it.id}" ${chk ? 'checked' : ''} aria-label="Select"></label>
+      <div class="bs-blog"><button class="bs-th" data-a="${d ? 'bsPrev' : 'bsOpen'}" data-x="${it.id}" aria-label="Open">${cover(it)}</button>
+        <div class="bs-bt"><button class="bs-ttl" data-a="${d ? 'bsPrev' : 'bsOpen'}" data-x="${it.id}">${esc(d?.title || it.q)}</button>
+        <div class="bs-sub">${stagePill(it)}<span class="bs-k ${kindOf(it.q)}">${kindOf(it.q) === 'q' ? 'Q' : 'K'}</span><span class="bs-kind">${d ? 'Answers: ' + esc(it.q) : esc(it.src)}</span>${overrides(it).length ? '<span class="bs-kind" title="Has its own settings">⚙</span>' : ''}</div></div></div>
+      <div class="bs-step" data-h="Content">${content}</div>
+      <div class="bs-step" data-h="Image">${image}</div>
+      <div class="bs-step c" data-h="SEO">${ring(it)}</div>
+      <div class="bs-step" data-h="Publish">${pub}</div>
+      <div class="bs-more"><button class="btn ghost sm" data-a="bsOpen" data-x="${it.id}" title="Edit and settings">Edit</button><button class="btn ghost sm" data-a="bsDel" data-x="${it.id}" title="Remove from studio" aria-label="Remove">✕</button></div></div>`;
+  }
+
+  // "They can see it": Google result, social card, the article as readers get it, and publish, all in one drawer
+  function drawer(it){
+    const d = it.draft; if(!d) return ''; loadPrev(it);
+    const P = PREV.get(it.id), I = aivIdentity(), host = String(I.domain || 'yoursite.com').replace(/^https?:\/\/|\/.*$/g, ''), live = it.stage === 'published';
+    const mt = d.meta_title || d.title, md = d.meta_description || d.excerpt || '', u = it.img?.url || d.cover;
+    const cnt = (n, max, min) => `<em class="${n > max || n < min ? 'bad' : ''}">${n}/${max}</em>`;
+    return `<div class="bs-scrim" data-a="bsPrev" data-x=""></div><aside class="bs-drawer" role="dialog" aria-label="Blog preview">
+      <header class="bs-dh"><div>${stagePill(it)}<h2>${esc(d.title)}</h2><p>Answers: ${esc(it.q)}</p></div><button class="btn ghost sm" data-a="bsPrev" data-x="" aria-label="Close">✕</button></header>
+      <div class="bs-dbar">${ring(it, true)}<div class="bs-dmeta"><b>${low(it) ? `Needs ${cfg().minScore}+ to publish` : 'Ready to publish'}</b><span>${words(d.markdown).toLocaleString()} words · ${(d.faq || []).length} FAQs · ${esc(it.model || '')}</span></div>
+        <span style="flex:1"></span>${low(it) ? `<button class="btn pri sm" data-a="bsFix" data-x="${it.id}" ${it.busy ? 'disabled' : ''}>✨ Auto-fix</button>` : ''}<button class="btn ghost sm" data-a="bsOpen" data-x="${it.id}">✎ Edit</button>
+        <button class="btn ghost sm" data-a="bsImg" data-x="${it.id}" ${it.busy ? 'disabled' : ''}>${it.busy === 'Creating image' ? 'Creating…' : u ? '↻ New image' : '🖼 Generate image'}</button></div>
+      <div class="bs-dpub">${destSel(pubTo(it), `data-ch="bsTo" data-x="${it.id}"`)}<button class="btn ok sm" data-a="blogPub" data-x="${it.id}" data-m="publish" ${it.busy || low(it) || blogBlocking(it).length ? 'disabled' : ''}>${live && it.dest === pubTo(it) ? '↻ Update' : 'Publish now'}</button>
+        <input type="datetime-local" id="bpAt_${it.id}" aria-label="Publish date"><button class="btn sm" data-a="blogPub" data-x="${it.id}" data-m="schedule" ${it.busy || low(it) ? 'disabled' : ''}>Schedule</button><button class="btn ghost sm" data-a="blogPub" data-x="${it.id}" data-m="draft" ${it.busy ? 'disabled' : ''}>Save as draft</button>
+        ${it.url ? `<a class="bs-link" href="${esc(it.url)}" target="_blank" rel="noopener">${esc(it.url.replace(/^https?:\/\//, ''))} ↗</a>` : ''}</div>
+      <div class="bs-dgrid"><section><h4>Google result ${cnt(mt.length, 60, 30)} ${cnt(md.length, 160, 120)}</h4>
+          <div class="bs-serp"><div class="bs-surl"><i>${esc(host[0] || 'W').toUpperCase()}</i><span><b>${esc(I.name || host)}</b>${esc(host)} › blog › ${esc(d.slug || '')}</span></div><h3>${esc(mt.length > 60 ? mt.slice(0, 58) + '…' : mt)}</h3><p>${esc(md.length > 160 ? md.slice(0, 157) + '…' : md)}</p></div></section>
+        <section><h4>Social share</h4><div class="bs-og">${u ? `<img src="${esc(src(u))}" alt="">` : '<div class="bs-og0">No image yet</div>'}<div><span>${esc(host.toUpperCase())}</span><b>${esc(mt)}</b><p>${esc(md)}</p></div></div></section></div>
+      <article class="bs-read">${u ? `<img class="bs-hero-img" src="${esc(src(u))}" alt="${esc(d.cover_alt || '')}">` : ''}<h1>${esc(d.title)}</h1>
+        ${P?.html ? P.html : '<p class="bs-mini">Rendering…</p>'}
+        ${(d.faq || []).length ? `<h2>Frequently asked questions</h2>${d.faq.map(f => `<details><summary>${esc(f.q)}</summary><p>${esc(f.a)}</p></details>`).join('')}` : ''}</article></aside>`;
   }
 
   function settings(){
@@ -158,9 +251,11 @@ No text, letters, numbers, logos, watermarks, signage, UI elements or borders. N
         <div class="bs-row"><button class="btn ghost sm" data-a="bsLoadBuiltin">Load the built-in prompt to edit</button>${c.master ? '<button class="btn ghost sm" data-a="bsClearMaster">Clear (use built-in)</button>' : ''}</div></details>
         <div class="bs-2">${field('Length', `<select data-ch="blogWords">${WORDS.map(n => opt(String(n), '~' + n + ' words', String(B.words))).join('')}</select>`)}
           ${field('Minimum SEO score', `<select data-ch="bsCfg" data-k="minScore">${[90, 95, 100].map(n => opt(String(n), n + ' / 100', String(c.minScore))).join('')}</select>`, 'AI revises until it gets there')}</div>
-        <h4>Publish to</h4><div class="bp-dest bs-dest">
+        <h4>Publish to <em>default for new blogs · each blog can pick its own</em></h4><div class="bp-dest bs-dest">
           ${dest('hosted', 'Hosted blog', hosted.length > 0, hosted.length ? `<select data-ch="blogHosted">${hosted.map(h => opt(h.id, h.name + ' — ' + h.url.replace(/^https?:\/\//, ''), B.blogId)).join('')}</select>` : `<span>Fast, SEO-ready, hosted by Papermark.</span><button class="btn sm pri" data-a="blogMakeHosted" style="align-self:flex-start;margin-top:4px">Create hosted blog</button>`)}
           ${dest('wordpress', 'WordPress', !!D?.wordpress?.ready, D?.wordpress?.ready ? esc(D.wordpress.site) : 'Add WP_URL, WP_USER and an application password in API keys')}
+          ${dest('ghost', 'Ghost', !!D?.ghost?.ready, D?.ghost?.ready ? esc(D.ghost.site) : 'Add GHOST_URL and GHOST_ADMIN_KEY (Ghost Admin → Integrations) in API keys')}
+          ${dest('shopify', 'Shopify blog', !!D?.shopify?.ready, D?.shopify?.ready ? esc(D.shopify.store) : 'Add SHOPIFY_STORE, SHOPIFY_TOKEN (Admin API, write_content) and SHOPIFY_BLOG_ID in API keys')}
           ${dest('webhook', 'Your website (webhook)', !!D?.webhook?.ready, D?.webhook?.ready ? esc(D.webhook.url) : 'Add BLOG_WEBHOOK_URL in API keys')}
           ${dest('repo', 'Website repo (Git + CI/CD)', !!D?.repo?.ready, D?.repo?.ready ? esc(D.repo.repo) + ' · ' + esc(D.repo.dir) + ' · pull request, merged after checks pass' : D?.repo?.connected ? 'No posts folder found: set it in Setup → Website code' : 'Connect GitHub or GitLab in Setup → Website code')}</div></div>
       <div class="bs-sec"><h4>Featured image</h4>
@@ -194,8 +289,8 @@ No text, letters, numbers, logos, watermarks, signage, UI elements or borders. N
     const d = it.draft, e = eff(it), o = it.cfg || {}, oi = o.img || {}, c = cfg(), bl = d ? blogBlocking(it) : [], s = score(it), busy = !!it.busy, stop = busy || bl.length || low(it);
     const img = it.img, [w, h] = e.img.size.split('x');
     const pubBtns = !d ? '' : it.stage !== 'published'
-      ? `<button class="btn ok sm" data-a="blogPub" data-x="${it.id}" data-m="publish" ${stop ? 'disabled' : ''}>Publish now</button><input type="datetime-local" id="bpAt_${it.id}" aria-label="Publish date"><button class="btn sm" data-a="blogPub" data-x="${it.id}" data-m="schedule" ${stop ? 'disabled' : ''}>Schedule</button><button class="btn ghost sm" data-a="blogPub" data-x="${it.id}" data-m="draft" ${busy ? 'disabled' : ''}>Save as draft on site</button>`
-      : `<button class="btn sm" data-a="blogPub" data-x="${it.id}" data-m="publish" ${stop ? 'disabled' : ''}>↻ Update on site</button>`;
+      ? `${destSel(pubTo(it), `data-ch="bsTo" data-x="${it.id}"`)}<button class="btn ok sm" data-a="blogPub" data-x="${it.id}" data-m="publish" ${stop ? 'disabled' : ''}>Publish now</button><input type="datetime-local" id="bpAt_${it.id}" aria-label="Publish date"><button class="btn sm" data-a="blogPub" data-x="${it.id}" data-m="schedule" ${stop ? 'disabled' : ''}>Schedule</button><button class="btn ghost sm" data-a="blogPub" data-x="${it.id}" data-m="draft" ${busy ? 'disabled' : ''}>Save as draft on site</button>`
+      : `${destSel(pubTo(it), `data-ch="bsTo" data-x="${it.id}"`)}<button class="btn sm" data-a="blogPub" data-x="${it.id}" data-m="publish" ${stop ? 'disabled' : ''}>${it.dest === pubTo(it) ? '↻ Update on ' + esc(destName(it.dest)) : 'Publish here too'}</button>`;
     const main = d ? `<div class="bs-sec">
         ${field('Title (H1)', `<input type="text" class="bs-title" data-ch="blogEd" data-x="${it.id}" data-k="title" value="${esc(d.title)}">`)}
         ${field('Article', `<textarea class="bs-mono bs-md" data-ch="blogEd" data-x="${it.id}" data-k="markdown">${esc(d.markdown)}</textarea>`, bl.length ? 'replace every [placeholder] with a real fact' : '')}
@@ -230,22 +325,33 @@ No text, letters, numbers, logos, watermarks, signage, UI elements or borders. N
       <div class="bs-edb"><div>${main}</div><aside>${imgCard}${own}${checks}${it.log?.length ? `<details class="bs-side"><summary>History (${it.log.length})</summary>${it.log.slice(-8).reverse().map(l => `<div class="bs-log"><time>${fmtT(l.at)}</time>${esc(l.msg)}</div>`).join('')}</details>` : ''}</aside></div></section>`;
   }
 
+  let fresh = false;
+  function list(items){
+    const sel = items.filter(i => (S.ui.bsChk || {})[i.id]), n = sel.length, all = n === items.length;
+    const bar = n ? `<div class="bs-bulk" role="toolbar" aria-label="Selected blogs"><b>${n} selected</b>
+        <button class="btn sm" data-a="bsBulk" data-x="draft">✍ Generate blogs</button><button class="btn sm" data-a="bsBulk" data-x="image">🖼 Generate images</button>
+        <span class="bs-pubc">${destSel(pick(S.ui.bsBulkTo), 'data-ch="ui" data-k="bsBulkTo"')}<button class="btn ok sm" data-a="bsBulk" data-x="publish">Publish ${n}</button></span>
+        <span style="flex:1"></span><button class="btn ghost sm" data-a="bsBulk" data-x="del">Remove</button><button class="btn ghost sm" data-a="bsChkAll" data-x="0">Clear</button></div>` : '';
+    return `${bar}<div class="bs-tbl" role="table" aria-label="Blogs"><div class="bs-tr bs-thd" role="row"><label class="bs-cb"><input type="checkbox" data-a="bsChkAll" data-x="${all ? 0 : 1}" ${all ? 'checked' : ''} aria-label="Select all"></label><span>Blog</span><span>Content</span><span>Image</span><span class="c">SEO</span><span>Publish to</span><span></span></div>
+      ${items.map(row).join('')}</div>`;
+  }
   function vStudio(){
-    const B = blogS(); if(!B.dests) setTimeout(() => blogDests(), 0);
+    const B = blogS(); if(!fresh){ fresh = true; setTimeout(() => blogDests(true), 0); }  // keys may have changed since last visit
     B.items.forEach(i => { if(i.busy && !RUN.has(i.id)) i.busy = null; });
     const c = cfg(), open = B.items.find(i => i.id === S.ui.bpOpen);
     const st = S.ui.bpStage || 'all', counts = Object.fromEntries(Object.keys(STAGE).map(k => [k, B.items.filter(i => i.stage === k).length]));
     const items = B.items.filter(i => st === 'all' || i.stage === st), ideas = counts.idea, newN = research().length;
     const n = +S.ui.bsN || 3, queued = Math.min(n, ideas);
-    const head = `<header class="bs-hero"><div><h1>Blog studio</h1><p>AI picks the topics from your keywords, AI questions and competitor gaps, writes the article and makes the image. You review and publish.</p>
-        <div class="bs-meta"><button class="bs-chip ${c.master.trim() ? 'on' : ''}" data-a="bsSettings">${c.master.trim() ? '● Your master prompt' : '○ Built-in prompt'}</button><button class="bs-chip" data-a="bsSettings">${c.img.on ? `Images ${c.img.size.replace('x', '×')} · ${c.img.fmt.toUpperCase()} · ≤ ${c.img.maxMb} MB` : 'Images off'}</button><button class="bs-chip" data-a="bsSettings">~${B.words} words · ${esc({hosted: 'Hosted blog', wordpress: 'WordPress', webhook: 'Webhook'}[B.dest] || B.dest)}</button></div></div>
+    const head = `<header class="bs-hero"><div><h1>Create blogs</h1><p>Each topic comes from your keywords, AI questions or competitor gaps. Generate the blog, generate its image, check the SEO score, then publish wherever you are connected.</p>
+        <div class="bs-meta"><button class="bs-chip ${c.master.trim() ? 'on' : ''}" data-a="bsSettings">${c.master.trim() ? '● Your master prompt' : '○ Built-in prompt'}</button><button class="bs-chip" data-a="bsSettings">${c.img.on ? `Images ${c.img.size.replace('x', '×')} · ${c.img.fmt.toUpperCase()} · ≤ ${c.img.maxMb} MB` : 'Images off'}</button><button class="bs-chip" data-a="bsSettings">~${B.words} words · SEO ${c.minScore}+ · ${esc(destName(defTo()))}</button></div></div>
       <div class="bs-row"><button class="btn ghost" data-a="bsSettings">⚙ Settings</button><button class="btn ghost" data-a="bsPicker">＋ Choose topics${newN ? ` <b class="bs-badge">${newN}</b>` : ''}</button>
         <span class="bs-go"><button class="btn pri" data-a="bsAuto" ${RUN.size || (!ideas && !newN) ? 'disabled' : ''} title="${queued ? `Writes ${queued} queued topic${queued === 1 ? '' : 's'}${n > queued ? ` + ${n - queued} picked by AI` : ''}` : 'AI picks the best topics from your research'}">${RUN.size ? 'Writing…' : `✨ Write ${n} blog${n === 1 ? '' : 's'} for me`}</button><select data-ch="ui" data-k="bsN" aria-label="How many blogs">${[1, 3, 5, 10].map(x => opt(String(x), String(x), String(n))).join('')}</select></span></div></header>`;
-    if(open) return `<div class="bs">${head}${S.ui.bsSet ? settings() : ''}${editor(open)}</div>`;
+    const pv = B.items.find(i => i.id === S.ui.bsPrev && i.draft), dr = pv ? drawer(pv) : '';
+    if(open) return `<div class="bs">${head}${S.ui.bsSet ? settings() : ''}${editor(open)}${dr}</div>`;
     return `<div class="bs">${head}${S.ui.bsSet ? settings() : ''}${S.ui.bsPick ? picker() : ''}
       <nav class="bs-rail" aria-label="Filter by stage"><button class="${st === 'all' ? 'on' : ''}" data-a="ui" data-k="bpStage" data-x="all"><b>${B.items.length}</b>All blogs</button>${Object.entries(STAGE).map(([k, [l]]) => `<button class="${st === k ? 'on' : ''}" data-a="ui" data-k="bpStage" data-x="${k}"><b>${counts[k]}</b>${l}</button>`).join('')}</nav>
       <div class="bs-compose"><input type="text" id="bsNew" placeholder="Or type your own topic: a question or a keyword (optional)" aria-label="New blog topic"><button class="btn" data-a="bsAdd">Add</button></div>
-      ${items.length ? `<div class="bs-grid">${items.map(card).join('')}</div>` : `<div class="bs-emptyst"><h3>${B.items.length ? 'Nothing in this stage' : 'No blogs yet'}</h3><p>${newN ? `Press <b>✨ Write ${n} blogs for me</b> and AI picks the best of ${newN} topics from your research.` : 'Research keywords or generate AI questions first, or type a topic above.'} You can also press <b>✍ Blog</b> next to any keyword or question in the app.</p></div>`}</div>`;
+      ${items.length ? list(items) : `<div class="bs-emptyst"><h3>${B.items.length ? 'Nothing in this stage' : 'No blogs yet'}</h3><p>${newN ? `Press <b>✨ Write ${n} blogs for me</b> and AI picks the best of ${newN} topics from your research.` : 'Research keywords or generate AI questions first, or type a topic above.'} You can also press <b>✍ Blog</b> next to any keyword or question in the app.</p></div>`}${dr}</div>`;
   }
   vBlogPipe = vStudio;  // merge.js mounts it as the Blog page's first tab
   if(typeof VIEWS === 'object') VIEWS.aivblog = vStudio;
@@ -259,8 +365,11 @@ No text, letters, numbers, logos, watermarks, signage, UI elements or borders. N
     bsKw: (e, ds) => { const it = blogS().items.find(x => x.id === ds.x); if(it) it.kw = e.target.value.trim(); },
     bsNote: (e, ds) => { const it = blogS().items.find(x => x.id === ds.x); if(it) it.notes = e.target.value.trim(); },
     bsSel: (e, ds) => { (S.ui.bsSel = S.ui.bsSel || {})[ds.x] = e.target.checked; },
+    bsChk: (e, ds) => { (S.ui.bsChk = S.ui.bsChk || {})[ds.x] = e.target.checked; render(); },
+    bsTo: (e, ds) => { const it = blogS().items.find(x => x.id === ds.x); if(it){ it.pubTo = e.target.value; render(); } },
   });
   Object.assign(ACT, {
+    blogPub: ds => { publishTo(ds.x, ds.m); return 'norender'; },
     blogAdd: ds => { const it = blogAdd(ds.q, ds.src, ds.kw); toast(it ? `Added to Blog studio: “${String(ds.q).slice(0, 60)}”` : 'Already in Blog studio'); },
     bsAdd: () => { const v = document.getElementById('bsNew')?.value || ''; toast(blogAdd(v, 'Typed', kindOf(v) === 'k' ? v : '') ? 'Added' : 'Type at least 3 characters that are not already in the studio'); },
     bsAuto: () => { const n = +S.ui.bsN || 3, B = blogS(); const ids = B.items.filter(i => i.stage === 'idea').slice(0, n).map(i => i.id);
@@ -280,6 +389,16 @@ No text, letters, numbers, logos, watermarks, signage, UI elements or borders. N
     bsResetItem: ds => { const it = blogS().items.find(x => x.id === ds.x); if(it){ it.cfg = {}; toast('This blog now uses the studio settings'); } },
     bsImg: ds => { blogImage(ds.x); return 'norender'; },
     bsFix: ds => { blogFix(ds.x); return 'norender'; },
+    bsPrev: ds => { S.ui.bsPrev = ds.x || null; },
+    bsDel: ds => { const B = blogS(), it = B.items.find(x => x.id === ds.x); if(it?.draft && !confirm(`Remove “${it.draft.title}” from the studio? The written blog is deleted here (a published copy stays on your site).`)) return 'norender'; B.items = B.items.filter(x => x.id !== ds.x); },
+    bsChkAll: ds => { const st = S.ui.bpStage || 'all'; S.ui.bsChk = {}; if(ds.x === '1') blogS().items.filter(i => st === 'all' || i.stage === st).forEach(i => S.ui.bsChk[i.id] = true); },
+    bsBulk: ds => { const B = blogS(), ids = B.items.filter(i => (S.ui.bsChk || {})[i.id]).map(i => i.id), get = id => B.items.find(x => x.id === id);
+      if(ds.x === 'del'){ if(!confirm(`Remove ${ids.length} blog${ids.length === 1 ? '' : 's'} from the studio? Published copies stay on your sites.`)) return 'norender'; B.items = B.items.filter(i => !ids.includes(i.id)); S.ui.bsChk = {}; return; }
+      const run = {draft: id => !get(id)?.draft && blogDraft(id), image: id => !get(id)?.img && blogImage(id),
+        publish: id => { const it = get(id); if(!it?.draft || low(it) || blogBlocking(it).length || it.stage === 'published') return; it.pubTo = pick(S.ui.bsBulkTo); return publishTo(id, 'publish'); }}[ds.x];
+      const skip = ds.x === 'publish' ? ids.filter(id => { const it = get(id); return !it.draft || low(it) || blogBlocking(it).length; }).length : 0;
+      toast(`Working on ${ids.length - skip} blog${ids.length - skip === 1 ? '' : 's'}${skip ? ` · ${skip} skipped (not written yet or SEO below ${cfg().minScore})` : ''}`);
+      (async () => { for(const id of ids) await run(id); })(); return 'norender'; },
     bsImgDel: ds => { const it = blogS().items.find(x => x.id === ds.x); if(!it) return; it.img = null; if(it.draft){ it.draft.cover = ''; } },
   });
 
@@ -308,10 +427,6 @@ No text, letters, numbers, logos, watermarks, signage, UI elements or borders. N
 .bs-seg{display:inline-flex;background:var(--soft);border-radius:9px;padding:3px;gap:2px}
 .bs-seg button{all:unset;cursor:pointer;padding:5px 11px;border-radius:7px;font-size:12.5px;color:var(--ink2)}
 .bs-seg button.on{background:var(--panel);color:var(--ink);box-shadow:0 1px 2px rgba(16,24,40,.08);font-weight:600}.bs-seg b{font-weight:500;color:var(--ink3);margin-left:3px}
-.bs-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(272px,1fr));gap:14px}
-.bs-card{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:var(--bs-r);background:var(--panel);overflow:hidden;transition:box-shadow .2s,transform .2s,border-color .2s}
-.bs-card:hover{box-shadow:var(--lift);border-color:var(--line);transform:translateY(-1px)}
-.bs-card.is-busy{border-color:var(--ink3)}
 .bs-cover{position:relative;aspect-ratio:16/9;background:var(--soft);overflow:hidden}
 .bs-cover img{width:100%;height:100%;object-fit:cover;display:block}
 .bs-cover.empty{display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-end;padding:14px;background:linear-gradient(135deg,hsl(var(--h) 45% 94%),hsl(calc(var(--h) + 40) 50% 86%));aspect-ratio:16/9}
@@ -319,12 +434,7 @@ No text, letters, numbers, logos, watermarks, signage, UI elements or borders. N
 .bs-cover.empty i{font:500 11.5px var(--f-body);color:hsl(var(--h) 30% 35%);margin-top:6px;font-style:normal;animation:bsPulse 1.4s ease-in-out infinite}
 .bs-cover.big{border-radius:10px;border:1px solid var(--line2)}
 @keyframes bsPulse{50%{opacity:.4}}
-.bs-card-b{display:flex;flex-direction:column;gap:8px;padding:12px 14px 14px;flex:1}
-.bs-card h3{margin:0;font:600 15px/1.3 var(--f-display);color:var(--ink);letter-spacing:-.01em;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-.bs-target{margin:0;font-size:12px;color:var(--ink3);display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden}
 .bs-kind{font-size:11.5px;color:var(--ink3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:200px}
-.bs-stats{display:flex;gap:10px;flex-wrap:wrap;font-size:12px;color:var(--ink2);margin-top:auto}
-.bs-act{padding-top:8px;border-top:1px solid var(--line2)}.bs-act .bs-x{margin-left:auto}
 .bs-pill{display:inline-flex;align-items:center;gap:5px;font:600 11px/1 var(--f-body);padding:4px 8px;border-radius:999px;background:var(--soft);color:var(--ink2);text-transform:uppercase;letter-spacing:.04em}
 .bs-pill:before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor;opacity:.7}
 .bs-pill.ok{background:color-mix(in srgb,var(--ok) 12%,transparent);color:var(--ok)}.bs-pill.warn{background:color-mix(in srgb,var(--warn) 14%,transparent);color:var(--warn)}
@@ -380,8 +490,63 @@ No text, letters, numbers, logos, watermarks, signage, UI elements or borders. N
 .bs-adv>summary{cursor:pointer;font-size:12.5px;font-weight:600;color:var(--ink2);padding:2px 0}.bs-adv>summary em{font-style:normal;font-weight:400;color:var(--ink3);margin-left:4px}.bs-adv[open]{display:flex;flex-direction:column;gap:10px}
 .bs-go{display:inline-flex}.bs-go .btn{border-top-right-radius:0;border-bottom-right-radius:0}.bs-go select{border-top-left-radius:0;border-bottom-left-radius:0;margin-left:-1px;width:auto;padding:0 8px;background:var(--ink);color:var(--panel);border-color:var(--ink)}
 .bs-in{font-size:11.5px;font-weight:600;color:var(--ok);white-space:nowrap}
+.bs-tbl{border:1px solid var(--line);border-radius:var(--bs-r);background:var(--panel);overflow:hidden}
+.bs-tr{display:grid;grid-template-columns:36px minmax(260px,2.2fr) 150px 150px 64px minmax(250px,1.5fr) 84px;gap:12px;align-items:center;padding:12px 14px;border-top:1px solid var(--line2);transition:background .15s}
+.bs-tr:first-child{border-top:0}.bs-tr:hover{background:color-mix(in srgb,var(--soft) 55%,transparent)}.bs-tr.on{background:var(--soft)}
+.bs-thd{padding:9px 14px;background:var(--soft);font:600 11px/1 var(--f-body);text-transform:uppercase;letter-spacing:.07em;color:var(--ink3)}.bs-thd:hover{background:var(--soft)}
+.c{text-align:center;justify-content:center}.bs-cb{display:flex;justify-content:center}.bs-cb input{width:16px;height:16px;cursor:pointer;accent-color:var(--ink)}
+.bs-blog{display:flex;gap:12px;align-items:center;min-width:0}
+.bs-th{all:unset;cursor:pointer;flex:0 0 96px;border-radius:8px;overflow:hidden;border:1px solid var(--line2)}.bs-th .bs-cover{aspect-ratio:16/9!important;padding:6px}.bs-th .bs-cover.empty span{font-size:9.5px;-webkit-line-clamp:2}.bs-th .bs-cover.empty i{display:none}
+.bs-th:focus-visible,.bs-ttl:focus-visible,.bs-ring:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.bs-bt{display:flex;flex-direction:column;gap:6px;min-width:0}
+.bs-ttl{all:unset;cursor:pointer;font:600 14.5px/1.3 var(--f-display);color:var(--ink);letter-spacing:-.01em;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.bs-ttl:hover{text-decoration:underline;text-underline-offset:3px}
+.bs-sub{display:flex;gap:6px;align-items:center;min-width:0}.bs-sub .bs-kind{max-width:none;flex:1;min-width:0}.bs-sub .bs-k{width:17px;height:17px;font-size:9.5px;flex:0 0 auto}
+.bs-step{display:flex;flex-direction:column;align-items:flex-start;gap:4px;min-width:0}.bs-step.c{align-items:center}
+.bs-done{font-size:12.5px;font-weight:600;color:var(--ok);white-space:nowrap}
+.bs-mini{display:flex;gap:10px;font-size:11.5px;color:var(--ink3)}.bs-mini .bs-link{font-size:11.5px}.bs-link[disabled]{opacity:.4;cursor:default}
+.bs-run{display:inline-flex;align-items:center;gap:7px;font-size:12.5px;font-weight:600;color:var(--ink)}
+.bs-run i{width:13px;height:13px;border-radius:50%;border:2px solid var(--line);border-top-color:var(--ink);animation:bsSpin .8s linear infinite}
+@keyframes bsSpin{to{transform:rotate(360deg)}}
+.bs-ring{all:unset;cursor:pointer;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:conic-gradient(var(--ok) calc(var(--s)*1%),var(--line2) 0);position:relative}
+.bs-ring:before{content:"";position:absolute;inset:4px;border-radius:50%;background:var(--panel)}.bs-ring b{position:relative;font:700 12.5px var(--f-display);color:var(--ok);font-variant-numeric:tabular-nums}
+.bs-ring.low{background:conic-gradient(var(--bad) calc(var(--s)*1%),var(--line2) 0)}.bs-ring.low b{color:var(--bad)}
+.bs-ring.none{cursor:default;background:none;border:2px dashed var(--line);box-sizing:border-box;color:var(--ink3);font-size:13px}.bs-ring.none:before{display:none}
+.bs-ring.big{width:54px;height:54px}.bs-ring.big:before{inset:5px}.bs-ring.big b{font-size:16px}
+.bs-pubc{display:flex;gap:6px;align-items:center;width:100%}.bs-dsel{flex:1;min-width:0;max-width:240px;font-size:12.5px}
+.bs-live{display:inline-flex;align-items:center;gap:7px;font-size:12.5px;font-weight:600;color:var(--ink)}.bs-live i{width:8px;height:8px;border-radius:50%;background:var(--ok);box-shadow:0 0 0 3px color-mix(in srgb,var(--ok) 20%,transparent)}
+.bs-more{display:flex;gap:2px;justify-content:flex-end;opacity:.55;transition:opacity .15s}.bs-tr:hover .bs-more,.bs-more:focus-within{opacity:1}
+.bs-bulk{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:10px 14px;border-radius:var(--bs-r);background:var(--ink);color:var(--panel);position:sticky;top:8px;z-index:5;box-shadow:var(--lift)}
+.bs-bulk b{font-size:13px;margin-right:6px}.bs-bulk .btn.ghost{color:var(--panel)}.bs-bulk .btn.ok{background:var(--ok);color:#fff;border-color:var(--ok)}.bs-bulk .bs-pubc{width:auto}
+.bs-scrim{position:fixed;inset:0;background:rgba(15,18,30,.34);z-index:60}
+.bs-drawer{position:fixed;top:0;right:0;bottom:0;width:min(760px,100vw);background:var(--panel);z-index:61;overflow:auto;box-shadow:-24px 0 60px rgba(15,18,30,.18)}
+.bs-dh{display:flex;justify-content:space-between;gap:14px;padding:20px 24px 14px}.bs-dh h2{margin:8px 0 0;font:600 20px/1.25 var(--f-display);letter-spacing:-.015em}.bs-dh p{margin:4px 0 0;font-size:12.5px;color:var(--ink3)}
+.bs-dbar{display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:12px 24px;border-top:1px solid var(--line2);border-bottom:1px solid var(--line2)}
+.bs-dmeta{display:flex;flex-direction:column;gap:2px}.bs-dmeta b{font-size:13.5px}.bs-dmeta span{font-size:12px;color:var(--ink3)}
+.bs-dpub{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:12px 24px;background:var(--soft)}.bs-dpub input{font-size:12px}
+.bs-dgrid{display:grid;grid-template-columns:1fr 1fr;gap:16px;padding:18px 24px}.bs-dgrid h4{margin:0 0 8px;font:600 11px/1 var(--f-body);text-transform:uppercase;letter-spacing:.08em;color:var(--ink3);display:flex;gap:8px}
+.bs-dgrid h4 em{font:500 11px var(--f-mono);text-transform:none;letter-spacing:0;color:var(--ok)}.bs-dgrid h4 em.bad{color:var(--bad)}
+.bs-serp{padding:14px;border:1px solid var(--line2);border-radius:12px;font-family:arial,sans-serif;background:#fff;color:#202124}
+.bs-surl{display:flex;gap:9px;align-items:center;font-size:12px;color:#4d5156}.bs-surl i{width:26px;height:26px;border-radius:50%;background:#f1f3f4;display:grid;place-items:center;font:700 12px arial;color:#5f6368;font-style:normal}.bs-surl span{display:flex;flex-direction:column;line-height:1.3}.bs-surl b{font-weight:400;color:#202124;font-size:13px}
+.bs-serp h3{margin:8px 0 3px;font:400 19px/1.3 arial,sans-serif;color:#1a0dab}.bs-serp p{margin:0;font-size:13.5px;line-height:1.55;color:#4d5156}
+.bs-og{border:1px solid var(--line2);border-radius:12px;overflow:hidden;background:#fff;color:#0f1419}.bs-og img,.bs-og0{width:100%;aspect-ratio:1200/630;object-fit:cover;display:block;background:var(--soft)}.bs-og0{display:grid;place-items:center;font-size:12px;color:var(--ink3)}
+.bs-og>div{padding:10px 12px;display:flex;flex-direction:column;gap:2px}.bs-og span{font-size:11px;color:#536471}.bs-og b{font-size:13.5px;line-height:1.3}.bs-og p{margin:0;font-size:12.5px;color:#536471;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.bs-read{padding:8px 56px 56px;max-width:680px;margin:0 auto;font:17px/1.75 Georgia,'Iowan Old Style',serif;color:var(--ink)}
+.bs-read h1{font:700 32px/1.2 var(--f-display);letter-spacing:-.02em;margin:22px 0 14px}.bs-read h2{font:700 22px/1.3 var(--f-display);margin:34px 0 10px}.bs-read h3{font:600 18px/1.35 var(--f-display);margin:24px 0 8px}
+.bs-read p,.bs-read li{margin:0 0 16px}.bs-read a{color:inherit;text-underline-offset:3px}.bs-read img{max-width:100%;border-radius:10px}.bs-hero-img{display:block;width:100%;margin-top:12px}
+.bs-read table{border-collapse:collapse;width:100%;font:14px/1.5 var(--f-body)}.bs-read th,.bs-read td{border:1px solid var(--line);padding:7px 10px;text-align:left}.bs-read .t{overflow:auto;margin:0 0 18px}
+.bs-read blockquote{margin:0 0 16px;padding:2px 18px;border-left:3px solid var(--ink)}.bs-read code{font:14px var(--f-mono);background:var(--soft);padding:1px 5px;border-radius:4px}
+.bs-read details{border-top:1px solid var(--line2);padding:12px 0}.bs-read summary{cursor:pointer;font:600 16px var(--f-display)}.bs-read details p{margin:8px 0 0}
+@media(max-width:1280px){.bs-tr{grid-template-columns:32px minmax(220px,1fr) 130px 130px 56px minmax(220px,1fr) 64px;gap:10px}.bs-th{flex-basis:72px}}
+@media(max-width:1020px){.bs-thd{display:none}.bs-tr{grid-template-columns:28px 1fr 1fr;row-gap:12px}.bs-cb{grid-row:1/span 4;align-self:start;padding-top:4px}.bs-blog{grid-column:2/-1}.bs-step{grid-column:span 1}.bs-step:before{content:attr(data-h);font:600 10.5px var(--f-body);text-transform:uppercase;letter-spacing:.07em;color:var(--ink3)}.bs-step.c{align-items:flex-start}.bs-more{grid-column:2/-1;justify-content:flex-start;opacity:1}.bs-dgrid{grid-template-columns:1fr}.bs-read{padding:8px 24px 40px}}
 @media(max-width:1100px){.bs-edb{grid-template-columns:1fr}.bs-edb aside{border-left:0;border-top:1px solid var(--line2);position:static}.bs-cols{grid-template-columns:1fr}.bs-cols>.bs-sec+.bs-sec{border-left:0;border-top:1px solid var(--line2)}}
 @media(max-width:720px){.bs-rail{grid-template-columns:repeat(3,1fr)}.bs-2,.bs-3,.bs-faq{grid-template-columns:1fr}.bs-edh{grid-template-columns:1fr}.bs-pub{justify-content:flex-start}.bs-sp{display:none}}
-@media(prefers-reduced-motion:reduce){.bs-card,.bs-card:hover{transition:none;transform:none}.bs-cover.empty i,.bs-pill.run:before{animation:none}}`;
+@media(prefers-reduced-motion:reduce){.bs-cover.empty i,.bs-pill.run:before,.bs-run i{animation:none}}`;
   document.getElementById('bs-css')?.remove(); document.head.append(css);
+
+  try{  // CMS keys for the publish dropdown, in API keys → Website / CMS
+    const grp = KEY_GROUPS.find(g => g[0].includes('Website')) || KEY_GROUPS[KEY_GROUPS.length - 1];
+    for(const r of [['GHOST_URL', 'Ghost site URL', '', 'https://yourblog.ghost.io'], ['GHOST_ADMIN_KEY', 'Ghost Admin API key (Settings → Integrations, id:secret)', '', ''],
+      ['SHOPIFY_STORE', 'Shopify store domain', '', 'yourstore.myshopify.com'], ['SHOPIFY_TOKEN', 'Shopify Admin API token (write_content)', '', 'shpat_…'], ['SHOPIFY_BLOG_ID', 'Shopify blog ID (Online Store → Blog posts → Manage blogs, number in the URL)', '', '']])
+      if(!grp[1].some(x => x[0] === r[0])) grp[1].push(r);
+  }catch(_){}
 })();

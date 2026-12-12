@@ -212,3 +212,20 @@ def test_opportunity_and_visibility_maths():
     assert opp["from_ctr"] == round(1000 * (31.7 - 1) / 100) and opp["from_near"] == 31 and opp["current"] == 50
     vis = next(p for p in rpt.pillars([], 10, gsc, None, None) if p["key"] == "visibility")
     assert vis["score"] == round(50 * 2.5 / 6.2 + 25)  # half CTR vs typical at position 6, half page-1 share
+
+
+def test_ai_content_score():
+    from sve import ai_content as ai
+    human = ("We fixed Mr Rao's leaking bathroom on Tuesday. It took two hours. The old grout had cracked along the tub, "
+             "so water got behind the tiles and soaked the plaster. We cut it out, dried the wall overnight with a fan "
+             "and regrouted with epoxy. Cost: Rs 4,200 including materials. Small job. ") * 6
+    bot = ("In today's fast-paced world, our cutting-edge solutions seamlessly elevate your experience. "
+           "Whether you're a business or an individual, we unlock the power of innovation — and foster growth. "
+           "Furthermore, our holistic approach plays a crucial role in your journey. Moreover, we delve into every detail. ") * 6
+    page = lambda u, t: SimpleNamespace(url=u, status=200, data={"ai_signals": ai.page_signals(t)})
+    assert ai.page_signals("too short") is None
+    low, high = ai.site([page("/h", human)]), ai.site([page("/b", bot)])
+    assert low["risk"] == "low" and high["risk"] == "high" and high["score"] > low["score"] + 40, (low["score"], high["score"])
+    assert ai.site([])["score"] is None
+    teaser = rpt.ai_teaser(high)
+    assert "solutions" not in teaser and teaser["problems"]  # fixes are the paid product

@@ -165,6 +165,13 @@
           <div class="audit-export row">${btn('gqAudCsv', 'Findings CSV', '')}${btn('gqAudPagesCsv', 'Pages CSV', '')}${btn('gqAudSched', 'Re-audit weekly', 'ghost')}</div>
           <p class="muted audit-caption">${esc(card.technical_health.limitations)}</p>` : '<p class="insight-empty">Run an audit to measure site health, crawl coverage and indexability.</p>'}
       </section>
+      ${run?.ai_content?.score != null ? (ai => `<section class="card insight-panel"><header class="insight-heading"><h2>AI-written content</h2>
+        <span>${pill(`${ai.score}% looks AI-written · ${ai.risk} risk`, ai.risk === 'low' ? 'ok' : ai.risk === 'medium' ? 'warn' : 'bad')}</span></header>
+        <p class="muted">${esc(ai.method)}</p>
+        ${ai.top_pages.filter(p => p.score >= 30).map(p => `<div><strong>${p.score}%</strong> ${esc(p.url)}</div>`).join('')}
+        <details class="setup-details"><summary>What this can cause (${ai.problems.length})</summary><ul>${ai.problems.map(x => `<li>${esc(x)}</li>`).join('')}</ul></details>
+        <details class="setup-details" ${ai.risk === 'low' ? '' : 'open'}><summary>How to fix it (${ai.solutions.length})</summary><ol>${ai.solutions.map(x => `<li>${esc(x)}</li>`).join('')}</ol></details>
+      </section>`)(run.ai_content) : ''}
       ${card ? `<div class="insight-grid audit-review">
         <section class="card insight-panel"><header class="insight-heading"><h2>Audit health trend</h2><span>${trend.length} scored ${trend.length === 1 ? 'run' : 'runs'}</span></header>
           ${trend.length > 1 ? lineChart(trend.map(([date])=>date), [{name:'Technical health', color:'var(--accent)', vals:trend.map(([,health])=>health)}], {width:640,h:165,max:100,unit:'%',label:'Technical health by audit date'}) : '<p class="insight-empty">Complete two scored audits to see a trend.</p>'}</section>

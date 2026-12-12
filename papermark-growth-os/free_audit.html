@@ -124,6 +124,14 @@ form.scan:focus-within{box-shadow:0 0 0 3px rgba(255,178,36,.55),0 18px 40px -18
 .trustline{margin:28px 0 0;font-size:13.5px;color:var(--ink2);display:flex;gap:10px;align-items:flex-start;max-width:760px}
 .trustline svg{flex:none;width:18px;height:18px;color:var(--ok);margin-top:2px}
 
+/* ---------- AI content ---------- */
+.ai-top{display:grid;grid-template-columns:auto 1fr auto;gap:22px;align-items:center;margin-bottom:14px}
+.ai-score b{display:block;font-size:44px;line-height:1}.ai-score small{color:var(--ink3)}
+.ai-card h4{margin:16px 0 6px}.ai-card ul{margin:0;padding-left:20px}.ai-pages li{word-break:break-all}
+.plan-box{padding:26px}.plans{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:18px 0}
+.plans a{border:1px solid var(--rule);border-radius:12px;padding:14px;text-decoration:none;color:inherit;display:block}
+.plans a:hover{border-color:var(--ink)}.plans b{display:block;font-size:22px;margin:4px 0}
+@media (max-width:640px){.ai-top,.plans{grid-template-columns:1fr}}
 /* ---------- sources dialog ---------- */
 dialog{border:0;border-radius:18px;padding:0;width:min(560px,calc(100% - 28px));max-height:calc(100vh - 40px);color:var(--ink);box-shadow:0 40px 80px -30px rgba(11,18,56,.55)}
 dialog::backdrop{background:rgba(11,18,56,.62);backdrop-filter:blur(3px)}
@@ -695,7 +703,7 @@ footer.site .wrap{display:flex;justify-content:space-between;gap:12px;flex-wrap:
 
   <div class="wrap report-layout">
     <nav class="rnav" aria-label="Report sections">
-      <a href="#r-overview">Overview</a><a href="#r-health">Health by area</a><a href="#r-findings">Key findings</a><a href="#r-problems">Problems</a><a href="#r-data">Data</a><a href="#provSec" id="sourcesLink">Sources</a>
+      <a href="#r-overview">Overview</a><a href="#r-health">Health by area</a><a href="#r-findings">Key findings</a><a href="#r-ai" id="aiLink">AI content</a><a href="#r-problems">Problems</a><a href="#r-data">Data</a><a href="#provSec" id="sourcesLink">Sources</a>
     </nav>
 
   <main class="report">
@@ -729,6 +737,21 @@ footer.site .wrap{display:flex;justify-content:space-between;gap:12px;flex-wrap:
       </section>
     </section>
     </div>
+
+    <section class="rsec" id="r-ai" hidden>
+      <div class="sec-h"><div><p class="eyebrow">Content authenticity</p><h2>Does this website look AI-written?</h2></div>
+        <p class="sub">An estimate from the text of every crawled page. Search engines and AI assistants reward original, first-hand content.</p></div>
+      <div class="card ai-card">
+        <div class="ai-top">
+          <div class="ai-score"><b id="aiScore">–</b><small>looks AI-written</small></div>
+          <div><span class="pill" id="aiRisk"></span><p id="aiSummary"></p></div>
+          <button class="btn" type="button" id="aiFix">Fix this risk</button>
+        </div>
+        <h4>What this can cause</h4><ul id="aiProblems"></ul>
+        <h4 id="aiPagesH">Pages that read most AI-written</h4><ul class="ai-pages" id="aiPages"></ul>
+        <p class="m" id="aiMethod"></p>
+      </div>
+    </section>
 
     <section class="rsec" id="r-problems">
       <div class="sec-h"><div><p class="eyebrow">Action list</p><h2 id="listTitle">Problems found</h2></div>
@@ -769,6 +792,16 @@ footer.site .wrap{display:flex;justify-content:space-between;gap:12px;flex-wrap:
 </div>
 
 <footer class="site"><div class="wrap"><span>© Papermark</span><span>Read-only access · Keys never stored · Reports signed with HMAC-SHA256</span></div></footer>
+
+<dialog id="planDialog" aria-labelledby="planTitle">
+  <div class="plan-box">
+    <h2 id="planTitle">Fix the AI-content risk</h2>
+    <p class="sub">Log in to get the page-by-page rewrite plan and fix it inside Papermark. Pick a plan to start.</p>
+    <div class="plans" id="plans"></div>
+    <div class="dialog-actions"><button type="button" class="gbtn" id="planClose">Not now</button>
+      <a class="btn" href="/">Log in</a></div>
+  </div>
+</dialog>
 
 <script>
 const $ = id => document.getElementById(id);
@@ -1029,9 +1062,36 @@ function show(r){
     <span class="pill p-${esc(item.severity)}">${esc(item.severity_label)}</span>
     <h3>${esc(item.headline)}</h3><button class="linkbtn" type="button" data-priority="${index}">Review fix ↗</button>
   </article>`).join('');
+  drawAi(r.ai_content);
   draw(); evidence();
   window.scrollTo(0, 0);
 }
+
+const RISK = {low:['Low risk','low'], medium:['Medium risk','medium'], high:['High risk','high']};
+function drawAi(ai){
+  $('r-ai').hidden = $('aiLink').hidden = !ai;
+  if(!ai) return;
+  $('aiScore').textContent = ai.score == null ? '–' : ai.score + '%';
+  $('aiScore').style.color = ai.score == null ? 'var(--ink3)' : color(100 - ai.score);
+  const [label, cls] = RISK[ai.risk] || ['Not measured', 'info'];
+  $('aiRisk').textContent = label; $('aiRisk').className = 'pill p-' + cls;
+  $('aiSummary').textContent = ai.score == null ? ai.method
+    : `Based on ${ai.pages_analyzed} page${ai.pages_analyzed === 1 ? '' : 's'} with enough text. ${ai.risk === 'low' ? 'The copy reads mostly human-written.' : 'Parts of this site read like unedited AI output.'}`;
+  $('aiFix').hidden = ai.score == null || ai.risk === 'low';
+  $('aiProblems').innerHTML = (ai.problems || []).map(p => `<li>${esc(p)}</li>`).join('');
+  const pages = (ai.top_pages || []).filter(p => p.score >= 30);
+  $('aiPagesH').hidden = !pages.length;
+  $('aiPages').innerHTML = pages.map(p => `<li><b>${p.score}%</b> ${esc(p.url)}${p.phrases.length ? ` <span class="sub">(${esc(p.phrases.join(', '))})</span>` : ''}</li>`).join('');
+  $('aiMethod').textContent = ai.score == null ? '' : 'How we estimate this: ' + ai.method;
+}
+let PLANS = null;
+$('aiFix').onclick = async () => {
+  try { PLANS = PLANS || await api('/api/free-audit-plans'); } catch(_) { PLANS = {}; }
+  $('plans').innerHTML = Object.entries(PLANS).map(([k, p]) => `<a href="/?plan=${encodeURIComponent(k)}"><span>${esc(k[0].toUpperCase() + k.slice(1))}</span>
+    <b>$${fmt(p.price_usd)}<small>/mo</small></b><small>${fmt(p.audits)} audits · ${fmt(p.audit_pages)} pages</small></a>`).join('');
+  $('planDialog').showModal();
+};
+$('planClose').onclick = () => $('planDialog').close();
 
 // Download PDF = the browser's print dialog with a print stylesheet; every detail panel is opened for the printout.
 let reopen = [];

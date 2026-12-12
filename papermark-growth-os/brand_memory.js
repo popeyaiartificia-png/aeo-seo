@@ -21,7 +21,7 @@
       <div class="row" style="flex-wrap:nowrap">
         <input type="text" aria-label="Field name" placeholder="Field name, e.g. Pricing" value="${esc(m.label || '')}" data-in="mem" data-id="${m.id}" data-f="label" style="flex:1;font-weight:600">
         <label class="row" style="gap:4px;white-space:nowrap"><input type="checkbox" data-in="mem" data-id="${m.id}" data-f="on" ${m.on !== false ? 'checked' : ''}> Use in AI</label>
-        <button class="btn sm" data-a="memDel" data-id="${m.id}" title="Delete this field">${ico('trash')}</button>
+        <button class="btn sm" data-a="memDel" data-id="${m.id}" title="Delete this field">Delete</button>
       </div>
       <textarea rows="3" aria-label="${esc(m.label || 'Value')}" placeholder="What the AI should know or follow" data-in="mem" data-id="${m.id}" data-f="value">${esc(m.value || '')}</textarea>
     </div>`;

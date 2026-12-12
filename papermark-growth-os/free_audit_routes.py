@@ -175,6 +175,11 @@ def page():
     return FileResponse(HERE / "free_audit.html")
 
 
+@router.get("/api/free-audit-plans")
+def plans():
+    return {k: {"price_usd": p["price_usd"], "audits": p["audits"], "audit_pages": p["audit_pages"]} for k, p in g.PLANS.items()}
+
+
 @router.post("/api/free-audit")
 def start(req: Request, response: Response, url: str = Body(...), credentials: object = Body(None), use_google: bool = Body(True),
           gsc_property: str = Body(""), ga4_property: str = Body("")):

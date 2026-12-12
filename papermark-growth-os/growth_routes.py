@@ -42,6 +42,7 @@ import sve_routes
 from fastapi import APIRouter, Body, HTTPException, Request
 from fastapi.responses import Response
 
+from sve import ai_content as sve_ai
 from sve import answer_engines as sve_ae
 from sve import catalog_extras as sve_cx
 from sve import crawler as sve_crawler
@@ -971,6 +972,7 @@ def execute_audit(key: str, run_id: str) -> dict:
                 finished_at=_now(),
                 pages=len(cd.pages),
                 scorecard=card,
+                ai_content=sve_ai.site(cd.pages.values()),
                 rules_version=sve_rules.RULESET_VERSION,
                 stats={
                     **cd.stats,

@@ -279,6 +279,8 @@ def extract(body: bytes, url: str, headers: dict[str, str], charset: str | None 
     d["js_shell"] = shell and len(words) < 50 and d["script_count"] >= 1
     d["content_stats"] = content_stats(words, len(text), d["html_bytes"])
     d["plaintext_emails"] = sorted(set(_EMAIL.findall(text)))[:20]
+    from .ai_content import page_signals as ai_signals
+    d["ai_signals"] = ai_signals(text)
     first_h1 = d["h1"][0] if d["h1"] else ""
     d["soft404_signal"] = bool(_SOFT404.search(d["title"] or "") or _SOFT404.search(first_h1))
     from .structured import review_conflicts

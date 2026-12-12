@@ -259,6 +259,7 @@
     ['Manage', [
       ['hub', 'Projects', 'folder', 'amber'],
       ['onboard', 'Project setup', 'page'],
+      ['memory', 'Brand Memory', 'bulb'],
     ]],
   ];
   // Everything else, clubbed by job. Anything not listed falls into "More tools".
