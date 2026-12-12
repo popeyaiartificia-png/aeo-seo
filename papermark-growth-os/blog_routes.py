@@ -887,7 +887,17 @@ FAILED CHECKS:
 Return the complete article again as the same JSON object, nothing else."""
 
 
-def improve(k: dict, provider: str, model: str | None, msgs: list[dict], d: dict, gate, target: int, pages: list[str], rounds: int = 2) -> tuple[dict, list[dict], int]:
+def revise_prompt(custom: str, **v) -> str:
+    """The auto-fix instruction: the client's own (from the prompt library) or REVISE_PROMPT; {score} {target} {failed} {pages} are filled in."""
+    t = (custom or "").strip() or REVISE_PROMPT
+    for name, val in v.items():
+        t = t.replace("{" + name + "}", str(val))
+    if "FAILED" not in t.upper() and v.get("failed"):  # a custom prompt that forgot the list still gets it
+        t += f"\n\nFAILED CHECKS:\n{v['failed']}"
+    return t if "JSON" in t else t + "\n\nReturn the complete article again as the same JSON object, nothing else."
+
+
+def improve(k: dict, provider: str, model: str | None, msgs: list[dict], d: dict, gate, target: int, pages: list[str], rounds: int = 2, fix_prompt: str = "") -> tuple[dict, list[dict], int]:
     """Ask the model to fix failed checks until the draft reaches the target score. Keeps the best-scoring version."""
     import onboard_routes
 
@@ -896,7 +906,7 @@ def improve(k: dict, provider: str, model: str | None, msgs: list[dict], d: dict
         used += 1
         failed = "\n".join(f"- {c['check']}" + (f" ({c['detail']})" if c["detail"] else "") for c in best[1] if not c["ok"])
         ask = msgs + [{"role": "assistant", "content": json.dumps(best[0], ensure_ascii=False)},
-                      {"role": "user", "content": REVISE_PROMPT.format(score=seo_score(best[1]), target=target, failed=failed, pages=json.dumps(pages))}]
+                      {"role": "user", "content": revise_prompt(fix_prompt, score=seo_score(best[1]), target=target, failed=failed, pages=json.dumps(pages))}]
         try:
             out = g.llm_complete(k, provider, ask, model, max_tokens=8000, task="blog_revise")
             nd = _clean_draft(onboard_routes.parse_json(out["text"]))
@@ -1099,7 +1109,7 @@ def engine_draft(req: Request, body: dict = Body(...)):
     out = g.llm_complete(k, provider, msgs, model, max_tokens=8000, task="blog_draft")
     d = _clean_draft(onboard_routes.parse_json(out["text"]))
     gate = lambda x: quality_gate(x, domain, [p["url"] for p in pages], comps, words, name, rs["sources"])  # noqa: E731
-    d, checks, rounds = improve(k, provider, model, msgs, d, gate, target, [p["url"] for p in pages])
+    d, checks, rounds = improve(k, provider, model, msgs, d, gate, target, [p["url"] for p in pages], fix_prompt=str(body.get("fix_prompt") or ""))
     return {"draft": d, "checks": checks, "score": seo_score(checks), "target": target, "revisions": rounds, "words_target": words, "research": rs,
             "provider": out["provider"], "model": out["model"], "at": g._now(), "prompt": "master" if master.strip() else "built-in"}
 
@@ -1122,14 +1132,14 @@ def engine_fix(req: Request, body: dict = Body(...)):
              f"Focus keyword: {body.get('keyword') or 'keep the one in primary_keyword'}. Internal links only to: {json.dumps(pages)}. "
              f"External links only to: {json.dumps(sources or [])}.")
     d, checks, rounds = improve(k, provider, model, [{"role": "system", "content": ENGINE_SYSTEM}, {"role": "user", "content": brief}],
-                                _clean_draft(body.get("draft") or {}), gate, target, pages)
+                                _clean_draft(body.get("draft") or {}), gate, target, pages, fix_prompt=str(body.get("fix_prompt") or ""))
     return {"draft": d, "checks": checks, "score": seo_score(checks), "target": target, "revisions": rounds}
 
 
 @router.get("/api/blog-engine/defaults")
 def engine_defaults():
     """The built-in writing instructions, so the Blog studio can show them as the starting point for a master prompt."""
-    return {"master_prompt": ENGINE_STEPS, "variables": list(MASTER_VARS)}
+    return {"master_prompt": ENGINE_STEPS, "variables": list(MASTER_VARS), "fix_prompt": REVISE_PROMPT, "fix_variables": ["score", "target", "failed", "pages"]}
 
 
 @router.post("/api/blog-engine/check")

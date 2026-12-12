@@ -292,3 +292,10 @@ def test_publish_to_ghost_shopify_and_download(c, monkeypatch):
     h = c.post("/api/blog-engine/html", headers=H, json={"draft": d, "identity": ident}).json()
     assert "<h2" in h["html"] and h["document"].startswith("<!DOCTYPE html>") and 'og:image" content="https://cdn.acme.ai/c.webp"' in h["document"]
     assert '<meta name="description" content="How to pick tiles.">' in h["document"] and "BlogPosting" in h["document"] and "FAQPage" in h["document"]
+
+
+def test_custom_fix_prompt_from_library():
+    t = br.revise_prompt("Score {score}, need {target}. Fix:\n{failed}", score=80, target=95, failed="- Meta title", pages="[]")
+    assert t.startswith("Score 80, need 95. Fix:\n- Meta title") and t.endswith("same JSON object, nothing else.")
+    assert "FAILED CHECKS:\n- x" in br.revise_prompt("Make it better.", score=1, target=95, failed="- x", pages="[]")  # list never lost
+    assert br.revise_prompt("", score=1, target=95, failed="- x", pages="[]").startswith("Your article scored 1/100")  # empty = built-in
