@@ -244,3 +244,51 @@ def test_revises_draft_to_target_seo_score(c, monkeypatch):
     monkeypatch.setattr(server, "env_keys", lambda: dict(KEYS, ANTHROPIC_KEY="k"))
     j = c.post("/api/blog-engine/fix", headers=H, json={"draft": bad, "identity": {"name": "Acme", "domain": "acme.ai"}, "min_score": 100}).json()
     assert j["target"] == 100 and j["revisions"] == 2 and "checks" in j
+
+
+def test_publish_to_ghost_shopify_and_download(c, monkeypatch):
+    import base64 as b64
+    import hashlib
+    import hmac
+    secret = "a1" * 32
+    monkeypatch.setattr(server, "env_keys", lambda: dict(KEYS, GHOST_URL="https://news.acme.ai/", GHOST_ADMIN_KEY="kid1:" + secret,
+                                                        SHOPIFY_STORE="https://acme.myshopify.com/", SHOPIFY_TOKEN="shp", SHOPIFY_BLOG_ID="77"))
+    calls = []
+
+    def fake(m, url, **kw):
+        calls.append((m, url, kw))
+        if "ghost" in url:
+            body = {"posts": [{"id": "g1", "url": "https://news.acme.ai/p/", "status": "published", "updated_at": "2026-01-01T00:00:00.000Z"}]}
+        else:
+            body = {"article": {"id": 555}}
+        return httpx.Response(200, json=body, request=httpx.Request(m, url))
+    monkeypatch.setattr(g.httpx, "request", fake)
+    d = {"title": "Tile guide", "slug": "tile-guide", "meta_title": "Tile guide 2026", "meta_description": "How to pick tiles.", "excerpt": "e",
+         "markdown": "Intro.\n\n## Why?\n\nBody.", "tags": ["tiles", "floors"], "faq": [{"q": "Q?", "a": "A."}], "cover": "https://cdn.acme.ai/c.webp", "cover_alt": "A lobby"}
+    ident = {"name": "Acme", "domain": "acme.ai"}
+    dests = c.get("/api/blog-engine/destinations", headers=H).json()
+    assert dests["ghost"]["ready"] and dests["shopify"]["ready"]
+
+    r = c.post("/api/blog-engine/publish", headers=H, json={"destination": "ghost", "mode": "publish", "draft": d, "identity": ident}).json()
+    m, url, kw = calls[-1]
+    tok = kw["headers"]["Authorization"].split()[1].split(".")
+    pad = lambda x: x + "=" * (-len(x) % 4)  # noqa: E731
+    assert m == "POST" and url == "https://news.acme.ai/ghost/api/admin/posts/?source=html" and r == {"destination": "ghost", "remote_id": "g1", "url": "https://news.acme.ai/p/", "status": "published"}
+    assert json.loads(b64.urlsafe_b64decode(pad(tok[0])))["kid"] == "kid1" and json.loads(b64.urlsafe_b64decode(pad(tok[1])))["aud"] == "/admin/"
+    assert b64.urlsafe_b64encode(hmac.new(bytes.fromhex(secret), f"{tok[0]}.{tok[1]}".encode(), hashlib.sha256).digest()).rstrip(b"=").decode() == tok[2]
+    post = kw["json"]["posts"][0]
+    assert post["feature_image"] == d["cover"] and post["meta_title"] == "Tile guide 2026" and post["tags"] == [{"name": "tiles"}, {"name": "floors"}] and "FAQPage" in post["html"]
+    c.post("/api/blog-engine/publish", headers=H, json={"destination": "ghost", "mode": "publish", "draft": d, "identity": ident, "remote_id": "g1"})
+    assert [x[0] for x in calls[-2:]] == ["GET", "PUT"] and calls[-1][2]["json"]["posts"][0]["updated_at"].startswith("2026")  # edit, not a duplicate
+
+    r = c.post("/api/blog-engine/publish", headers=H, json={"destination": "shopify", "mode": "draft", "draft": d, "identity": ident}).json()
+    m, url, kw = calls[-1]
+    art = kw["json"]["article"]
+    assert url == "https://acme.myshopify.com/admin/api/2024-10/blogs/77/articles.json" and kw["headers"]["X-Shopify-Access-Token"] == "shp"
+    assert art["published"] is False and art["handle"] == "tile-guide" and art["image"]["alt"] == "A lobby" and {x["key"] for x in art["metafields"]} == {"title_tag", "description_tag"}
+    assert r["remote_id"] == "555" and r["status"] == "draft"
+    assert c.post("/api/blog-engine/publish", headers=H, json={"destination": "medium", "mode": "publish", "draft": d}).status_code == 422
+
+    h = c.post("/api/blog-engine/html", headers=H, json={"draft": d, "identity": ident}).json()
+    assert "<h2" in h["html"] and h["document"].startswith("<!DOCTYPE html>") and 'og:image" content="https://cdn.acme.ai/c.webp"' in h["document"]
+    assert '<meta name="description" content="How to pick tiles.">' in h["document"] and "BlogPosting" in h["document"] and "FAQPage" in h["document"]

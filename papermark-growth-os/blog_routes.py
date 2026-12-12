@@ -1151,7 +1151,9 @@ def engine_destinations(req: Request):
     return {"hosted": [{"id": b["id"], "name": b["name"], "url": blog_url(b, req)} for b in _blogs(ws).values()],
             "wordpress": {"ready": all(k.get(x) for x in ("WP_URL", "WP_USER", "WP_APP_PASSWORD")), "site": k.get("WP_URL", "")},
             "webhook": {"ready": bool(k.get("BLOG_WEBHOOK_URL")), "url": k.get("BLOG_WEBHOOK_URL", ""), "signed": bool(k.get("BLOG_WEBHOOK_SECRET"))},
-            "repo": {"ready": bool(rc.get("blog")), "connected": bool(rc), "repo": rc.get("repo", ""), "dir": (rc.get("blog") or {}).get("dir", "")}}
+            "repo": {"ready": bool(rc.get("blog")), "connected": bool(rc), "repo": rc.get("repo", ""), "dir": (rc.get("blog") or {}).get("dir", "")},
+            "ghost": {"ready": bool(k.get("GHOST_URL") and k.get("GHOST_ADMIN_KEY")), "site": k.get("GHOST_URL", "")},
+            "shopify": {"ready": all(k.get(x) for x in ("SHOPIFY_STORE", "SHOPIFY_TOKEN", "SHOPIFY_BLOG_ID")), "store": k.get("SHOPIFY_STORE", "")}}
 
 
 def _article_ld(d: dict, url: str, brand: str) -> list[dict]:
@@ -1161,14 +1163,58 @@ def _article_ld(d: dict, url: str, brand: str) -> list[dict]:
     return ld + ([faq_jsonld(d["faq"])] if d.get("faq") else [])
 
 
+def article_html(d: dict, brand: str) -> str:
+    """Cover figure + article + FAQPage JSON-LD: the body every CMS gets."""
+    e = html.escape
+    fig = f'<figure><img src="{e(d["cover"])}" alt="{e(d["cover_alt"] or d["title"])}"></figure>\n' if d.get("cover") else ""
+    ld = json.dumps(faq_jsonld(d["faq"]), ensure_ascii=False).replace("</", "<\\/") if d.get("faq") else ""
+    faq = f'\n<script type="application/ld+json">{ld}</script>' if ld else ""
+    return fig + md_to_html(d["markdown"]) + faq
+
+
+def standalone_html(d: dict, brand: str) -> str:
+    """A complete, SEO-ready HTML page for the Download option."""
+    e = html.escape
+    title, desc = d["meta_title"] or d["title"], d["meta_description"] or d["excerpt"]
+    og = "".join(f'<meta property="{k}" content="{e(v)}">' for k, v in (("og:type", "article"), ("og:title", title), ("og:description", desc), ("og:image", d.get("cover") or "")) if v)
+    ld = json.dumps(_article_ld(d, "", brand)[0], ensure_ascii=False).replace("</", "<\\/")
+    return (f'<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
+            f'<title>{e(title)}</title><meta name="description" content="{e(desc)}">{og}<meta name="twitter:card" content="summary_large_image">'
+            f'<script type="application/ld+json">{ld}</script></head><body><article><h1>{e(d["title"])}</h1>{article_html(d, brand)}</article></body></html>')
+
+
+@router.post("/api/blog-engine/html")
+def engine_html(req: Request, body: dict = Body(...)):
+    d = _clean_draft(body.get("draft") or {})
+    d["cover"] = _abs(d["cover"], srv.keys_for(req).get("PUBLIC_URL") or str(req.base_url))
+    brand = str((body.get("identity") or {}).get("name") or "")
+    return {"html": md_to_html(d["markdown"]), "document": standalone_html(d, brand)}
+
+
+def _ghost_token(admin_key: str) -> str:
+    """Ghost Admin API JWT (HS256, 5 minutes) from an "id:secret" admin key."""
+    kid, _, secret = admin_key.partition(":")
+    try:
+        key = bytes.fromhex(secret)
+    except ValueError as e:
+        raise HTTPException(422, "GHOST_ADMIN_KEY must be the Admin API key (id:secret) from Ghost → Integrations") from e
+    b64 = lambda b: base64.urlsafe_b64encode(b).rstrip(b"=")  # noqa: E731
+    now = int(time.time())
+    msg = b64(json.dumps({"alg": "HS256", "kid": kid, "typ": "JWT"}).encode()) + b"." + b64(json.dumps({"iat": now, "exp": now + 300, "aud": "/admin/"}).encode())
+    return (msg + b"." + b64(hmac.new(key, msg, hashlib.sha256).digest())).decode()
+
+
+DESTINATIONS = ("hosted", "wordpress", "ghost", "shopify", "webhook", "repo")
+
+
 @router.post("/api/blog-engine/publish")
 def engine_publish(req: Request, body: dict = Body(...)):
     key = g._key(req)
     if g._sve_pauses(key).get("publishing"):
         raise HTTPException(409, "Publishing is paused by workspace governance")
     dest, mode = body.get("destination"), body.get("mode") or "draft"
-    if dest not in ("hosted", "wordpress", "webhook", "repo") or mode not in ("draft", "publish", "schedule"):
-        raise HTTPException(422, "destination must be hosted|wordpress|webhook|repo and mode draft|publish|schedule")
+    if dest not in DESTINATIONS or mode not in ("draft", "publish", "schedule"):
+        raise HTTPException(422, f"destination must be {'|'.join(DESTINATIONS)} and mode draft|publish|schedule")
     d = _clean_draft(body.get("draft") or {})
     if not d["markdown"]:
         raise HTTPException(422, "The draft is empty")
@@ -1203,6 +1249,34 @@ def engine_publish(req: Request, body: dict = Body(...)):
     if dest == "repo":  # a file in the site's own repo, shipped through its CI/CD (site_repo.py)
         import site_repo
         return site_repo.publish_blog(key, d, mode, remote)
+    if dest == "ghost":
+        k = srv.keys_for(req)
+        api = srv.need(k, "GHOST_URL").rstrip("/") + "/ghost/api/admin/posts/"
+        hdr = {"Authorization": "Ghost " + _ghost_token(srv.need(k, "GHOST_ADMIN_KEY")), "Accept-Version": "v5.0"}
+        post = {"title": d["title"], "slug": d["slug"], "html": article_html(d, brand), "custom_excerpt": (d["excerpt"] or d["meta_description"])[:300],
+                "meta_title": d["meta_title"], "meta_description": d["meta_description"], "tags": [{"name": t} for t in d["tags"]],
+                "status": {"draft": "draft", "publish": "published", "schedule": "scheduled"}[mode], **({"published_at": at} if mode == "schedule" else {}),
+                **({"feature_image": d["cover"], "feature_image_alt": (d["cover_alt"] or d["title"])[:191]} if d["cover"] else {})}
+        if remote:  # Ghost needs the current updated_at to accept an edit
+            post["updated_at"] = g._call("GET", f"{api}{remote}/", headers=hdr, timeout=60).json()["posts"][0]["updated_at"]
+        j = g._call("PUT" if remote else "POST", f"{api}{remote + '/' if remote else ''}?source=html", headers=hdr, json={"posts": [post]}, timeout=60).json()
+        gp = (j.get("posts") or [{}])[0]
+        return {"destination": dest, "remote_id": str(gp.get("id", "")), "url": gp.get("url", ""), "status": gp.get("status", post["status"])}
+    if dest == "shopify":
+        k = srv.keys_for(req)
+        store = _host(srv.need(k, "SHOPIFY_STORE"))
+        api = f"https://{store}/admin/api/2024-10/blogs/{srv.need(k, 'SHOPIFY_BLOG_ID')}/articles"
+        meta = [{"namespace": "global", "key": key_, "value": v, "type": "single_line_text_field"}
+                for key_, v in (("title_tag", d["meta_title"]), ("description_tag", d["meta_description"])) if v]
+        art = {"title": d["title"], "handle": d["slug"], "body_html": article_html(d, brand), "summary_html": html.escape(d["meta_description"] or d["excerpt"]),
+               "tags": ", ".join(d["tags"]), "author": brand or "Editor", "published": mode != "draft", "metafields": meta,
+               **({"published_at": at} if mode == "schedule" else {}),
+               **({"image": {"src": d["cover"], "alt": d["cover_alt"] or d["title"]}} if d["cover"].startswith("https://") else {})}
+        j = g._call("PUT" if remote else "POST", f"{api}/{remote}.json" if remote else f"{api}.json",
+                    headers={"X-Shopify-Access-Token": srv.need(k, "SHOPIFY_TOKEN")}, json={"article": art}, timeout=60).json()
+        a = j.get("article") or {}
+        return {"destination": dest, "remote_id": str(a.get("id", "")), "url": f"https://{store}/admin/articles/{a.get('id', '')}",
+                "status": "draft" if mode == "draft" else "scheduled" if mode == "schedule" else "published"}
     if dest == "wordpress":
         k = srv.keys_for(req)
         base = srv.need(k, "WP_URL").rstrip("/")
