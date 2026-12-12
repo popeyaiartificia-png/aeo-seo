@@ -278,6 +278,8 @@ def autofill(req: Request, body: dict = Body(...)):
     provider, model = pick_llm(k, body.get("model"))  # fail fast, before crawling
 
     home, links, raw = read_page(site, 6000)
+    if not (home["text"] or home["title"] or home["meta"]):  # parked / blank / JS-only page: the AI would return nothing
+        raise HTTPException(422, f"{home['url']} returned an empty page, so there is nothing to read. Check the website URL.")
     own = _domain(home["url"])
     pages = [home]
     extra = []

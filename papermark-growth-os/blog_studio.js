@@ -59,8 +59,10 @@ No text, letters, numbers, logos, watermarks, signage, UI elements or borders. N
     const it = {id: 'BLG' + (++S.seq), q: text, kw: String(kw || '').trim(), src: from || 'Manual', stage: 'idea', at: nowIso(), log: [{at: nowIso(), msg: 'Added from ' + (from || 'manual')}]};
     blogS().items.unshift(it); return it;
   };
-  window.blogBtn = (text, from, kw) => !text ? '' : blogHas(text) ? '<span class="bs-in" title="Already in Blog studio">✓ In Blog</span>'
-    : `<button class="btn sm ghost bs-send" data-a="blogAdd" data-q="${esc(text)}" data-src="${esc(from)}"${kw ? ` data-kw="${esc(kw)}"` : ''} title="Send to Blog studio">✍ Blog</button>`;
+  // "✍ Generate blog" next to any keyword or question: opens the blog page and starts writing that topic
+  const findQ = text => blogS().items.find(x => blogNorm(x.q) === blogNorm(text));
+  window.blogBtn = (text, from, kw) => { if(!text) return ''; const it = findQ(text), done = !!it?.draft;
+    return `<button class="btn sm ${done ? 'ghost' : 'ai'} bs-send" data-a="bsGo" data-q="${esc(text)}" data-src="${esc(from)}"${kw ? ` data-kw="${esc(kw)}"` : ''} title="${done ? 'Open this blog' : 'Write a blog on this and open the blog page'}">${done ? '✓ Open blog' : '✍ Generate blog'}</button>`; };
 
   function research(){  // every generated question and keyword not yet in the studio
     const out = [], seen = new Set(), push = (text, from, kind, kw, note) => { text = String(text || '').trim(); const n = blogNorm(text); if(text.length < 3 || seen.has(n) || blogHas(text)) return; seen.add(n); out.push({text, from, kind, kw: kw || '', note: note || ''}); };
@@ -369,6 +371,11 @@ No text, letters, numbers, logos, watermarks, signage, UI elements or borders. N
     bsTo: (e, ds) => { const it = blogS().items.find(x => x.id === ds.x); if(it){ it.pubTo = e.target.value; render(); } },
   });
   Object.assign(ACT, {
+    bsGo: ds => { const it = blogAdd(ds.q, ds.src, ds.kw) || findQ(ds.q); if(!it) return;
+      const B = blogS(); B.items = [it, ...B.items.filter(x => x !== it)];  // it sits at the top of the list
+      ACT.go({x: 'hblog'}); (S.ui.mtab = S.ui.mtab || {}).hblog = 'aivblog';
+      Object.assign(S.ui, {bpOpen: null, bsSet: false, bsPick: false, bpStage: 'all', bsPrev: it.draft ? it.id : null});
+      if(!it.draft && !RUN.has(it.id)){ setTimeout(() => blogDraft(it.id), 0); toast(`Writing “${String(it.q).slice(0, 60)}”: the image follows`); } },
     blogPub: ds => { publishTo(ds.x, ds.m); return 'norender'; },
     blogAdd: ds => { const it = blogAdd(ds.q, ds.src, ds.kw); toast(it ? `Added to Blog studio: “${String(ds.q).slice(0, 60)}”` : 'Already in Blog studio'); },
     bsAdd: () => { const v = document.getElementById('bsNew')?.value || ''; toast(blogAdd(v, 'Typed', kindOf(v) === 'k' ? v : '') ? 'Added' : 'Type at least 3 characters that are not already in the studio'); },
