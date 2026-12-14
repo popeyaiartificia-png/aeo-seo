@@ -6227,6 +6227,9 @@ function aivSpark(vals,low){
 }
 function aivProgress(series){
   const first=series[0]?.p, now=series[series.length-1]?.p, runs=series.length;
+  // one run = nothing to chart yet: a compact baseline strip instead of seven empty sparklines
+  if(runs===1) return `<section class="av-card av-base"><header><div><h2>Baseline</h2><p>Recorded on ${esc(fmtT(series[0].run.at))}. From the next run, each measure shows what moved and by how much.</p></div></header>
+    <div class="av-base-row">${AIV_PARAMS.map(([k,label,hint,u])=>`<div title="${esc(hint)}"><span class="av-eyebrow">${label}</span><strong>${aivFmt(u,now[k])}</strong></div>`).join('')}</div></section>`;
   const cards=AIV_PARAMS.map(([k,label,hint,u,low])=>{
     const a=first?.[k], b=now?.[k], g=runs>1?aivGain(low,a,b):null;
     const pill=g==null?'':g>0?`<span class="av-pill up">▲ ${aivGainTxt(u,g)}</span>`:g<0?`<span class="av-pill down">▼ ${aivGainTxt(u,g)}</span>`:'<span class="av-pill">No change</span>';
@@ -6539,13 +6542,11 @@ function aivAnatomy(sc){ const part=(k,l,h)=>{ const v=sc?.[k]??0, m=AIV_PTS[k];
     <div class="aq-scalebox"><span class="av-eyebrow">Band</span><div class="aq-scale" aria-hidden="true">${AIV_BANDS.slice().reverse().map((b,i,a)=>`<span style="flex:${(a[i+1]?.[0]??100)-b[0]}" class="${sc&&aivBand(at)===b?'on':''}"><i>${b[0]}</i>${b[1]}</span>`).join('')}${sc?`<b style="left:${at}%"></b>`:''}</div></div></div>`; }
 // calls = questions × engines; shown before any spend so the cost of a click is never a surprise
 function aivBudget(q,eng){ const n=Math.min(q,AIV_MAX_Q), calls=n*eng;
-  const cell=(l,v,s)=>`<div><span class="av-eyebrow">${l}</span><b>${v}</b><small>${s}</small></div>`;
-  return `<div class="aq-budget" title="Each question is one AI call per engine"><div class="aq-spec">${cell('Questions per run',n,q>AIV_MAX_Q?`${q} active · first ${AIV_MAX_Q} tested`:`${q} active`)}${cell('Engines',eng,'each question asked on each')}${cell('AI calls per run',calls,'questions × engines')}${cell('Cap',AIV_MAX_Q,'questions per run, to keep cost low')}</div>
-    <div class="aq-meter"><span class="track"><i style="width:${100*n/AIV_MAX_Q}%"></i></span><small>${n} of ${AIV_MAX_Q} used${q>AIV_MAX_Q?' · pause questions to choose which are tested':''}</small></div></div>`; }
+  return `<div class="aq-budget" title="Each question is one AI call per engine"><div class="aq-meter"><span class="aq-eq"><b>${n}</b> question${n===1?'':'s'} × <b>${eng}</b> engine${eng===1?'':'s'} = <b>${calls}</b> AI calls per run</span><span class="track"><i style="width:${100*n/AIV_MAX_Q}%"></i></span><small>${n} of ${AIV_MAX_Q} max${q>AIV_MAX_Q?` · ${q} active, pause some to choose which are tested`:''}</small></div></div>`; }
 function aivRail(steps){ return `<ol class="aq-rail" aria-label="AI visibility workflow">${steps.map(([id,t,v,done],i)=>`<li class="${done?'done':''}"><button data-a="aqJump" data-x="${id}"><span class="n">${done?'✓':i+1}</span><span><b>${t}</b><small>${v}</small></span></button></li>`).join('')}</ol>`; }
 function aivRescueCard(rows,tested){ const L=aivRescueList(), our=ourHost();
   const head=`<header><div><span class="av-eyebrow">Step 4 · Rescue</span><h2>Questions where AI doesn’t name you, and how to win each</h2>
-    <p>Each question gets one play, picked from the answers themselves: who was named instead, which sites AI cited, and whether you already have a page for it. Planning costs no AI calls.</p></div>
+    <p>One play per question, picked from the answers: who was named instead, which sites AI cited, and whether you have a page for it. No AI calls.</p></div>
     ${L.length?`<button class="btn pri" data-a="aivRescueAll">Send all ${L.length} to tasks</button>`:''}</header>`;
   if(!tested) return `<section id="aq-s4" class="av-card aq-step aq-rescue${tested&&!L.length?' is-done':''}" data-n="4">${head}<div class="av-empty"><b>Test your questions first</b>The plan is built from what each AI answered.</div></section>`;
   if(!L.length) return `<section id="aq-s4" class="av-card aq-step aq-rescue${tested&&!L.length?' is-done':''}" data-n="4">${head}<div class="av-empty"><b>AI names you on every tested question</b>Keep testing on a schedule so you see it the day that changes.</div></section>`;
@@ -6553,7 +6554,7 @@ function aivRescueCard(rows,tested){ const L=aivRescueList(), our=ourHost();
     return `<article class="aq-lane" data-tone="${tone}"><header><span class="aq-lane-n">${its.length}</span><div><b>${t}</b><p>${why}</p></div><span class="aq-eff">${eff}</span></header>
       <p class="aq-do"><b>Do this</b>${todo}</p>
       <ul>${its.map(({p,f})=>`<li><div><span class="aq-q">${esc(p.q)}</span><small>${f.comps.length?`Named instead: <b>${esc(f.comps.slice(0,3).join(', '))}</b>`:'No brand named'}${f.sources.length?` · AI read: ${esc(f.sources.join(', '))}`:''}${k==='sharpen'&&p.page?` · Page: <a href="${esc(p.page)}" target="_blank" rel="noopener">${esc(p.page.replace(/^https?:\/\/[^/]+/,'')||'/')} ↗</a>`:''}</small></div>
-        <div class="aq-act">${['publish','compare','sharpen'].includes(k)?(window.blogBtn?.(p.q,'AI rescue')||''):''}<button class="btn sm" data-a="aivRescue" data-x="${p.id}">Create task</button></div></li>`).join('')}</ul></article>`; }).join('');
+        <div class="aq-act nw">${['publish','compare','sharpen'].includes(k)?(window.blogBtn?.(p.q,'AI rescue')||''):''}<button class="btn sm" data-a="aivRescue" data-x="${p.id}">Create task</button></div></li>`).join('')}</ul></article>`; }).join('');
   return `<section id="aq-s4" class="av-card aq-step aq-rescue${tested&&!L.length?' is-done':''}" data-n="4">${head}<div class="aq-lanes">${lanes}</div>
     <div class="aq-levers"><b>Also lifts every question:</b> the same name, address and description everywhere (site, Google Business Profile, directories, LinkedIn), fresh reviews, original numbers AI can quote, and a site AI crawlers can read. <button class="av-link" data-a="aivTab" data-x="readiness">Check site readiness →</button></div></section>`; }
 // ---------- blog plan: tested questions, the ones AI names you on least first; each gets a blog title written from its result ----------
@@ -6582,17 +6583,17 @@ async function aivTitles(){ const L=aivPlanRows().slice(0,AIV_MAX_Q); if(!L.leng
     toast(k+' blog titles written'); }catch(e){ toast('Titles stopped: '+e.message); } S.ui.aivTitleBusy=false; save(); render(); }
 function aivPlanCard(){ const L=aivPlanRows(), busy=S.ui.aivTitleBusy, focus=L.filter(x=>x.tier>=2).length, n=Math.min(L.length,AIV_MAX_Q);
   const head=`<header><div><span class="av-eyebrow">Step 5 · Blog plan</span><h2>Blogs to write, most urgent first</h2>
-    <p>Questions where fewer than half of the AI engines name you come first: those are the ones to win. Where half or more already name you, the question is lower priority. Each title is written from the question and its test result: which engines missed you and who they named instead.</p></div>
+    <p>Questions fewer than half of the engines name you on come first. Each title is written from the question and its result: who missed you and who was named instead.</p></div>
     ${L.length?`<button class="btn pri" data-a="aivTitles" ${busy?'disabled':''}>${busy?'Writing titles…':`${L.some(x=>x.p.title)?'Rewrite':'Write'} ${n} blog title${n===1?'':'s'}`}</button>`:''}</header>`;
   if(!L.length) return `<section id="aq-s5" class="av-card aq-step" data-n="5">${head}<div class="av-empty"><b>Test your questions first</b>The plan is built from what each AI answered.</div></section>`;
   return `<section id="aq-s5" class="av-card aq-step aq-plan${L.every(x=>x.p.title)?' is-done':''}" data-n="5">${head}
     <p class="av-sub">${focus} of ${L.length} tested questions are priority: fewer than half of the engines name you.${L.length>AIV_MAX_Q?` Titles are written for the first ${AIV_MAX_Q}.`:''}</p>
-    <div class="aq-wrap"><table class="av-table"><colgroup><col style="width:112px"><col><col style="width:190px"><col style="width:150px"></colgroup><thead><tr><th>Priority</th><th>Blog title · the question it answers</th><th>AI result</th><th></th></tr></thead><tbody>
+    <div class="aq-wrap"><table class="av-table"><colgroup><col style="width:120px"><col><col style="width:210px"><col style="width:176px"></colgroup><thead><tr><th>Priority</th><th>Blog title · the question it answers</th><th>AI result</th><th></th></tr></thead><tbody>
     ${L.map(x=>{ const done=blogS().items.find(i=>blogNorm(i.q)===blogNorm(x.p.q))?.draft;
       return `<tr><td><span class="av-tag ${x.tier===3?'miss':x.tier===2?'':'ok'}">${AIV_PRIO[x.tier]}</span></td>
       <td>${x.p.title?`<b>${esc(x.p.title)}</b> <span class="av-tag ${aivBlogIntent(x.p)==='transactional'?'you':'ok'}" title="Blog category">${aivBlogIntent(x.p)==='transactional'?'Transactional':'Commercial'}</span>${x.p.angle?` <span class="av-tag">${esc(x.p.angle)}</span>`:''}`:'<span class="av-dim">No title yet</span>'}<div class="av-dim">Answers: ${esc(x.p.q)}</div>${x.p.kw?`<div class="aq-kws"><span class="av-tag you" title="Primary keyword">${esc(x.p.kw)}</span>${(x.p.sec||[]).map(s=>`<span class="av-tag" title="Secondary keyword">${esc(s)}</span>`).join('')}${(x.p.lsi||[]).length?`<small class="av-dim" title="LSI / related terms">LSI: ${esc(x.p.lsi.join(', '))}</small>`:''}</div>`:''}${x.p.titleWhy?`<small class="av-dim">${esc(x.p.titleWhy)}</small>`:''}</td>
-      <td><b>${x.st[0]}</b> · ${x.s.named}/${x.s.n} engines<br><small class="av-dim">Score ${x.score}${x.comps.length?` · named instead: ${esc(x.comps.slice(0,3).join(', '))}`:''}</small></td>
-      <td><button class="btn sm ${done?'ghost':'ai'}" data-a="aivBlog" data-x="${x.p.id}">${done?'✓ Open blog':'✍ Generate blog'}</button></td></tr>`; }).join('')}
+      <td><div class="aq-res"><span class="aq-pts ${aivBand(x.score)[3]}" title="AI visibility score">${x.score}</span><span><b>${x.st[0]}</b><small>${x.s.named}/${x.s.n} engines name you</small></span></div>${x.comps.length?`<small class="av-dim aq-inst">Named instead: ${esc(x.comps.slice(0,3).join(', '))}</small>`:''}</td>
+      <td class="aq-go-cell"><button class="btn sm ${done?'ghost':'ai'}" data-a="aivBlog" data-x="${x.p.id}">${done?'✓ Open blog':'✍ Generate blog'}</button></td></tr>`; }).join('')}
     </tbody></table></div></section>`; }
 // ---------- Prompts tab: 1 generate (ai-skills question bank) → 2 test on every engine and score each question ----------
 function aivPromptsTab(A){
@@ -6607,19 +6608,20 @@ function aivPromptsTab(A){
   const sc=aivScore(tested.flatMap(r=>r.ev.results)), untested=rows.filter(r=>r.p.active&&!r.s.n).length, nRescue=aivRescueList().length;
   // 1. generate (needs brand name + services: the generator writes questions about what you sell)
   const gen=`<section id="aq-s1" class="av-card aq-step aq-gen${A.prompts.length?' is-done':''}" data-n="1"><header><div><span class="av-eyebrow">Step 1 · Discover</span><h2>Generate the questions buyers ask AI</h2>
-      <p>${method==='bank'?'Question bank method from <b>ai-citation-intelligence-tracker</b>: questions across 13 categories (recommendation, comparison, pricing, trust, local, competitor alternatives…), each mapped to the page on your site that should win it. Questions with no matching page are flagged as content gaps.':'Buyer-intent method: high-intent questions by buying stage, written for your business type.'} Your brand is never named in a question, so each test shows whether AI recommends you unprompted.</p></div>
+      <p>Real questions your buyers ask, without your brand in them, so each test shows whether AI recommends you unprompted.</p></div>
       ${bank?`<span class="av-tag ok">Last bank ${esc(fmtT(bank.at))} · ${(bank.result?.questions||[]).length} questions</span>`:''}</header>
     <div class="aq-ctrl">
       <div class="aq-cell"><span class="av-eyebrow">Method</span><div class="av-inline"><div class="av-seg" role="group" aria-label="Generation method">${[['bank','Question bank (13 categories)'],['buyer','Buyer intent']].map(([k,l])=>`<button class="${method===k?'on':''}" data-a="ui" data-k="aivGenM" data-x="${k}" aria-pressed="${method===k}">${l}</button>`).join('')}</div>
       ${method==='buyer'?`<select id="aivMode" aria-label="Business type" data-ch="aivMode">${[['b2b','B2B services'],['local','Local business'],['ecommerce','E-commerce']].map(([v,l])=>opt(v,l,S.ui.aivMode||(S.profile?.goal==='E-commerce sales'?'ecommerce':'b2b'))).join('')}</select>`:''}</div></div>
       <div class="aq-cell"><span class="av-eyebrow">How many · max ${AIV_MAX_Q}</span><div class="av-seg" role="group" aria-label="How many questions">${[10,20].map(n=>`<button class="${qn===n?'on':''}" data-a="ui" data-k="aivN" data-x="${n}" aria-pressed="${qn===n}">${n}</button>`).join('')}</div></div>
-      <div class="aq-cell"><span class="av-eyebrow">AI cost</span><b class="aq-calls">1 call</b><small>to write them · then ${qn} × ${provSet.length||'?'} engine${provSet.length===1?'':'s'} = ${qn*(provSet.length||1)} calls to test</small></div>
+      <div class="aq-cell"><span class="av-eyebrow">AI cost</span><b class="aq-calls">${1+qn*(provSet.length||1)} calls</b><small>1 to write them + ${qn} × ${provSet.length||'?'} engine${provSet.length===1?'':'s'} to test</small></div>
       <div class="aq-cell aq-go"><button class="btn pri" data-a="aivGen" data-x="test" ${busy||AIV_BATCH||R||!provSet.length?'disabled':''} ${provSet.length?'':'title="Tick at least one AI engine below"'}>${busy?'Writing questions…':AIV_BATCH?'Testing on AI engines…':`Generate ${qn} & test`}</button><button class="btn" data-a="aivGen" ${busy?'disabled':''}>Generate only</button></div>
       <div class="aq-eng" role="group" aria-label="AI engines to test on"><span class="av-eyebrow">Test on</span>${AIV_PROV.filter(x=>x[0]!=='claudeweb').map(([k,l,d])=>`<label title="${esc(d)}"><input type="checkbox" data-ch="aivProv" data-x="${k}" ${provSet.includes(k)?'checked':''}> ${l}</label>`).join('')}<small>Each question is asked on every ticked engine; the result shows which engines name you.</small></div>
       ${needId?`<span class="av-warn">First add your ${[!I.name&&'brand name',!I.services&&'services'].filter(Boolean).join(' and ')} above: the questions are written about what you sell.</span>`:''}
     </div>
-    <div class="setup-add"><input type="text" id="aivNew" aria-label="New question" placeholder="Or type a question your buyers would ask an AI assistant"><button class="btn" data-a="aivAdd">Add question</button></div>
-    <div class="av-inline aq-more"><button class="btn ghost sm" data-a="aivPickFile">Import file</button><input id="aivImport" type="file" accept=".csv,.txt,.xlsx" data-ch="aivImp" hidden><button class="btn ghost sm" data-a="aivFromProj">From keywords</button><button class="btn ghost sm" data-a="aivPromptsCsv" ${A.prompts.length?'':'disabled'}>Export with scores</button></div>
+    <div class="aq-addrow"><div class="setup-add"><input type="text" id="aivNew" aria-label="New question" placeholder="Or type a question your buyers would ask an AI assistant"><button class="btn" data-a="aivAdd">Add question</button></div>
+    <div class="av-inline aq-more"><button class="btn ghost sm" data-a="aivPickFile">Import file</button><input id="aivImport" type="file" accept=".csv,.txt,.xlsx" data-ch="aivImp" hidden><button class="btn ghost sm" data-a="aivFromProj">From keywords</button><button class="btn ghost sm" data-a="aivPromptsCsv" ${A.prompts.length?'':'disabled'}>Export with scores</button></div></div>
+    <details class="aq-how"><summary>How the questions are written</summary><p>${method==='bank'?'Question bank method from <b>ai-citation-intelligence-tracker</b>: questions across 13 categories (recommendation, comparison, pricing, trust, local, competitor alternatives…), each mapped to the page on your site that should win it. Questions with no matching page are flagged as content gaps.':'Buyer-intent method: high-intent questions by buying stage, written for your business type.'} Your brand is never named in a question, so each test shows whether AI recommends you unprompted.</p></details>
   </section>`;
   // 2. scorecard
   const perEng=engines.map(k=>{ const a=tested.flatMap(r=>r.ev.results.filter(x=>x.prov===k)); const y=a.filter(x=>x.mentioned.includes(our)).length, c=a.filter(x=>x.citedBrands.includes(our)).length, comp=a.filter(x=>x.mentioned.some(b=>b!==our)).length;
@@ -6631,8 +6633,8 @@ function aivPromptsTab(A){
     [gapQ.length,'Need a page','No page on your site can win these']];
   const runN=Math.min(active,AIV_MAX_Q), batch=AIV_BATCH||AIV_TEST.size>0;
   const score=`<section id="aq-s2" class="av-card aq-step${rows.length&&!untested?' is-done':''}" data-n="2"><header><div><span class="av-eyebrow">Step 2 · Test on every AI</span><h2>Which AI engines name you</h2>
-      <p>Every question is asked on each selected engine. Mentions, citations and competitor mentions are counted per engine, always out of the answers tested.</p></div>
-      <div class="av-inline"><button class="btn" data-a="aivTab" data-x="settings">Engines: ${esc(provSet.map(aivModelName).join(', ')||'none')}</button>${untested?`<button class="btn" data-a="aivTestNew" ${R||batch||!provSet.length?'disabled':''}>${batch?'Testing new questions…':`Test ${Math.min(untested,AIV_MAX_Q)} new only`}</button>`:''}<button class="btn pri" data-a="aivRun" ${R||batch||!active||!provSet.length?'disabled':''}>${R?`Testing ${R.done} of ${R.total}…`:`Test all ${runN} questions`}</button></div></header>
+      <p>Each question is asked on every selected engine; mentions, citations and competitors are counted per engine.</p></div>
+      <div class="av-inline"><button class="btn" data-a="aivTab" data-x="settings" title="${esc(provSet.map(aivModelName).join(', ')||'No engine selected')}">Engines · ${provSet.length}</button>${untested?`<button class="btn" data-a="aivTestNew" ${R||batch||!provSet.length?'disabled':''}>${batch?'Testing new questions…':`Test ${Math.min(untested,AIV_MAX_Q)} new only`}</button>`:''}<button class="btn pri" data-a="aivRun" ${R||batch||!active||!provSet.length?'disabled':''}>${R?`Testing ${R.done} of ${R.total}…`:`Test all ${runN} questions`}</button></div></header>
     ${aivBudget(active,provSet.length)}
     <div class="aq-tiles">${tiles.map(([v,l,s])=>`<div><strong>${v}</strong><span>${l}</span><small>${s}</small></div>`).join('')}</div>
     ${tested.length?`<div class="aq-stand"><span class="av-eyebrow">Where you stand, question by question</span>${AIV_STAND.map(t=>`<span class="av-tag ${t[2]}" title="${esc(t[1])}"><b>${tested.filter(r=>aivStand(r.s)===t).length}</b> ${t[0]}</span>`).join('')}</div>`:''}
@@ -6643,7 +6645,7 @@ function aivPromptsTab(A){
   // 3. score: one 0-100 number, its three parts, and the band scale; a report needs a recorded run
   const repRun=aivSelectedRun(A), b=sc?aivBand(sc.score):null;
   const scoreCard=`<section id="aq-s3" class="av-card aq-step aq-scorecard${sc?' is-done':''}" data-n="3"><header><div><span class="av-eyebrow">Step 3 · Score</span><h2>AI visibility score</h2>
-      <p>One number from 0 to 100, built from every answer on every engine. It rewards being named, being named early, and having your own site cited as the source.</p></div>
+      <p>One number from 0 to 100 across every answer: being named, being named early, and having your site cited.</p></div>
       <div class="av-inline"><button class="btn" data-a="aivRep" data-x="docx" ${repRun?'':'disabled title="Run “Test all” once to record a report"'}>Word</button><button class="btn pri" data-a="aivRep" data-x="html" ${repRun?'':'disabled title="Run “Test all” once to record a report"'}>Download report</button></div></header>
     <div class="aq-score-body"><div class="aq-dialcell"><span class="av-eyebrow">Score / 100</span>${aivDial(sc,150)}</div><div class="aq-score-txt"><span class="av-eyebrow">Breakdown</span>${sc?`<p class="aq-verdict"><b>${b[1]}.</b> ${esc(b[2])}.</p><p class="av-dim">From ${sc.n} answers on ${tested.length} question${tested.length===1?'':'s'}${repRun?` · report uses the run of ${esc(fmtT(repRun.at))}`:''}.</p>`:'<p class="aq-verdict"><b>Not scored yet.</b> Test your questions to get a score.</p>'}${aivAnatomy(sc)}</div></div>
     <details class="aq-how"><summary>How the score is calculated</summary><ol>
@@ -6663,18 +6665,18 @@ function aivPromptsTab(A){
     const comps=x.mentioned.filter(b=>b!==our), cited=x.citedBrands.includes(our);
     if(x.rank[our]) return `<span class="aq-c yes" title="Named at position ${x.rank[our]}${cited?' and your site is cited':''}${comps.length?' · also named: '+esc(comps.join(', ')):''}">#${x.rank[our]}${cited?'<i>🔗</i>':''}</span>`;
     return comps.length?`<span class="aq-c no" title="Not named · named instead: ${esc(comps.join(', '))}">✕</span>`:`<span class="aq-c open" title="${cited?'Your site is cited, but no brand is named':'No tracked brand named'}">○${cited?'<i>🔗</i>':''}</span>`; };
-  const grid=`<section class="av-card aq-step aq-sub prompt-library" data-n=""><header><div><h2>Questions</h2><p>${active} of ${A.prompts.length} are asked on every run. Untick a question to pause it. Hover over a cell to see who was named instead.</p></div><span class="av-mono">${esc(A.settings.country)}</span></header>
+  const grid=`<section class="av-card aq-step aq-sub prompt-library" data-n=""><header><div><h2>Questions</h2><p>${active} of ${A.prompts.length} asked on every run · untick to pause · hover a cell to see who was named instead</p></div><span class="av-mono">${esc(A.settings.country)}</span></header>
     <div class="av-toolbar"><div class="av-seg" role="group" aria-label="Filter questions">${[['all','All'],['untested','Not tested'],['named','Named'],['lost','Lost'],['gap','Need a page']].map(([k,l])=>`<button class="${f===k?'on':''}" data-a="ui" data-k="aqF" data-x="${k}" aria-pressed="${f===k}">${l} <em>${rows.filter(F[k]).length}</em></button>`).join('')}</div>
       <input type="search" id="aivSearch" aria-label="Search questions" value="${esc(S.ui.aivQ||'')}" placeholder="Search questions" style="min-width:240px"></div>
     <div class="aq-legend av-dim"><span><span class="aq-c yes">#2</span> named, position</span><span><span class="aq-c yes">#1<i>🔗</i></span> named and site cited</span><span><span class="aq-c no">✕</span> competitor named instead</span><span><span class="aq-c open">○</span> no brand named</span><span><span class="aq-c na">—</span> not tested</span></div>
     <p class="av-sub" id="aivPromptCount" role="status">Showing ${shown} of ${list.length} questions</p>
-    ${list.length?`<div class="aq-wrap"><table class="av-table aq-t"><colgroup><col style="width:34px"><col>${engines.map(()=>'<col style="width:92px">').join('')}<col style="width:124px"><col style="width:${window.blogBtn?250:150}px"></colgroup>
+    ${list.length?`<div class="aq-wrap"><table class="av-table aq-t"><colgroup><col style="width:34px"><col>${engines.map(()=>'<col style="width:92px">').join('')}<col style="width:120px"><col style="width:${window.blogBtn?268:150}px"></colgroup>
       <thead><tr><th></th><th>Question</th>${engines.map(k=>`<th class="ctr">${esc(aivModelName(k))}</th>`).join('')}<th class="ctr">Score</th><th></th></tr></thead><tbody>
       ${list.map(r=>{ const {p,s,ev}=r, open=S.ui.aqOpen===p.id;
         return `<tr data-prompt-query="${esc(p.q.toLowerCase())}" ${p.q.toLowerCase().includes(query)?'':'hidden'} class="${p.active?'':'paused'}"><td><input type="checkbox" data-ch="aivAct" data-x="${p.id}" aria-label="Track ${esc(p.q)}" ${p.active?'checked':''}></td>
-          <td><b class="aq-q">${esc(p.q)}</b><div class="av-tags">${r.cat?`<span class="av-tag">${esc(r.cat)}</span>`:''}${p.intent&&p.intent!==r.cat?`<span class="av-tag">${esc(p.intent)}</span>`:''}${p.make?`<span class="av-tag miss" title="${esc(p.make)}">Needs a page</span>`:p.page?`<a class="av-tag" href="${esc(p.page)}" target="_blank" rel="noopener" title="Page that should win this">${esc(p.page.replace(/^https?:\/\/[^/]+/,'')||'/')} ↗</a>`:''}<span class="av-tag">${esc(p.src)}</span>${ev?`<button class="av-link" data-a="ui" data-k="aqOpen" data-x="${open?'':p.id}" aria-expanded="${open}">${open?'Hide answers':'Read answers'}</button>`:''}</div></td>
+          <td><b class="aq-q">${esc(p.q)}</b><div class="av-tags">${r.cat?`<span class="av-tag">${esc(r.cat)}</span>`:''}${p.intent&&p.intent!==r.cat?`<span class="av-tag">${esc(p.intent)}</span>`:''}${p.make?`<span class="av-tag miss" title="${esc(p.make)}">Needs a page</span>`:p.page?`<a class="av-tag" href="${esc(p.page)}" target="_blank" rel="noopener" title="Page that should win this">${esc(p.page.replace(/^https?:\/\/[^/]+/,'')||'/')} ↗</a>`:''}</div><div class="aq-meta"><span>${esc(p.src)}</span>${ev?`<button class="av-link" data-a="ui" data-k="aqOpen" data-x="${open?'':p.id}" aria-expanded="${open}">${open?'Hide answers':'Read answers'}</button>`:''}</div></td>
           ${engines.map(k=>`<td class="ctr">${cell(r,k)}</td>`).join('')}
-          <td class="ctr">${s.n?`<span class="aq-pts ${aivBand(aivScore(ev.results).score)[3]}" title="AI visibility score for this question">${aivScore(ev.results).score}</span><small class="av-dim" title="${esc(aivStand(s)[1])}${s.lost?' · a competitor is named instead':''}"><b>${aivStand(s)[0]}</b> · ${s.named}/${s.n} engines</small>`:'<small class="av-dim">Not tested</small>'}</td>
+          <td class="ctr">${s.n?`<span class="aq-pts ${aivBand(aivScore(ev.results).score)[3]}" title="AI visibility score for this question">${aivScore(ev.results).score}</span><span class="aq-standc" title="${esc(aivStand(s)[1])}${s.lost?' · a competitor is named instead':''}"><b>${aivStand(s)[0]}</b><small>${s.named}/${s.n} engines</small></span>`:'<small class="av-dim">Not tested</small>'}</td>
           <td><div class="aq-act"><button class="btn sm" data-a="aivTestQ" data-x="${p.id}" ${AIV_TEST.has(p.id)||R||!provSet.length?'disabled':''}>${AIV_TEST.has(p.id)?'Testing…':s.n?'Retest':'Test'}</button>${window.blogBtn?.(p.q,'AI prompts')||''}<button class="btn sm ghost" data-a="aivDel" data-x="${p.id}" aria-label="Remove ${esc(p.q)}">✕</button></div></td></tr>
           ${open&&ev?`<tr class="av-open"><td></td><td colspan="${engines.length+3}"><p class="av-dim" style="margin:0 0 8px">Tested ${esc(fmtT(ev.at))}${p.make?` · <b>Content gap:</b> ${esc(p.make)}`:''}</p><div class="av-answers">${ev.results.map(x=>`<article><header><b>${esc(aivModelName(x.prov))}</b>${x.rank[our]?`<span class="av-tag you">Named #${x.rank[our]}</span>`:'<span class="av-tag miss">Not named</span>'}</header><p>${esc(x.snippet)}</p><footer>${x.citations.slice(0,6).map(u=>`<a class="av-tag" href="${esc(u)}" target="_blank" rel="noopener">${esc(hostOf(u))} ↗</a>`).join('')||'<span class="av-dim">No sources cited</span>'}</footer></article>`).join('')}</div>${(ev.errors||[]).length?`<p class="av-warn">${esc(ev.errors.join(' · '))}</p>`:''}</td></tr>`:''}`; }).join('')}
       </tbody></table></div>`:''}
@@ -6694,7 +6696,7 @@ function vAiVis(){ aivEnsureScored(); const A=aiv();const run=aivSelectedRun(A);
   if(tab==='overview') body=aivOverview(A,run);
   else if(tab==='strategy') body=aivStrategy(A);
   else if(tab==='readiness') body=`<p class="av-sub av-lead">Checks on ${esc(S.project.domain)} that decide whether AI engines can read, trust and cite it. Results are evidence to review, not a promise of citations.</p>${typeof vAeoTools==='function'?vAeoTools():''}`;
-  else if(tab==='prompts') body=(window.vosSimCard?.()||'')+aivPromptsTab(A);
+  else if(tab==='prompts') body=aivPromptsTab(A)+(window.vosSimCard?.()||''); // the 5-step flow leads; the one-off tester sits below it
   else if(tab==='answers'){ if(!run) body='<div class="av-empty"><b>No answers yet</b>Run tracking to ask every engine your prompts.</div>'; else {
     const pf=S.ui.aivProv||'all', of=S.ui.aivOut||'all';
     const byOut={all:()=>true,named:x=>x.mentioned.includes(our),lost:x=>!x.mentioned.includes(our)&&x.mentioned.length>0,open:x=>!x.mentioned.length};
@@ -7114,7 +7116,48 @@ a.av-tag:hover{color:var(--ink)}
 @media(max-width:640px){.av-params{grid-template-columns:1fr}}
 @media(max-width:1100px){.av-grid,.av-tools{grid-template-columns:1fr}.av-tools>*{grid-column:auto!important}.av-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.av-kpis>div:nth-child(3){border-left:0}.av-kpis>div:nth-child(n+3){border-top:1px solid var(--line)}.av-start{grid-template-columns:1fr}}
 @media(max-width:640px){.av-filters{justify-content:flex-start}.av-plays li{grid-template-columns:28px minmax(0,1fr)}.av-play-act{grid-column:2;align-items:flex-start}.av-comps label{grid-template-columns:1fr}.av-bar{grid-template-columns:minmax(0,1fr) 40px}.av-bar>span:first-child{grid-column:1/-1}.aivw .av-table{table-layout:auto}}
-@media(prefers-reduced-motion:no-preference){.av-bar .track i,.av-ribbon i{transition:width .45s cubic-bezier(.2,.7,.2,1)}}`; document.head.appendChild(st); })();
+@media(prefers-reduced-motion:no-preference){.av-bar .track i,.av-ribbon i{transition:width .45s cubic-bezier(.2,.7,.2,1)}}
+/* polish layer: calmer type scale, one line per idea, nothing wraps or overflows */
+.aq-flow{gap:22px}
+.aq-step>header h2{font-size:18px;letter-spacing:-.01em}
+.aq-step>header p{max-width:72ch;font-size:13px;line-height:1.5;color:var(--ink2)}
+.aq-addrow{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:space-between}
+.aq-addrow .setup-add{flex:1 1 380px;margin:0}
+.aq-addrow .aq-more{margin:0;flex:none}
+.aq-step>.aq-how{border-top:1px solid var(--line);padding:12px 22px}
+.aq-how summary{font-size:12.5px;color:var(--ink2)}
+.aq-how>p{margin:10px 0 0;max-width:80ch;font-size:13px;line-height:1.6;color:var(--ink2)}
+.aq-step>.aq-budget .aq-meter{grid-template-columns:auto minmax(120px,1fr) auto;border-top:0}
+.aq-eq{font-size:13px;color:var(--ink2);white-space:nowrap}
+.aq-eq b{font-weight:650;color:var(--ink);font-variant-numeric:tabular-nums}
+.aq-step>.aq-stand{padding:14px 22px}
+.aq-t .aq-q{display:block;font-size:13.5px;font-weight:600;line-height:1.35}
+.aq-t .av-tags{margin-top:6px;gap:4px}
+.aq-t .av-tag{font-size:11px;padding:2px 8px}
+.aq-meta{display:flex;gap:12px;align-items:center;margin-top:6px;font-size:11.5px;color:var(--ink3)}
+.aq-meta .av-link{font-size:12px;font-weight:600}
+.aq-standc{display:block;margin-top:6px;line-height:1.3}
+.aq-standc b{display:block;font-size:12px;font-weight:650;color:var(--ink)}
+.aq-t td.ctr .aq-standc small{margin:0;font-size:11px;color:var(--ink3)}
+.aq-t .aq-act,.aq-act.nw{flex-wrap:nowrap}
+.aq-lanes{grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr))}
+.aq-dialcell{justify-content:center}
+.aq-dialcell .av-eyebrow{align-self:center}
+.aq-plan .av-table td{vertical-align:top}
+.aq-plan .av-table td>b{font-size:13.5px;line-height:1.4}
+.aq-res{display:flex;gap:10px;align-items:center}
+.aq-res b{display:block;font-size:13px;font-weight:650}
+.aq-res small{display:block;font-size:11.5px;color:var(--ink3)}
+.aq-inst{display:block;margin-top:6px;font-size:11.5px;line-height:1.4}
+.aq-go-cell{text-align:right;white-space:nowrap}
+.av-base-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.av-base-row>div{display:flex;flex-direction:column;gap:6px;padding:12px 16px;min-width:0}
+.av-base-row>div+div{border-left:1px solid var(--line)}
+.av-base-row .av-eyebrow{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.aivw .av-thesis{text-wrap:balance}
+.aq-step>.av-sub{max-width:none}
+.av-base-row strong{font:650 22px/1.1 var(--disp);font-variant-numeric:tabular-nums;color:var(--ink)}
+@media(max-width:900px){.aq-step>.aq-budget .aq-meter{grid-template-columns:1fr}.aq-eq{white-space:normal}.aq-t .aq-act{flex-wrap:wrap}.av-base-row>div+div{border-left:0;border-top:1px solid var(--line)}}`; document.head.appendChild(st); })();
 // ---------- handlers ----------
 const AIV_CH={ aivOverviewUi:(e,ds)=>{ S.ui[ds.k]=e.target.value; S.ui.aivOpen=null; if(ds.k==='aivOverviewRun') S.ui.aivOverviewModel=''; requestAnimationFrame(()=>document.querySelector(`[data-ch="aivOverviewUi"][data-k="${ds.k}"]`)?.focus()); }, aivSet:(e,ds)=>{ aiv().settings[ds.k]=e.target.value; }, aivProv:(e,ds)=>{ const p=new Set(aiv().settings.providers); e.target.checked?p.add(ds.x):p.delete(ds.x); aiv().settings.providers=[...p]; }, aivAlias:(e,ds)=>{ const s=aiv().settings; s.compAliases=s.compAliases||{}; s.compAliases[ds.x]=e.target.value; },
   aivMode:e=>{ S.ui.aivMode=e.target.value; },
