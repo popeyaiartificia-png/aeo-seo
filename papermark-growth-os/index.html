@@ -6562,14 +6562,21 @@ function aivPlanRows(){ const our=ourHost(); return aiv().prompts.map(p=>{ const
     return {p,s,st,tier:AIV_STAND.indexOf(st),score:aivScore(ev.results).score,comps:[...new Set(ev.results.flatMap(r=>r.mentioned.filter(b=>b!==our)))],
       miss:ev.results.filter(r=>!r.mentioned.includes(our)).map(r=>aivModelName(r.prov)),sources:[...new Set(ev.results.flatMap(r=>r.citations.map(hostOf)))].slice(0,6)}; }).filter(Boolean)
   .sort((a,b)=>b.tier-a.tier||(b.comps.length>0)-(a.comps.length>0)||a.score-b.score); }
+// the title is locked and the writer's SEO check wants the primary keyword verbatim in it: if the model's keyword is not in its
+// title, use the longest run of 2+ words the two share (the model's phrase then moves to the secondary keywords)
+function aivKwInTitle(kw,title){ const w=s=>String(s).toLowerCase().split(/\s+/).filter(Boolean), K=w(kw), T=' '+w(title).join(' ')+' ', stop=/^(a|an|the|for|in|of|to|and|or|on|with|how|what|which|is|are|does|much)$/;
+  if(!K.length||T.includes(K.join(' '))) return K.join(' '); let best='';
+  for(let i=0;i<K.length;i++) for(let j=K.length;j>i+1;j--){ let a=i,b=j; while(a<b&&stop.test(K[a])) a++; while(b>a&&stop.test(K[b-1])) b--; const ph=K.slice(a,b).join(' ');
+    if(b-a>=2&&ph.length>best.length&&T.includes(ph)) best=ph; }
+  return best||K.join(' '); }
 async function aivTitles(){ const L=aivPlanRows().slice(0,AIV_MAX_Q); if(!L.length){ toast('Test your questions first'); return; } if(!S.setup?.backend){ toast('Add your backend URL in Setup first'); return; }
   S.ui.aivTitleBusy=true; render();
   try{ const data={brand:aivIdentity().name,domain:ourHost(),country:aiv().settings.country,questions:L.map((x,i)=>({n:i+1,question:x.p.q,priority:AIV_PRIO[x.tier],standing:x.st[0],
       engines_naming_brand:`${x.s.named} of ${x.s.n}`,engines_missing_brand:x.miss,competitors_named_instead:x.comps.slice(0,5),sites_ai_cited:x.sources,page_that_should_win:x.p.page||'NONE',category:x.p.cat||x.p.intent||''}))};
     const r=await fetch(S.setup.backend+'/api/visibility/playbook',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({kind:'titles',data})}); const j=await r.json(); if(!r.ok) throw new Error(j.detail||('HTTP '+r.status));
     const kl=(v,n)=>[...new Set((Array.isArray(v)?v:[]).map(x=>String(x).trim().toLowerCase()).filter(Boolean))].slice(0,n);
-    let k=0; (j.result?.titles||[]).forEach(t=>{ const p=L[(+t.n||0)-1]?.p; if(p&&String(t.title||'').trim()){ Object.assign(p,{title:String(t.title).trim().slice(0,160),angle:String(t.angle||''),titleWhy:String(t.why||''),
-      kw:String(t.primary_keyword||'').trim().toLowerCase().slice(0,120),sec:kl(t.secondary_keywords,6),lsi:kl(t.lsi_keywords,10)}); k++; } });
+    let k=0; (j.result?.titles||[]).forEach(t=>{ const p=L[(+t.n||0)-1]?.p; if(p&&String(t.title||'').trim()){ const title=String(t.title).trim().slice(0,160), kw=aivKwInTitle(String(t.primary_keyword||''),title);
+      Object.assign(p,{title,angle:String(t.angle||''),titleWhy:String(t.why||''),kw,sec:kl([...(kw!==String(t.primary_keyword||'').trim().toLowerCase()?[t.primary_keyword]:[]),...(t.secondary_keywords||[])],6),lsi:kl(t.lsi_keywords,10)}); k++; } });
     toast(k+' blog titles written'); }catch(e){ toast('Titles stopped: '+e.message); } S.ui.aivTitleBusy=false; save(); render(); }
 function aivPlanCard(){ const L=aivPlanRows(), busy=S.ui.aivTitleBusy, focus=L.filter(x=>x.tier>=2).length, n=Math.min(L.length,AIV_MAX_Q);
   const head=`<header><div><span class="av-eyebrow">Step 5 · Blog plan</span><h2>Blogs to write, most urgent first</h2>

@@ -2099,11 +2099,14 @@ Write one blog title per question that gives the brand the best chance to be nam
 - not named and competitors named: a fair comparison or "how to choose" article for that exact need;
 - not named and no brand named: the definitive answer or guide to the question;
 - named on some engines only: a more specific, deeper angle (a use case, location, price or industry) than the obvious one.
-For each, also give the keywords the article is written on: primary_keyword (one 2-5 word phrase a buyer types, taken from the
-question, with its location if any; the title must contain it), 3-5 secondary_keywords (close variants and sub-topics) and 5-8
-lsi_keywords (semantically related terms and entities a full answer would naturally use). Keywords are lowercase, never the brand.
-Title: about 50-65 characters. No clickbait, no year unless the question has one, no "best"/"No. 1"/"leading" claims about the brand.
-Return {{"titles":[{{"n":1,"title":"","primary_keyword":"","secondary_keywords":[""],"lsi_keywords":[""],
+Work in this order for each question. First choose primary_keyword: the 2-4 word phrase a buyer types, taken from the question
+(e.g. "gohighlevel setup vadodara", "clinic whatsapp automation cost"). Then write the title so it STARTS with that exact phrase,
+word for word (only the capitalisation may change): the article's SEO check looks for the exact phrase. Then 3-5 secondary_keywords
+(close variants, the location, sub-topics) and 5-8 lsi_keywords (related terms and entities a full answer naturally uses).
+Keywords are lowercase, never the brand.
+Title: 50-65 characters in total, counted with spaces. Write it in normal title case with proper product names, even though the
+keyword is lowercase (keyword "gohighlevel setup vadodara" -> title "GoHighLevel Setup Vadodara: How to Choose an Agency"). No clickbait, no year unless the question has one, no "best"/"No. 1"/"leading" claims about the brand.
+Return {{"titles":[{{"n":1,"primary_keyword":"","title":"starts with primary_keyword","secondary_keywords":[""],"lsi_keywords":[""],
 "angle":"comparison|guide|how-to|pricing|local|list|case study","why":"one line citing the result in DATA"}}]}} with n = the question's n from DATA.""", 6000),
 }
 

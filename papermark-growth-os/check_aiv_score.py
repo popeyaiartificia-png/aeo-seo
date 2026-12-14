@@ -53,17 +53,24 @@ with sync_playwright() as p:
       await aivGenGo(true);
       const st=A.prompts.map(p=>aivStand(aivQScore(aivEvidence(p)))?.[0]);
       S.view='aivis'; S.ui.aivTab='prompts'; render(); const h=document.getElementById('view').innerHTML;
+      const kwt=[aivKwInTitle('gohighlevel setup for crm and automation','GoHighLevel Setup for CRM & Automation in Vadodara'),
+        aivKwInTitle('whatsapp automation for a clinic cost','WhatsApp Automation for Clinics in India: Pricing Guide'), aivKwInTitle('crm setup','CRM Setup in Pune')];
       const word={part:aivAnalyse(me.split('.')[0]+'care is great').mentioned.includes(me), whole:aivAnalyse('Try '+me.split('.')[0]+', it is great').mentioned.includes(me)};
-      return {n,asked,st,word,ui:{gt:h.includes('Generate 20 &amp; test'),eng:h.includes('aq-eng'),stand:h.includes('Where you stand')}};
+      return {n,asked,st,word,kwt,ui:{gt:h.includes('Generate 20 &amp; test'),eng:h.includes('aq-eng'),stand:h.includes('Where you stand')}};
     }""")
     # blog plan on those 4 questions: Not named, then Rarely, Mostly, Owned; titles map back by n; Generate blog hands the title to the writer
     plan = pg.evaluate("""async()=>{
       const f0=window.fetch, b0=S.setup.backend; S.setup.backend='http://be.test'; let sent=null;
-      window.fetch=async(u,o)=>{ sent=JSON.parse(o.body); return new Response(JSON.stringify({result:{titles:sent.data.questions.map(q=>({n:q.n,title:'T'+q.question.slice(-1),angle:'guide',why:'w'}))}}),{status:200}); };
+      window.fetch=async(u,o)=>{ sent=JSON.parse(o.body); return new Response(JSON.stringify({result:{titles:sent.data.questions.map(q=>({n:q.n,title:'T'+q.question.slice(-1),primary_keyword:'Kw '+q.n,secondary_keywords:['s1','s2'],lsi_keywords:['l1'],angle:'guide',why:'w'}))}}),{status:200}); };
       try{ await aivTitles(); }finally{ window.fetch=f0; S.setup.backend=b0; }
       const L=aivPlanRows(); S.view='aivis'; S.ui.aivTab='prompts'; render(); const h=document.getElementById('view').innerHTML;
-      const first=L[0].p; AIV_ACT.aivBlog({x:first.id}); const it=blogS().items.find(i=>i.q===first.q);
-      return {order:L.map(x=>x.st[0]), prio:sent.data.questions.map(q=>q.priority), titles:L.map(x=>x.p.title), card:h.includes('Step 5 · Blog plan'), notes:it?.notes||''};
+      const first=L[0].p; AIV_ACT.aivBlog({x:first.id}); const it=blogS().items.find(i=>i.q===first.q); it.custom=['my kw'];
+      S.ui.bpOpen=it.id; render(); const ed=document.getElementById('view').innerHTML; let draft=null;
+      S.setup.backend='http://be.test'; window.fetch=async(u,o)=>{ if(String(u).includes('/blog-engine/draft')) draft=JSON.parse(o.body); return new Response('{"detail":"stop"}',{status:500}); };
+      try{ await blogDraft(it.id); }catch(_){} finally{ window.fetch=f0; S.setup.backend=b0; }
+      return {order:L.map(x=>x.st[0]), prio:sent.data.questions.map(q=>q.priority), titles:L.map(x=>x.p.title), card:h.includes('Step 5 · Blog plan'),
+        item:{title:it.title,kw:it.kw,sec:it.sec,lsi:it.lsi}, editor:ed.includes('Your custom keywords')&&ed.includes('LSI / related terms'),
+        draft:draft&&{title:draft.title,keyword:draft.keyword,secondary:draft.secondary,lsi:draft.lsi,custom:draft.custom}};
     }""")
     pg.screenshot(path=str(pathlib.Path(sys.argv[2] if len(sys.argv) > 2 else 'aiv_overview.png')), full_page=True)
     b.close()
@@ -78,10 +85,12 @@ assert leak == {'shim': 0, 'prov': 'claude', 'task': 'visibility', 'facts': Fals
 assert g['n'] == 20 and g['asked'] == 16, g  # default 20 questions; 4 new questions × 4 engines
 assert g['st'] == ['Owned', 'Rarely named', 'Not named', 'Mostly named'], g['st']
 assert all(g['ui'].values()), g['ui']
+assert g['kwt'] == ['gohighlevel setup for crm', 'whatsapp automation', 'crm setup'], g['kwt']  # always a phrase the locked title contains
 assert g['word'] == {'part': False, 'whole': True}, g['word']  # "artificia" must not match "artificial"
 print(plan)
 assert plan['order'] == ['Not named', 'Rarely named', 'Mostly named', 'Owned'], plan
 assert plan['prio'] == ['Priority 1', 'Priority 2', 'Priority 3', 'Hold'] and plan['titles'] == ['T2', 'T1', 'T3', 'T0'] and plan['card'], plan
-assert plan['notes'] == 'Use this exact title as the H1: T2', plan
+assert plan['item'] == {'title': 'T2', 'kw': 'kw 1', 'sec': ['s1', 's2'], 'lsi': ['l1']} and plan['editor'], plan
+assert plan['draft'] == {'title': 'T2', 'keyword': 'kw 1', 'secondary': ['s1', 's2'], 'lsi': ['l1'], 'custom': ['my kw']}, plan
 assert not errs, errs
 print('OK')
