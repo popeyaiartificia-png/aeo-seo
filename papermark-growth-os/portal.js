@@ -290,7 +290,7 @@
       ['hblog', 'Blog', 'pen', 'amber', blogStat ? `${blogStat.live}` : '—', blogStat ? (blogStat.blogs ? `live posts · ${blogStat.total} in total` : 'No blog yet — create one') : 'Write, schedule and publish posts', 'Write a post'],
       ['keywords', 'Keywords & Rankings', 'key', 'blue', kw, 'keywords tracked', 'Open rankings'],
     ];
-    return `<section class="ov-sec"><header class="ov-sec-h"><h2>Core features</h2><p>Where the work happens</p></header>
+    return `<section class="ov-sec"><header class="ov-sec-h"><h2>Core features</h2></header>
       <div class="ov-feats">${cards.map(([v, n, ic, tone, val, note, cta]) => `<button class="ov-feat" data-tone="${tone}" data-a="go" data-x="${v}"><span class="ov-feat-top"><span class="ov-feat-ic" aria-hidden="true">${gqIcon(ic) || ico(ic)}</span><b>${n}</b></span><span class="ov-feat-v">${val}</span><span class="ov-feat-n">${note}</span><span class="ov-feat-cta">${cta}<span aria-hidden="true">→</span></span></button>`).join('')}</div></section>`;
   }
 
@@ -309,8 +309,8 @@
     const items = S.items || [], R = S.rank, n = R ? R.labels.length : 0, back = Math.min(3, Math.max(0, n - 1));
     let top = '';
     if(R && n){ const cur = R.organic[n - 1], prev = R.organic[n - 1 - back], d = delta(cur, prev);
-      top = `<div class="clo-grid g-2-1">${clPanel('Organic traffic', area(R.labels.slice(-12), R.organic.slice(-12), '#6366F1'), `<span class="clo-meta"><b>${fmt(cur)}</b>/mo · <span class="clo-d ${d >= 0 ? 'up' : 'down'}">${d >= 0 ? '+' : '−'}${Math.abs(d)}%</span> vs ${back} months ago</span>`, 'clo-chart')}${clPanel('Keyword positions', rankSplit(R), clMore('keywords', 'Rankings'))}</div>`; }
-    return `<section class="ov-sec ov-ins"><header class="ov-sec-h"><h2>Performance & delivery</h2><p>Search results and where the work stands</p></header>${top}
+      top = `<div class="clo-grid g-2-1">${clPanel('Organic traffic', area(R.labels.slice(-12), R.organic.slice(-12), '#3b6ef5'), `<span class="clo-meta"><b>${fmt(cur)}</b>/mo · <span class="clo-d ${d >= 0 ? 'up' : 'down'}">${d >= 0 ? '+' : '−'}${Math.abs(d)}%</span> vs ${back} months ago</span>`, 'clo-chart')}${clPanel('Keyword positions', rankSplit(R), clMore('keywords', 'Rankings'))}</div>`; }
+    return `<section class="ov-sec ov-ins"><header class="ov-sec-h"><h2>Performance & delivery</h2></header>${top}
       <div class="clo-grid g-1-1">${clPanel('Work pipeline', pipeline(items), clMore('tasks', 'Board'))}${clPanel('Team workload', workload(items), clMore('team', 'Team'))}</div>
       <div class="clo-grid g-1-1">${clPanel('AI answer visibility', aiSummary(), clMore('aivis', 'Details'))}${clPanel('Progress by area', byArea(items))}</div></section>`;
   }
