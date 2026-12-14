@@ -534,4 +534,4 @@ def test_visibility_playbooks(c, monkeypatch):
     c.post("/api/visibility/playbook", json={"kind": "bank", "count": 10, "data": {}}, headers=H)
     assert "Write 10 new" in sent["prompt"]
     c.post("/api/visibility/playbook", json={"kind": "titles", "data": {"questions": [{"n": 1, "question": "best ghl agency in vadodara"}]}}, headers=H)
-    assert "one blog title per question" in sent["prompt"] and "best ghl agency in vadodara" in sent["prompt"] and '"titles"' in sent["prompt"]
+    assert "one blog title per question" in sent["prompt"] and "best ghl agency in vadodara" in sent["prompt"] and '"titles"' in sent["prompt"] and "lsi_keywords" in sent["prompt"]

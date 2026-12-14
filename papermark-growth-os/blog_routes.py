@@ -789,7 +789,11 @@ QUESTION in AI answers (ChatGPT, Gemini, Perplexity, Google AI Overviews).
 
 === BRIEF ===
 TARGET QUESTION: {question}
-FOCUS KEYWORD (use exactly if given): {keyword}
+FOCUS KEYWORD (primary; use exactly if given): {keyword}
+TITLE (use exactly as the article title if given): {title}
+SECONDARY KEYWORDS (use each once or twice, in an H2, an H3 or the body): {secondary}
+LSI / SEMANTIC TERMS (work them in naturally across the body; never list them): {lsi}
+CLIENT'S OWN KEYWORDS (each must appear naturally at least once): {custom}
 RELATED QUESTIONS to answer in the same article: {related}
 KEYWORD DATA from this project's research (kw, Google position, monthly volume, intent, cluster, ranking URL): {keywords}
 COMPANY FACTS: {facts}
@@ -810,7 +814,8 @@ a. Focus keyword. If one is given, use it exactly. Otherwise choose ONE natural 
    question. Prefer a phrase where the site ranks 4-30 (striking distance) or that has the most volume, and that no SITE PAGE or
    PUBLISHED POST already targets, so the new post does not compete with an existing page. If KEYWORD DATA has nothing that fits,
    use the plainest phrase a buyer would type.
-b. Secondary keywords. Pick 3-6 close variants and related terms from KEYWORD DATA, and only ones that fit the question.
+b. Secondary keywords. If SECONDARY KEYWORDS are given, use those. Otherwise pick 3-6 close variants and related terms from
+   KEYWORD DATA, and only ones that fit the question. Plan where each LSI term and each of the client's own keywords will go.
 c. Search intent. Decide whether the searcher wants to learn, compare or buy, and shape the article to that.
 d. Information gain. List what the ranking pages, cited pages and published posts already cover (match the depth the ranking
    pages show, and cover every subtopic they all share), then add what they miss: decision criteria,
@@ -822,7 +827,7 @@ On-page SEO. Every item is scored, so meet all of them:
 - Use the focus keyword verbatim and unchanged in the title (near the start), meta_title, meta_description, slug, the FIRST
   sentence of the body and at least one ## heading. Use it about once per 150-200 words of body (0.5-2.5% density). Never stuff it.
 - Use each secondary keyword once or twice, in an H2 or H3 or in the body text.
-- title: 45-65 characters. meta_title: 30-60 characters. meta_description: 120-155 characters, a benefit plus a reason to
+- title: use TITLE exactly when one is given; otherwise 45-65 characters. meta_title: 30-60 characters. meta_description: 120-155 characters, a benefit plus a reason to
   click. slug: 3-6 lowercase words separated by hyphens. Count characters, including spaces.
 Structure:
 1. Open with a 40-60 word paragraph that answers the TARGET QUESTION directly, with the focus keyword in its first sentence. This
@@ -1077,6 +1082,7 @@ def engine_draft(req: Request, body: dict = Body(...)):
     import onboard_routes  # lazy: avoids an import cycle at startup
 
     q = str(body.get("question") or "").strip()[:300]
+    title = " ".join(str(body.get("title") or "").split())[:120]
     ident = body.get("identity") or {}
     name, domain = str(ident.get("name") or "").strip()[:120], _host(str(ident.get("domain") or ""))
     if not q or not name or not domain:
@@ -1095,6 +1101,8 @@ def engine_draft(req: Request, body: dict = Body(...)):
     fmt = dict(serp=json.dumps(rs["serp"], ensure_ascii=False), research=rs["facts"] or "(none: write without industry numbers)",
                sources=json.dumps(rs["sources"], ensure_ascii=False), name=name, domain=domain, question=q, related=js(body.get("related"), 8),
                keyword=str(body.get("keyword") or "").strip()[:120] or "(none given: choose one in step 1)",
+               title=title or "(none given: write one)", secondary=js(body.get("secondary"), 8) if body.get("secondary") else "(none given: pick them in step 1)",
+               lsi=js(body.get("lsi"), 15) if body.get("lsi") else "(none given: use natural related terms)", custom=js(body.get("custom"), 15) if body.get("custom") else "(none)",
                keywords=js(body.get("keywords"), 60), posts=js(body.get("posts"), 60),
                rules=str(body.get("rules") or "").strip()[:4000] or "(none)",
                facts=json.dumps(facts, ensure_ascii=False), pages=json.dumps(pages, ensure_ascii=False),
@@ -1108,7 +1116,8 @@ def engine_draft(req: Request, body: dict = Body(...)):
     msgs = [{"role": "system", "content": ENGINE_SYSTEM}, {"role": "user", "content": prompt}]
     out = g.llm_complete(k, provider, msgs, model, max_tokens=8000, task="blog_draft")
     d = _clean_draft(onboard_routes.parse_json(out["text"]))
-    gate = lambda x: quality_gate(x, domain, [p["url"] for p in pages], comps, words, name, rs["sources"])  # noqa: E731
+    pin = lambda x: x.update(title=title) or x if title else x  # noqa: E731 - a planned title survives every revision
+    gate = lambda x: quality_gate(pin(x), domain, [p["url"] for p in pages], comps, words, name, rs["sources"])  # noqa: E731
     d, checks, rounds = improve(k, provider, model, msgs, d, gate, target, [p["url"] for p in pages], fix_prompt=str(body.get("fix_prompt") or ""))
     return {"draft": d, "checks": checks, "score": seo_score(checks), "target": target, "revisions": rounds, "words_target": words, "research": rs,
             "provider": out["provider"], "model": out["model"], "at": g._now(), "prompt": "master" if master.strip() else "built-in"}

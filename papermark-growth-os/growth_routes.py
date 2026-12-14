@@ -2099,9 +2099,12 @@ Write one blog title per question that gives the brand the best chance to be nam
 - not named and competitors named: a fair comparison or "how to choose" article for that exact need;
 - not named and no brand named: the definitive answer or guide to the question;
 - named on some engines only: a more specific, deeper angle (a use case, location, price or industry) than the obvious one.
-Keep the question's main keyword and any location. About 50-65 characters. No clickbait, no year unless the question has one,
-no "best"/"No. 1"/"leading" claims about the brand. Return {{"titles":[{{"n":1,"title":"","angle":"comparison|guide|how-to|pricing|local|list|case study","why":"one line citing the result in DATA"}}]}}
-with n = the question's n from DATA.""", 4000),
+For each, also give the keywords the article is written on: primary_keyword (one 2-5 word phrase a buyer types, taken from the
+question, with its location if any; the title must contain it), 3-5 secondary_keywords (close variants and sub-topics) and 5-8
+lsi_keywords (semantically related terms and entities a full answer would naturally use). Keywords are lowercase, never the brand.
+Title: about 50-65 characters. No clickbait, no year unless the question has one, no "best"/"No. 1"/"leading" claims about the brand.
+Return {{"titles":[{{"n":1,"title":"","primary_keyword":"","secondary_keywords":[""],"lsi_keywords":[""],
+"angle":"comparison|guide|how-to|pricing|local|list|case study","why":"one line citing the result in DATA"}}]}} with n = the question's n from DATA.""", 6000),
 }
 
 
