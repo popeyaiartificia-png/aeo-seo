@@ -122,7 +122,7 @@ No text, letters, numbers, logos, watermarks, signage, UI elements or borders. N
     const it = blogS().items.find(x => x.id === id); if(!it || RUN.has(id)) return;
     const e = eff(it), ctx = blogCtx(); RUN.add(id); it.busy = 'Writing'; it.err = ''; render();
     try{
-      const j = await blogApi('/api/blog-engine/draft', {question: it.q, keyword: it.kw || '', related: blogRelated(it.q), cited: blogCited(it.q), ...ctx,
+      const j = await blogApi('/api/blog-engine/draft', {question: it.q, keyword: it.kw || '', title: it.title || '', secondary: it.sec || [], lsi: it.lsi || [], custom: it.custom || [], related: blogRelated(it.q), cited: blogCited(it.q), ...ctx,
         rules: [ctx.rules, it.notes].filter(Boolean).join('\n'), words: e.words, master_prompt: e.master, fix_prompt: libSend('fix'), min_score: cfg().minScore, language: aiv().settings.lang});
       const cover = it.img?.url ? {cover: it.img.url, cover_alt: it.draft?.cover_alt || j.draft.title} : {};
       Object.assign(it, {draft: {...j.draft, ...cover}, checks: j.checks, research: j.research, model: j.model, promptUsed: j.prompt, stage: 'review', drafted: j.at});
@@ -219,6 +219,7 @@ No text, letters, numbers, logos, watermarks, signage, UI elements or borders. N
   const STAGE = {idea: ['Idea', ''], review: ['In review', 'warn'], ready: ['Ready', 'ok'], scheduled: ['Scheduled', 'info'], published: ['Published', 'ok']};
   const stagePill = it => it.busy ? `<span class="bs-pill run">${esc(it.busy)}…</span>` : it.stage === 'review' && blogBlocking(it).length ? `<span class="bs-pill bad">${blogBlocking(it).length} to fix</span>` : `<span class="bs-pill ${STAGE[it.stage]?.[1] || ''}">${STAGE[it.stage]?.[0] || esc(it.stage)}</span>`;
   const field = (label, inner, hint) => `<label class="bs-f"><span>${label}${hint ? `<em>${hint}</em>` : ''}</span>${inner}</label>`;
+  const kwList = (it, k, label, hint, ph) => field(label, `<input type="text" data-ch="bsKwl" data-x="${it.id}" data-k="${k}" value="${esc((it[k] || []).join(', '))}" placeholder="${ph} · comma separated">`, hint);
 
   function cover(it, big){
     const u = it.img?.url || it.draft?.cover, h = hue(it.kw || it.q);
@@ -245,7 +246,7 @@ No text, letters, numbers, logos, watermarks, signage, UI elements or borders. N
     return `<div class="bs-tr${chk ? ' on' : ''}${busy ? ' is-busy' : ''}" role="row">
       <label class="bs-cb"><input type="checkbox" data-ch="bsChk" data-x="${it.id}" ${chk ? 'checked' : ''} aria-label="Select"></label>
       <div class="bs-blog"><button class="bs-th" data-a="${d ? 'bsPrev' : 'bsOpen'}" data-x="${it.id}" aria-label="Open">${cover(it)}</button>
-        <div class="bs-bt"><button class="bs-ttl" data-a="${d ? 'bsPrev' : 'bsOpen'}" data-x="${it.id}">${esc(d?.title || it.q)}</button>
+        <div class="bs-bt"><button class="bs-ttl" data-a="${d ? 'bsPrev' : 'bsOpen'}" data-x="${it.id}">${esc(d?.title || it.title || it.q)}</button>
         <div class="bs-sub">${stagePill(it)}<span class="bs-k ${kindOf(it.q)}">${kindOf(it.q) === 'q' ? 'Q' : 'K'}</span><span class="bs-kind">${d ? 'Answers: ' + esc(it.q) : esc(it.src)}</span>${overrides(it).length ? '<span class="bs-kind" title="Has its own settings">⚙</span>' : ''}</div></div></div>
       <div class="bs-step" data-h="Content">${content}</div>
       <div class="bs-step" data-h="Image">${image}</div>
@@ -341,7 +342,12 @@ No text, letters, numbers, logos, watermarks, signage, UI elements or borders. N
         ${field('Image alt text', `<input type="text" data-ch="blogEd" data-x="${it.id}" data-k="cover_alt" value="${esc(d.cover_alt || '')}">`)}
         <h4>FAQ <em>published as FAQPage schema</em></h4><div class="bs-faq">${(d.faq || []).map((f, i) => `<div><input type="text" data-ch="blogFaq" data-x="${it.id}" data-i="${i}" data-k="q" value="${esc(f.q)}"><textarea rows="3" data-ch="blogFaq" data-x="${it.id}" data-i="${i}" data-k="a">${esc(f.a)}</textarea></div>`).join('')}</div></details>
         <div class="bs-row"><button class="btn sm" data-a="blogCheck" data-x="${it.id}">Save edits & re-check</button><span class="faint" style="font-size:12px">${esc(it.model || '')}${it.promptUsed ? ' · ' + (it.promptUsed === 'master' ? 'your master prompt' : 'built-in prompt') : ''}</span></div></div>`
-      : `<div class="bs-sec bs-blank"><h3>Not written yet</h3><p>AI does the rest: keyword, outline, article, SEO fields, FAQ and image. Add a note on the right only if you want to steer it.</p><button class="btn pri" data-a="blogDraft" data-x="${it.id}" ${busy ? 'disabled' : ''}>${it.busy === 'Writing' ? 'Writing…' : '✍ Write this blog'}</button></div>`;
+      : `<div class="bs-sec bs-blank"><h3>Not written yet</h3><p>The article is written on this title and these keywords. Edit any of them, add your own, or leave a field empty and AI picks it.</p>
+        <div class="bs-kwp">${field('Title (H1)', `<input type="text" data-ch="bsTtl" data-x="${it.id}" value="${esc(it.title || '')}" placeholder="AI writes one">`)}
+          ${field('Primary keyword', `<input type="text" data-ch="bsKw" data-x="${it.id}" value="${esc(it.kw || '')}" placeholder="AI picks one">`, 'in the title, first sentence and an H2')}
+          ${kwList(it, 'sec', 'Secondary keywords', 'used in H2s, H3s and the body', 'AI picks 3-6')}
+          ${kwList(it, 'lsi', 'LSI / related terms', 'woven through the body', 'AI uses natural related terms')}
+          ${kwList(it, 'custom', 'Your custom keywords', 'each appears at least once', 'e.g. vadodara, crm automation')}</div><button class="btn pri" data-a="blogDraft" data-x="${it.id}" ${busy ? 'disabled' : ''}>${it.busy === 'Writing' ? 'Writing…' : '✍ Write this blog'}</button></div>`;
     const imgCard = `<div class="bs-side"><h4>Featured image</h4>${cover(it, true)}
         ${img ? `<div class="bs-spec"><span>${img.width}×${img.height}</span><span>${esc(img.format.toUpperCase())}</span><span class="${img.fits ? '' : 'bad'}">${kb(img.bytes)}</span><span>${esc(img.model)}</span></div>` : `<div class="bs-spec"><span>Will be ${w}×${h}</span><span>${e.img.fmt.toUpperCase()}</span><span>≤ ${e.img.maxMb} MB</span></div>`}
         <div class="bs-row"><button class="btn sm" data-a="bsImg" data-x="${it.id}" ${busy ? 'disabled' : ''}>${it.busy === 'Creating image' ? 'Creating…' : img ? '↻ New image' : 'Create image'}</button>${img ? `<a class="btn ghost sm" href="${esc(src(img.url))}" target="_blank" rel="noopener" download>Download</a><button class="btn ghost sm" data-a="bsImgDel" data-x="${it.id}">Remove</button>` : ''}</div>
@@ -350,7 +356,7 @@ No text, letters, numbers, logos, watermarks, signage, UI elements or borders. N
         <p class="bs-hint">All optional. Empty fields use the studio settings. ${overrides(it).length ? 'Custom: ' + overrides(it).join(', ') + '.' : ''}</p>
         ${field('Anything the AI should know?', `<textarea rows="3" data-ch="bsNote" data-x="${it.id}" placeholder="e.g. mention our 600×1200 slabs, target hotel architects, no prices">${esc(it.notes || '')}</textarea>`)}
         <div class="bs-2">${field('Length', `<select data-ch="bsItem" data-x="${it.id}" data-k="words">${opt('', 'Studio (~' + blogS().words + ')', o.words ?? '')}${WORDS.map(n => opt(String(n), '~' + n + ' words', o.words ?? '')).join('')}</select>`)}
-          ${field('Focus keyword', `<input type="text" data-ch="bsKw" data-x="${it.id}" value="${esc(it.kw || '')}" placeholder="AI picks one">`)}</div>
+</div>
         ${field('Add to this image', `<input type="text" data-ch="bsItem" data-x="${it.id}" data-k="img.style" value="${esc(oi.style || '')}" placeholder="e.g. night shot, show the 600×1200 slab">`)}
         <details class="bs-adv" ${has(oi.prompt) || has(o.master) || has(oi.size) || has(oi.maxMb) ? 'open' : ''}><summary>More options</summary>
         <div class="bs-2">${field('Image size', `<select data-ch="bsItem" data-x="${it.id}" data-k="img.size">${opt('', 'Studio (' + c.img.size.replace('x', '×') + ')', oi.size ?? '')}${SIZES.map(([v, l]) => opt(v, l, oi.size ?? '')).join('')}</select>`)}
@@ -421,6 +427,8 @@ No text, letters, numbers, logos, watermarks, signage, UI elements or borders. N
     bsCfg: (e, ds) => { let v = value(e, ds.k); if(ds.k === 'img.size' && !/^\d{3,4}x\d{3,4}$/.test(v)){ toast('Size as width x height, e.g. 1600x900'); return; } if(ds.k === 'img.maxMb') v = Math.min(20, Math.max(0.03, +v || 0.4)); setPath(cfg(), ds.k, v); },
     bsItem: (e, ds) => { const it = blogS().items.find(x => x.id === ds.x); if(!it) return; it.cfg = it.cfg || {}; setPath(it.cfg, ds.k, value(e, ds.k)); },
     bsKw: (e, ds) => { const it = blogS().items.find(x => x.id === ds.x); if(it) it.kw = e.target.value.trim(); },
+    bsTtl: (e, ds) => { const it = blogS().items.find(x => x.id === ds.x); if(it) it.title = e.target.value.trim(); },
+    bsKwl: (e, ds) => { const it = blogS().items.find(x => x.id === ds.x); if(it && ['sec', 'lsi', 'custom'].includes(ds.k)) it[ds.k] = [...new Set(e.target.value.split(',').map(x => x.trim()).filter(Boolean))].slice(0, 15); },
     bsNote: (e, ds) => { const it = blogS().items.find(x => x.id === ds.x); if(it) it.notes = e.target.value.trim(); },
     bsSel: (e, ds) => { (S.ui.bsSel = S.ui.bsSel || {})[ds.x] = e.target.checked; },
     bsLib: (e, ds) => { seedLib(); const p = lib(ds.k), t = e.target.value.trim() ? e.target.value : (DEF[ds.k] || ''); if(!p || t === p.text) return;
@@ -529,6 +537,7 @@ No text, letters, numbers, logos, watermarks, signage, UI elements or borders. N
 .bs-f>span{display:flex;justify-content:space-between;gap:8px;font-size:12px;font-weight:600;color:var(--ink2)}.bs-f>span em{font-style:normal;font-weight:400;color:var(--ink3)}
 .bs-f input,.bs-f select,.bs-f textarea,.bs-side textarea,.bs-faq input,.bs-faq textarea{width:100%;box-sizing:border-box}
 .bs-mono{font:12.5px/1.6 var(--f-mono)!important}
+.bs-kwp{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 14px;margin:12px 0 14px;text-align:left}.bs-kwp>.bs-f:first-child{grid-column:1/-1}
 .bs-md{min-height:520px;resize:vertical}.bs-title{font:600 17px var(--f-display)!important}
 .bs-2{display:grid;grid-template-columns:1fr 1fr;gap:10px}.bs-3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
 .bs-unit{display:flex;align-items:center;gap:6px}.bs-unit b{font-size:12px;color:var(--ink3);font-weight:500}
