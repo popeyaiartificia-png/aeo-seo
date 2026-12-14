@@ -1535,6 +1535,159 @@ def intel_schema_validate(jsonld: dict | list | str = Body(..., embed=True)):
     return {"valid": not errors, "errors": errors, "types": sorted({str(n.get("@type")) for n in sve_intel.schema_nodes(obj)})}
 
 
+# ---- Schema suggestions: which schema.org types each page needs, drafted from what the page already shows
+SCHEMA_TOOLS = [
+    {"tool": "Google Rich Results Test", "url": "https://search.google.com/test/rich-results",
+     "use": "Paste the page URL or the HTML: shows which rich results Google can read from it"},
+    {"tool": "Schema.org Validator", "url": "https://validator.schema.org/",
+     "use": "Checks the JSON-LD against the full schema.org vocabulary, including types Google ignores"},
+    {"tool": "Google Search Console", "url": "https://search.google.com/search-console",
+     "use": "Enhancements reports track schema errors on live pages after you publish"},
+    {"tool": "WordPress", "url": "",
+     "use": "Publish button on each page (needs WP_URL, WP_USER, WP_APP_PASSWORD), or Rank Math / Yoast custom schema"},
+    {"tool": "Shopify / Webflow / Wix", "url": "",
+     "use": "Paste the HTML into theme.liquid, the page's custom code (head), or the site's custom code settings"},
+    {"tool": "Next.js / React / static HTML", "url": "",
+     "use": "Render the script tag in <head> on the server, so crawlers and AI bots see it without running JavaScript"},
+]
+_SCHEMA_PATHS = [  # first match wins
+    ("faq", r"faq|questions"), ("contact", r"contact"), ("about", r"about|our-story|team"),
+    ("article", r"blog|news|article|post|guide|insight|/20\d\d/"), ("product", r"product|shop|store|/p/"),
+    ("service", r"service|treatment|solution"),
+]
+_PAGE_TYPE = {"contact": "ContactPage", "about": "AboutPage", "faq": "FAQPage"}
+_HEADS = {"h1", "h2", "h3", "h4", "summary", "dt"}
+
+
+def _txt(el) -> str:
+    return " ".join(el.text_content().split()) if isinstance(el.tag, str) else ""
+
+
+def _faq_pairs(doc) -> list[dict]:
+    """Question headings (h2-h4, <summary>, <dt> ending in '?') plus the text that follows each one."""
+    pairs = []
+    for h in doc.iter(*_HEADS - {"h1"}):
+        q = _txt(h)
+        if not q.endswith("?") or len(q) > 200:
+            continue
+        parts, sib = [], h.getnext()
+        while sib is not None and sib.tag not in _HEADS and sum(map(len, parts)) < 600:
+            parts.append(_txt(sib))
+            sib = sib.getnext()
+        if a := " ".join(p for p in parts if p)[:600]:
+            pairs.append({"q": q, "a": a})
+    return pairs[:10]
+
+
+def _clean(v):
+    if isinstance(v, dict):
+        v = {k: c for k, x in v.items() if (c := _clean(x)) not in (None, "", [], {})}
+        return v if set(v) - {"@type"} else None
+    if isinstance(v, list):
+        return [c for x in v if (c := _clean(x)) not in (None, "", [], {})]
+    return v
+
+
+def suggest_schema(url: str, data: dict, doc) -> dict:
+    parts = urlsplit(url)
+    root, path = f"{parts.scheme}://{parts.netloc}", parts.path.lower().rstrip("/")
+    og = data.get("open_graph") or {}
+    meta = lambda attr, name: next(iter(doc.xpath(f'//meta[@{attr}="{name}"]/@content')), "").strip()  # noqa: E731
+    page_url = (data.get("canonicals") or [url])[0]
+    title = (data.get("h1") or [None])[0] or og.get("title") or data.get("title") or ""
+    desc, image = data.get("meta_description") or og.get("description") or "", og.get("image") or ""
+    site = og.get("site_name") or (parts.hostname or "").removeprefix("www.")
+    og_type = (og.get("type") or "").lower()
+    if not path:
+        kind, why = "home", "Homepage"
+    elif og_type == "article" or "product" in og_type:
+        kind, why = ("article", "og:type is article") if og_type == "article" else ("product", "og:type is product")
+    else:
+        kind, why = next(((k, f"URL path looks like a {k} page") for k, p in _SCHEMA_PATHS if re.search(p, path)),
+                         ("page", "No specific page type detected: generic WebPage"))
+    faqs = _faq_pairs(doc)
+    org_id, site_id, page_id = root + "/#org", root + "/#website", page_url + "#webpage"
+    org = {"@type": "Organization", "@id": org_id, "name": site, "url": root + "/"}
+    fill_in = []
+    if kind in ("home", "contact"):
+        tel = next(iter(doc.xpath('//a[starts-with(@href,"tel:")]/@href')), "")[4:].strip()
+        mail = next(iter(doc.xpath('//a[starts-with(@href,"mailto:")]/@href')), "")[7:].split("?")[0].strip()
+        org |= {"sameAs": data.get("social_links") or [], "telephone": tel, "email": mail}
+        fill_in += ["Organization.logo (square image URL, at least 112x112)"] + (["Organization.telephone"] if not tel else [])
+        fill_in.append("Serve customers at an address? Use LocalBusiness (or Dentist, Store…) with address and openingHours instead of Organization")
+    types = list(dict.fromkeys([_PAGE_TYPE.get(kind, "WebPage")] + (["FAQPage"] if len(faqs) >= 2 else [])))
+    webpage = {"@type": types[0] if len(types) == 1 else types, "@id": page_id, "url": page_url, "name": title,
+               "description": desc, "isPartOf": {"@id": site_id}, "inLanguage": data.get("lang") or "",
+               "mainEntity": [{"@type": "Question", "name": f["q"], "acceptedAnswer": {"@type": "Answer", "text": f["a"]}}
+                              for f in faqs] if "FAQPage" in types else None}
+    graph = [org, {"@type": "WebSite", "@id": site_id, "url": root + "/", "name": site, "publisher": {"@id": org_id}}, webpage]
+    if path:
+        segs = [s for s in path.split("/") if s]
+        crumbs = [("Home", root + "/")] + [(s.replace("-", " ").replace("_", " ").title(), f"{root}/{'/'.join(segs[:i + 1])}/")
+                                           for i, s in enumerate(segs)]
+        crumbs[-1] = (title or crumbs[-1][0], page_url)
+        graph.append({"@type": "BreadcrumbList", "@id": page_url + "#breadcrumb", "itemListElement": [
+            {"@type": "ListItem", "position": i + 1, "name": n, "item": u} for i, (n, u) in enumerate(crumbs)]})
+        webpage["breadcrumb"] = {"@id": page_url + "#breadcrumb"}
+    if kind == "article":
+        author = meta("name", "author")
+        published = meta("property", "article:published_time") or next(iter(doc.xpath("//time/@datetime")), "")
+        graph.append({"@type": "BlogPosting" if "blog" in path else "Article", "@id": page_url + "#article",
+                      "headline": title[:110], "description": desc, "image": image, "datePublished": published,
+                      "dateModified": meta("property", "article:modified_time"),
+                      "author": {"@type": "Person", "name": author} if author else None,
+                      "publisher": {"@id": org_id}, "mainEntityOfPage": {"@id": page_id}})
+        fill_in += [f"Article.{k}" for k, v in (("author", author), ("datePublished", published), ("image", image)) if not v]
+    elif kind == "product":
+        price = meta("property", "product:price:amount") or meta("property", "og:price:amount")
+        currency = meta("property", "product:price:currency") or meta("property", "og:price:currency")
+        graph.append({"@type": "Product", "@id": page_url + "#product", "name": title, "description": desc, "image": image,
+                      "brand": {"@type": "Brand", "name": site},
+                      "offers": {"@type": "Offer", "price": price, "priceCurrency": currency, "url": page_url,
+                                 "availability": "https://schema.org/InStock"} if price and currency else None})
+        fill_in += ([] if price and currency else ["Product.offers (price + priceCurrency): Google needs it for product snippets"])
+        fill_in += ["Product.sku", "Product.aggregateRating (only if real reviews are shown on the page)"]
+    elif kind == "service":
+        graph.append({"@type": "Service", "@id": page_url + "#service", "name": title, "description": desc,
+                      "provider": {"@id": org_id}, "url": page_url})
+        fill_in.append("Service.areaServed (cities or regions you serve)")
+    for src in doc.xpath('//iframe/@src[contains(., "youtube.com/embed/") or contains(., "player.vimeo.com")]')[:3]:
+        yt = re.search(r"youtube\.com/embed/([\w-]{6,})", src)
+        graph.append({"@type": "VideoObject", "name": title, "description": desc, "embedUrl": src,
+                      "thumbnailUrl": f"https://i.ytimg.com/vi/{yt[1]}/hqdefault.jpg" if yt else ""})
+        fill_in.append(f"VideoObject.uploadDate{'' if yt else ' and thumbnailUrl'} for {src[:80]}")
+    jsonld = {"@context": "https://schema.org", "@graph": _clean(graph)}
+    existing = set(data.get("jsonld_types") or []) | set(data.get("microdata_types") or [])
+    suggested = list(dict.fromkeys(t for n in jsonld["@graph"] for t in (n["@type"] if isinstance(n["@type"], list) else [n["@type"]])))
+    return {
+        "url": url, "page_type": kind, "why": why, "existing_types": sorted(existing),
+        "suggested": [{"type": t, "present": any(t == e or e.endswith("/" + t) for e in existing)} for t in suggested],
+        "faq_count": len(faqs), "fill_in": fill_in, "errors": sve_intel.validate_schema_graph(jsonld), "jsonld": jsonld,
+        "html": '<script type="application/ld+json">\n' + json.dumps(jsonld, ensure_ascii=False, indent=2).replace("</", "<\\/") + "\n</script>",
+    }
+
+
+@router.post("/api/intel/schema/suggest")
+def intel_schema_suggest(urls: list[str] = Body(..., embed=True)):
+    from lxml import html as lxml_html
+
+    urls = list(dict.fromkeys(u.strip() for u in urls if u and u.strip()))[:15]
+    if not urls:
+        raise HTTPException(422, "Add at least one page URL")
+
+    def one(u: str) -> dict:
+        try:
+            r = aeo_routes.page(u)
+            return suggest_schema(r.url, sve_parse.extract(r.body, r.url, r.headers, r.charset), lxml_html.fromstring(r.body))
+        except HTTPException as e:
+            return {"url": u, "error": str(e.detail)}
+        except (ValueError, TypeError) as e:
+            return {"url": u, "error": f"The page could not be parsed as HTML: {e}"}
+
+    with ThreadPoolExecutor(4) as pool:
+        return {"pages": list(pool.map(one, urls)), "tools": SCHEMA_TOOLS}
+
+
 @router.post("/api/intel/entity/compare")
 def intel_entity_compare(canonical: dict = Body(...), observations: list[dict] = Body(...)):
     return aeo_routes.app_error(sve_intel.compare_entity, canonical, observations)

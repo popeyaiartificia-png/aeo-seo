@@ -535,3 +535,28 @@ def test_visibility_playbooks(c, monkeypatch):
     assert "Write 10 new" in sent["prompt"]
     c.post("/api/visibility/playbook", json={"kind": "titles", "data": {"questions": [{"n": 1, "question": "best ghl agency in vadodara"}]}}, headers=H)
     assert "one blog title per question" in sent["prompt"] and "best ghl agency in vadodara" in sent["prompt"] and '"titles"' in sent["prompt"] and "lsi_keywords" in sent["prompt"]
+
+
+def test_schema_suggest(c, monkeypatch):
+    pages = {
+        "https://shop.example.com/": b"<html><head><title>Shop</title><meta property='og:site_name' content='Tile Shop'></head><body>"
+        b"<a href='tel:+911234'>Call</a><a href='https://www.instagram.com/tileshop'>IG</a></body></html>",
+        "https://shop.example.com/blog/pick-tiles/": b"<html><head><title>T</title><meta name='author' content='Asha'>"
+        b"<meta name='description' content='How to pick tiles'><script type='application/ld+json'>{\"@type\":\"Organization\"}</script></head>"
+        b"<body><h1>Pick tiles</h1><h2>Which tile is best?</h2><p>Vitrified for floors.</p><h2>How much?</h2><p>From $2.</p>"
+        b"<iframe src='https://www.youtube.com/embed/abcdefg'></iframe></body></html>",
+    }
+    real = aeo_routes.page
+    monkeypatch.setattr(aeo_routes, "page", lambda u: Response(url=u, status=200, headers={"content-type": "text/html"}, body=pages[u]) if u in pages else real(u))
+    r = c.post("/api/intel/schema/suggest", json={"urls": list(pages) + ["ftp://bad"]}, headers=H).json()
+    home, blog, bad = r["pages"]
+    assert home["page_type"] == "home" and not home["errors"]
+    org = home["jsonld"]["@graph"][0]
+    assert org["name"] == "Tile Shop" and org["telephone"] == "+911234" and org["sameAs"] == ["https://www.instagram.com/tileshop"]
+    assert blog["page_type"] == "article" and blog["faq_count"] == 2 and not blog["errors"], blog["errors"]
+    types = {s["type"]: s["present"] for s in blog["suggested"]}
+    assert types["Organization"] and not types["BlogPosting"] and {"FAQPage", "BreadcrumbList", "VideoObject"} <= set(types)
+    post = next(n for n in blog["jsonld"]["@graph"] if n["@type"] == "BlogPosting")
+    assert post["author"]["name"] == "Asha" and "Article.datePublished" in blog["fill_in"]
+    assert blog["html"].startswith('<script type="application/ld+json">') and "error" in bad
+    assert r["tools"][0]["tool"] == "Google Rich Results Test"
