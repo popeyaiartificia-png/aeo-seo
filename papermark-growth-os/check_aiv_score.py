@@ -26,12 +26,12 @@ with sync_playwright() as p:
         named:mk('which tile store is best',{},[ans('which tile store is best','claude',[me],[])]),
       };
       const plays=Object.fromEntries(Object.entries(P).map(([k,p])=>[k,aivRescueOf(p,aivEvidence(p))?.play||null]));
-      S.view='aivis'; S.ui.aivTab='prompts'; render(); const h=document.getElementById('view').innerHTML;
+      S.view='aivis'; S.ui.aivTab='prompts'; const h=['questions','coverage','score','rescue','plan'].map(k=>{S.ui.aqSec=k; S.ui.aqGen='1'; render(); return document.getElementById('view').innerHTML;}).join('');
       A.runs.unshift({id:'RUN1',at:nowIso(),why:'test',providers:['claude','perplexity'],country:'India',results:Object.values(P).flatMap(p=>p.test.results.map(x=>({...x,pid:p.id}))),errors:[]}); A.runs[0].stats=aivStats(A.runs[0]);
       const rep=aivReportHtml(A.runs[0]);
       S.ui.aivTab='overview'; render(); const ov=document.getElementById('view').innerHTML;
       return {s1,s2,plays,
-        ui:{rail:h.includes('aq-rail'),dial:h.includes('aq-dial'),cap:h.includes('How many · max 20'),budget:h.includes('AI calls per run'),spine:h.includes('aq-flow')&&h.includes('data-n="4"'),rescue:h.includes('Join the conversation')&&h.includes('Claim the credit'),how:h.includes('How the score is calculated'),pick:h.includes('data-k="aivN" data-x="20"')},
+        ui:{rail:h.includes('aq-mt'),dial:h.includes('aq-dial'),cap:h.includes('How many · max 20'),budget:h.includes('AI calls per run'),spine:h.includes('aq-panel')&&h.includes('id="aq-s4"'),rescue:h.includes('Join the conversation')&&h.includes('Claim the credit'),how:h.includes('How the score is calculated'),pick:h.includes('data-k="aivN" data-x="20"')},
         rep:{score:/AI visibility score: \\d+\\/100/.test(rep),plan:rep.includes('Get on the lists AI reads')},
         ov:ov.includes('aq-hero-score')&&ov.includes('AI visibility score')};
     }""")
@@ -52,7 +52,7 @@ with sync_playwright() as p:
         return {text:named?'Try '+me+' first, then rivala.com.':'Try rivala.com.',citations:[]}; };
       await aivGenGo(true);
       const st=A.prompts.map(p=>aivStand(aivQScore(aivEvidence(p)))?.[0]);
-      S.view='aivis'; S.ui.aivTab='prompts'; render(); const h=document.getElementById('view').innerHTML;
+      S.view='aivis'; S.ui.aivTab='prompts'; const h=['questions','coverage','score','rescue','plan'].map(k=>{S.ui.aqSec=k; S.ui.aqGen='1'; render(); return document.getElementById('view').innerHTML;}).join('');
       const kwt=[aivKwInTitle('gohighlevel setup for crm and automation','GoHighLevel Setup for CRM & Automation in Vadodara'),
         aivKwInTitle('whatsapp automation for a clinic cost','WhatsApp Automation for Clinics in India: Pricing Guide'), aivKwInTitle('crm setup','CRM Setup in Pune')];
       const word={part:aivAnalyse(me.split('.')[0]+'care is great').mentioned.includes(me), whole:aivAnalyse('Try '+me.split('.')[0]+', it is great').mentioned.includes(me)};
@@ -63,12 +63,12 @@ with sync_playwright() as p:
       const f0=window.fetch, b0=S.setup.backend; S.setup.backend='http://be.test'; let sent=null;
       window.fetch=async(u,o)=>{ sent=JSON.parse(o.body); return new Response(JSON.stringify({result:{titles:sent.data.questions.map(q=>({n:q.n,title:'T'+q.question.slice(-1),primary_keyword:'Kw '+q.n,secondary_keywords:['s1','s2'],lsi_keywords:['l1'],angle:'guide',why:'w'}))}}),{status:200}); };
       try{ await aivTitles(); }finally{ window.fetch=f0; S.setup.backend=b0; }
-      const L=aivPlanRows(); S.view='aivis'; S.ui.aivTab='prompts'; render(); const h=document.getElementById('view').innerHTML;
+      const L=aivPlanRows(); S.view='aivis'; S.ui.aivTab='prompts'; const h=['questions','coverage','score','rescue','plan'].map(k=>{S.ui.aqSec=k; S.ui.aqGen='1'; render(); return document.getElementById('view').innerHTML;}).join('');
       const first=L[0].p; AIV_ACT.aivBlog({x:first.id}); const it=blogS().items.find(i=>i.q===first.q); it.custom=['my kw'];
       S.ui.bpOpen=it.id; render(); const ed=document.getElementById('view').innerHTML; let draft=null;
       S.setup.backend='http://be.test'; window.fetch=async(u,o)=>{ if(String(u).includes('/blog-engine/draft')) draft=JSON.parse(o.body); return new Response('{"detail":"stop"}',{status:500}); };
       try{ await blogDraft(it.id); }catch(_){} finally{ window.fetch=f0; S.setup.backend=b0; }
-      return {order:L.map(x=>x.st[0]), prio:sent.data.questions.map(q=>q.priority), titles:L.map(x=>x.p.title), card:h.includes('Step 5 · Blog plan'),
+      return {order:L.map(x=>x.st[0]), prio:sent.data.questions.map(q=>q.priority), titles:L.map(x=>x.p.title), card:h.includes('Blogs to write, most urgent first'),
         item:{title:it.title,kw:it.kw,sec:it.sec,lsi:it.lsi}, editor:ed.includes('Your custom keywords')&&ed.includes('LSI / related terms'),
         draft:draft&&{intent:draft.intent,title:draft.title,keyword:draft.keyword,secondary:draft.secondary,lsi:draft.lsi,custom:draft.custom}};
     }""")

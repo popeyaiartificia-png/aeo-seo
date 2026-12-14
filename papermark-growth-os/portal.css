@@ -1431,3 +1431,24 @@ html[data-skin] #gqaibar .btn{height:30px;padding:0 12px;border-radius:8px;font-
 html[data-skin] #gqaibar .btn.pri{gap:6px;background:var(--ink);border:1px solid var(--ink);color:var(--panel);box-shadow:none;filter:none;transform:none}
 html[data-skin] #gqaibar .btn.pri:hover{background:color-mix(in srgb,var(--ink) 86%,var(--panel))}
 html[data-skin] #gqaibar .btn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+/* project switcher */
+.tb-proj{position:relative;min-width:0}
+.tb-proj summary{display:flex;align-items:center;gap:8px;list-style:none;cursor:pointer;height:38px;padding:0 10px 0 6px;border:1px solid var(--line);border-radius:10px;background:var(--panel);max-width:clamp(140px,22vw,280px)}
+.tb-proj summary::-webkit-details-marker{display:none}
+.tb-proj summary:hover,.tb-proj[open] summary{border-color:var(--cobalt,var(--accent))}
+.tb-proj summary b{font-size:14.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tb-proj summary .gi{width:14px;height:14px;color:var(--ink3);flex:none;transition:transform .15s}
+.tb-proj[open] summary .gi{transform:rotate(180deg)}
+.tb-pav{flex:none;display:grid;place-items:center;width:26px;height:26px;border-radius:7px;background:var(--soft);color:var(--ink);font:700 11px/1 var(--f-body,sans-serif)}
+.tb-proj-panel{position:absolute;z-index:60;inset-block-start:calc(100% + 8px);inset-inline-start:0;width:min(300px,calc(100vw - 26px));padding:6px;background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 32px rgba(15,23,42,.14)}
+.tb-proj-h{padding:8px 10px 6px;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--ink3)}
+.tb-proj-it{display:flex;align-items:center;gap:10px;width:100%;padding:8px 10px;border:0;border-radius:8px;background:none;text-align:left;cursor:pointer;color:var(--ink)}
+.tb-proj-it:hover{background:var(--soft)}
+.tb-proj-it.on .tb-pav{background:var(--cobalt,var(--accent));color:#fff}
+.tb-proj-it>span:nth-child(2){display:grid;min-width:0;flex:1}
+.tb-proj-it b{font-size:13.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tb-proj-it small{font-size:11.5px;color:var(--ink3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tb-proj-it i{font-style:normal;color:var(--cobalt,var(--accent));font-weight:700}
+.tb-proj-f{display:flex;gap:6px;margin-top:6px;padding:8px 4px 2px;border-top:1px solid var(--line)}
+.tb-proj-f .btn{flex:1}

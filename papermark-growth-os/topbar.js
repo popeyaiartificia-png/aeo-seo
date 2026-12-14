@@ -17,7 +17,14 @@
     return `<button class="btn menu" data-a="menu" aria-label="Menu" aria-controls="nav">${ico('menu')}</button>
   <div class="tb-ctx">
     <div class="tb-crumb">
-      <span class="tb-sel strong" title="Project"><select data-ch="proj2" aria-label="Project">${ag.projects.map(p => opt(p.id, p.name, ROOT.cur.p)).join('')}<option disabled>──────────</option>${opt('__new','+ Add project')}${opt('__manage','Manage / remove projects…')}</select>${I('chev')}</span>
+      <details class="tb-proj">
+        <summary title="Switch project"><span class="tb-pav">${esc(initials(S.project.name))}</span><b>${esc(S.project.name || 'Choose project')}</b>${I('chev')}</summary>
+        <div class="tb-proj-panel" role="menu">
+          <div class="tb-proj-h">Projects in ${esc(ag.name)}</div>
+          ${ag.projects.map(p => `<button role="menuitem" class="tb-proj-it ${p.id===ROOT.cur.p?'on':''}" data-a="projPick" data-x="${p.id}"><span class="tb-pav">${esc(initials(p.name))}</span><span><b>${esc(p.name)}</b><small class="mono">${esc(p.domain || 'no domain')}</small></span>${p.id===ROOT.cur.p?'<i>✓</i>':''}</button>`).join('')}
+          <div class="tb-proj-f"><button class="btn sm pri" data-a="ui" data-k="modal" data-x="newproj">+ Add project</button><button class="btn sm ghost" data-a="go" data-x="hub">Manage</button></div>
+        </div>
+      </details>
       <span class="tb-page">${esc(page)}</span>
     </div>
     <div class="tb-meta hide-m">${projects ? `<span class="mono">${esc(S.project.domain || 'no domain')}</span><i></i><span class="gdot ${state[0]}"></span>${state[1]}<i></i>${projects} project${projects === 1 ? '' : 's'}` : 'No projects yet'}</div>
@@ -47,5 +54,6 @@
     <select data-ch="actor" aria-label="Acting as">${memberOpts(S.actor, m => m.type === 'human')}</select>
   </label>`;
   };
+  ACT.projPick = d => { if(ROOT.cur.p !== d.x){ openProject(ROOT.cur.a, d.x); toast(`Opened ${S.project.name}`); } };
   try{ render(); }catch(e){}
 })();
