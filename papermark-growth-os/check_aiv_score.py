@@ -35,6 +35,36 @@ with sync_playwright() as p:
         rep:{score:/AI visibility score: \\d+\\/100/.test(rep),plan:rep.includes('Get on the lists AI reads')},
         ov:ov.includes('aq-hero-score')&&ov.includes('AI visibility score')};
     }""")
+    # a "Claude" test with no real in-app Claude must go to the backend as provider claude, the bare question, no client facts
+    leak = pg.evaluate("""async()=>{
+      const sent=[], used={shim:0}, f0=window.fetch, s0=SAMPLE, b0=S.setup.backend;
+      const shim=async()=>{ used.shim++; return {text:''}; }; shim.__shim=true; SAMPLE=shim; S.setup.backend='http://be.test';
+      window.fetch=async(u,o)=>{ sent.push(JSON.parse(o.body)); return new Response(JSON.stringify({text:'ok'}),{status:200}); };
+      try{ await aivAsk('claude','who is best?'); }finally{ window.fetch=f0; SAMPLE=s0; S.setup.backend=b0; }
+      return {shim:used.shim, prov:sent[0]?.provider, task:sent[0]?.task, facts:JSON.stringify(sent).includes('FACTS ABOUT')};
+    }""")
+    # Generate & test: stub the generator and the engines; q0 named by all 4, q1 by ChatGPT only, q2 by none, q3 by 2 of 4
+    g = pg.evaluate("""async()=>{
+      const me=ourHost(), A=aiv(); A.prompts=[]; A.runs=[]; A.settings.providers=['openai','gemini','perplexity','claude']; S.ui.aivGenM='bank'; delete S.ui.aivN;
+      let n=0, asked=0;
+      aivPlay=async(kind,count)=>{ n=count; for(let i=0;i<4;i++) aivAdd('stub question number '+i,{src:'stub'}); };
+      aivAsk=async(prov,q)=>{ asked++; const named=q.endsWith('0')||(q.endsWith('1')&&prov==='openai')||(q.endsWith('3')&&['openai','gemini'].includes(prov));
+        return {text:named?'Try '+me+' first, then rivala.com.':'Try rivala.com.',citations:[]}; };
+      await aivGenGo(true);
+      const st=A.prompts.map(p=>aivStand(aivQScore(aivEvidence(p)))?.[0]);
+      S.view='aivis'; S.ui.aivTab='prompts'; render(); const h=document.getElementById('view').innerHTML;
+      const word={part:aivAnalyse(me.split('.')[0]+'care is great').mentioned.includes(me), whole:aivAnalyse('Try '+me.split('.')[0]+', it is great').mentioned.includes(me)};
+      return {n,asked,st,word,ui:{gt:h.includes('Generate 20 &amp; test'),eng:h.includes('aq-eng'),stand:h.includes('Where you stand')}};
+    }""")
+    # blog plan on those 4 questions: Not named, then Rarely, Mostly, Owned; titles map back by n; Generate blog hands the title to the writer
+    plan = pg.evaluate("""async()=>{
+      const f0=window.fetch, b0=S.setup.backend; S.setup.backend='http://be.test'; let sent=null;
+      window.fetch=async(u,o)=>{ sent=JSON.parse(o.body); return new Response(JSON.stringify({result:{titles:sent.data.questions.map(q=>({n:q.n,title:'T'+q.question.slice(-1),angle:'guide',why:'w'}))}}),{status:200}); };
+      try{ await aivTitles(); }finally{ window.fetch=f0; S.setup.backend=b0; }
+      const L=aivPlanRows(); S.view='aivis'; S.ui.aivTab='prompts'; render(); const h=document.getElementById('view').innerHTML;
+      const first=L[0].p; AIV_ACT.aivBlog({x:first.id}); const it=blogS().items.find(i=>i.q===first.q);
+      return {order:L.map(x=>x.st[0]), prio:sent.data.questions.map(q=>q.priority), titles:L.map(x=>x.p.title), card:h.includes('Step 5 · Blog plan'), notes:it?.notes||''};
+    }""")
     pg.screenshot(path=str(pathlib.Path(sys.argv[2] if len(sys.argv) > 2 else 'aiv_overview.png')), full_page=True)
     b.close()
 print(json.dumps(r, indent=1))
@@ -43,5 +73,15 @@ assert r['s2']['score'] == 15 and r['s2']['cited'] == 15 and r['s2']['named'] ==
 assert r['plays'] == {'claim': 'claim', 'community': 'community', 'compare': 'compare', 'listed': 'listed', 'sharpen': 'sharpen', 'publish': 'publish', 'named': None}, r['plays']
 assert all(r['ui'].values()), r['ui']
 assert all(r['rep'].values()) and r['ov'], (r['rep'], r['ov'])
+print(json.dumps(g, indent=1), leak)
+assert leak == {'shim': 0, 'prov': 'claude', 'task': 'visibility', 'facts': False}, leak
+assert g['n'] == 20 and g['asked'] == 16, g  # default 20 questions; 4 new questions × 4 engines
+assert g['st'] == ['Owned', 'Rarely named', 'Not named', 'Mostly named'], g['st']
+assert all(g['ui'].values()), g['ui']
+assert g['word'] == {'part': False, 'whole': True}, g['word']  # "artificia" must not match "artificial"
+print(plan)
+assert plan['order'] == ['Not named', 'Rarely named', 'Mostly named', 'Owned'], plan
+assert plan['prio'] == ['Priority 1', 'Priority 2', 'Priority 3', 'Hold'] and plan['titles'] == ['T2', 'T1', 'T3', 'T0'] and plan['card'], plan
+assert plan['notes'] == 'Use this exact title as the H1: T2', plan
 assert not errs, errs
 print('OK')

@@ -139,6 +139,11 @@ def test_fallback_and_circuit_breaker():
     calls = []
     out = run(fake(calls, fail=lambda p: transient() if p == "claude" else None), k={**K, "LLM_RETRIES": "0"})
     assert out["provider"] == "openai" and out["gateway"]["fallback_from"] == "claude"
+    # a visibility test measures one engine: it never switches provider
+    calls = []
+    with pytest.raises(HTTPException):
+        run(fake(calls, fail=lambda p: transient() if p == "claude" else None), task="visibility", fresh=True, k={**K, "LLM_RETRIES": "0"})
+    assert calls and {c[0] for c in calls} == {"claude"}, calls
     # an explicit model never switches provider
     with pytest.raises(HTTPException):
         run(fake([], fail=lambda p: transient()), model="claude-opus-5-5", k={**K, "LLM_RETRIES": "0"})

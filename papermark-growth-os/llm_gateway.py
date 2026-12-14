@@ -546,7 +546,8 @@ def complete(k: dict, provider: str, messages: list[dict], model: str | None, se
 def _call_chain(k, provider, model, routed, msgs, send, task, web_search, flags, ckey) -> dict:
     order = [p.strip() for p in str(k.get("LLM_FALLBACK") or "claude,openai,gemini").split(",") if p.strip()]
     chain = [(provider, routed)]
-    if not model and not web_search and "off" not in order:  # a model the caller picked, or web search, never switches
+    # a model the caller picked, web search, or a visibility test (it measures that one engine) never switches
+    if not model and not web_search and task != "visibility" and "off" not in order:
         chain += [(p, route(k, p, None, task)) for p in order if p != provider and p in PROVIDER_KEYS and _has_key(k, p)]
     last: Exception | None = None
     for prov, mdl in chain:

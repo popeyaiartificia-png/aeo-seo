@@ -2092,6 +2092,16 @@ an answer-first intro paragraph, an entity/Organization schema block, or a listi
 keep claims about competitors factual. Return {{"fixes":[{{"priority":1,"title":"","page":"URL or new page","prompts":["lost prompts this targets"],
 "why":"evidence from DATA","asset":"FAQ schema|comparison page|answer-first rewrite|entity schema|new page|listing/outreach","draft":"the actual content",
 "effort":"low|medium|high","expected_impact":"estimate, labelled as such"}}],"recheck_days":14,"success_metrics":[""]}}""", 9000),
+    "titles": ("""You are an SEO and AI-search (GEO) content strategist. DATA.questions are buyer questions this brand was tested on in AI
+assistants, in priority order, each with its measured result: how many engines named the brand, which engines missed it, which competitors
+were named instead, which sites the answers cited, and the page on the brand's site that should win it (or NONE).
+Write one blog title per question that gives the brand the best chance to be named next time. Pick the angle from the result:
+- not named and competitors named: a fair comparison or "how to choose" article for that exact need;
+- not named and no brand named: the definitive answer or guide to the question;
+- named on some engines only: a more specific, deeper angle (a use case, location, price or industry) than the obvious one.
+Keep the question's main keyword and any location. About 50-65 characters. No clickbait, no year unless the question has one,
+no "best"/"No. 1"/"leading" claims about the brand. Return {{"titles":[{{"n":1,"title":"","angle":"comparison|guide|how-to|pricing|local|list|case study","why":"one line citing the result in DATA"}}]}}
+with n = the question's n from DATA.""", 4000),
 }
 
 
