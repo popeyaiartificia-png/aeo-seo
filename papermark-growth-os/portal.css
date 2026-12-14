@@ -456,8 +456,8 @@ html[data-skin="cobalt"] .btn{border:1px solid var(--line);background:var(--pane
   font:550 13px/1.2 var(--f-body);letter-spacing:-.005em;box-shadow:0 1px 1px rgba(16,24,40,.03)}
 html[data-skin="cobalt"] .btn:hover{background:var(--soft);border-color:#D5D8DF;box-shadow:0 1px 1px rgba(16,24,40,.03)}
 html[data-skin="cobalt"] .btn.sm{padding:5px 10px;font-size:12px;border-radius:7px}
-html[data-skin="cobalt"] .btn.pri{background:var(--accent);border-color:var(--accent);color:#fff}
-html[data-skin="cobalt"] .btn.pri:hover{background:var(--accentInk);border-color:var(--accentInk)}
+html[data-skin="cobalt"] .btn.pri{background:var(--ink);border-color:var(--ink);color:var(--panel)}
+html[data-skin="cobalt"] .btn.pri:hover{background:color-mix(in srgb,var(--ink) 86%,var(--panel));border-color:color-mix(in srgb,var(--ink) 86%,var(--panel))}
 html[data-skin="cobalt"] .btn.acc{background:var(--accentSoft);border-color:transparent;color:var(--accentInk)}
 html[data-skin="cobalt"] .btn.acc:hover{background:color-mix(in srgb,var(--accent) 16%,var(--panel))}
 html[data-skin="cobalt"] .btn.ghost{background:transparent;border-color:transparent;box-shadow:none}
@@ -1424,3 +1424,10 @@ html[data-skin="cobalt"] #gqaibar>.card{border:1px solid color-mix(in srgb,#D977
   background:linear-gradient(120deg,color-mix(in srgb,#D97706 9%,var(--panel)),var(--panel))!important;box-shadow:0 16px 40px -18px rgba(16,24,40,.35)!important}
 html[data-skin="cobalt"] .toast{border-left:0;border-radius:12px;box-shadow:0 14px 34px -14px rgba(16,24,40,.5)}
 #view .card.is-p1{border:1px solid color-mix(in srgb,var(--bad) 35%,transparent);background:linear-gradient(120deg,color-mix(in srgb,var(--bad) 7%,var(--panel)),var(--panel))}
+
+/* "AI is off" popup: flat notice + ink primary, matching the Overview setup notice (no gradient fill or gradient button) */
+html[data-skin] #gqaibar>.card{background:color-mix(in srgb,var(--warn) 5%,var(--panel))!important;border:1px solid color-mix(in srgb,var(--warn) 30%,var(--line))!important;border-radius:12px!important;box-shadow:0 12px 32px -16px rgba(16,24,40,.35)!important}
+html[data-skin] #gqaibar .btn{height:30px;padding:0 12px;border-radius:8px;font-weight:600}
+html[data-skin] #gqaibar .btn.pri{gap:6px;background:var(--ink);border:1px solid var(--ink);color:var(--panel);box-shadow:none;filter:none;transform:none}
+html[data-skin] #gqaibar .btn.pri:hover{background:color-mix(in srgb,var(--ink) 86%,var(--panel))}
+html[data-skin] #gqaibar .btn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
