@@ -6935,11 +6935,20 @@ const AIV_ACT={
   aivFixAll:()=>{ const n=aivFixes().reduce((a,f)=>a+aivFixToIssue(f),0); toast(n+' fixes sent to Issues'); },
   aivPickFile: ()=>{ $('aivImport')?.click(); return 'norender'; },
   aivRun:()=>{ S.ui.aivOverviewRun=''; S.ui.aivOverviewModel=''; S.ui.aivProv='all'; aivRun('Manual'); return 'norender'; }, aivAdd:()=>{ const v=document.getElementById('aivNew')?.value; if(aivAdd(v,{src:'Manual'})) toast('Prompt added'); else toast('Enter at least four characters and use a prompt that isn’t already tracked.'); },
-  aivGen:()=>{ const n=+(document.getElementById('aivN')?.value||50); S.ui.aivN=n;
+  aivGen:()=>{ const n=Math.min(AIV_MAX_Q,[10,20].includes(+S.ui.aivN)?+S.ui.aivN:10);
     const I=aivIdentity(); if(!I.name||!I.services){ AIV_ACT.aivIdEdit(); toast('Add your brand name and services, then press Generate again'); const field=I.name?document.querySelector('#aivIdentityForm textarea'):$('aivIdName'); field?.scrollIntoView({block:'center'}); field?.focus(); return 'norender'; }
     if((S.ui.aivGenM||'bank')==='bank'){ S.ui.aqF='untested'; aivPlay('bank',n); return 'norender'; }
     aivGenerate(n).then(k=>toast(k+' questions added. Untick any you don’t want.')); return 'norender'; },
-  aivTestQ:ds=>{ aivTestOne(ds.x); return 'norender'; }, aivFromProj:()=>{ toast(aivFromProject()+' prompts added from this project'); },
+  aivTestQ:ds=>{ aivTestOne(ds.x); return 'norender'; }, aivTestNew:()=>{ aivTestNew(); return 'norender'; },
+  aqJump:ds=>{ document.getElementById(ds.x)?.scrollIntoView({behavior:'smooth',block:'start'}); return 'norender'; },
+  // rescue play → the matching task: content plays open a content piece, outreach/community/claim open a task with the evidence
+  aivRescue:ds=>{ const p=aiv().prompts.find(x=>x.id===ds.x), f=p&&aivRescueOf(p,aivEvidence(p)); if(!f) return 'norender'; const P=AIV_FIX.find(x=>x[0]===f.play);
+    const ev=`AI visibility rescue · ${P[1]}. ${P[3]} Named instead: ${f.comps.join(', ')||'no brand'}. Sites AI cited: ${f.sources.join(', ')||'none'}.`, title=`${P[1]}: ${p.q.slice(0,90)}`;
+    if(['publish','compare','sharpen'].includes(f.play)) createContent({title,kw:p.q,url:p.page||'',evidence:ev,by:'A3',from:'aivrescue:'+p.id});
+    else createItem({mod:f.play==='listed'?'backlinks':'content',kind:f.play==='listed'?'outreach':'task',prefix:'AIV',title,evidence:ev,dedupe:'aivrescue:'+p.id});
+    if(!ds.quiet) toast('Task created: '+P[1]); },
+  aivRescueAll:()=>{ const L=aivRescueList(); L.forEach(({p})=>AIV_ACT.aivRescue({x:p.id,quiet:1})); toast(`${L.length} rescue tasks created (existing ones are not duplicated)`); },
+  aivFromProj:()=>{ toast(aivFromProject()+' prompts added from this project'); },
   aivDel:ds=>{ const A=aiv(); A.prompts=A.prompts.filter(p=>p.id!==ds.x); }, aivPromptsCsv:()=>{ const our=ourHost(); saveFile(`ai-prompts-${S.project.domain}.csv`,'prompt,category,intent,source,active,page_to_win,content_gap,tested_at,engines_tested,engines_naming_you,engines_citing_you,per_engine\n'+aiv().prompts.map(p=>{ const ev=aivEvidence(p), s=aivQScore(ev);
     return [p.q,p.cat||p.tags?.[0]||'',p.intent,p.src,p.active,p.page||'',p.make||'',ev?.at||'',s.n,s.named,s.cited,(ev?.results||[]).map(x=>`${aivModelName(x.prov)}: ${x.rank[our]?'#'+x.rank[our]:'not named'}${x.citedBrands.includes(our)?' cited':''}`).join(' | ')].map(v=>`"${String(v??'').replace(/"/g,'""')}"`).join(','); }).join('\n')); return 'norender'; },
   aivTask:ds=>{ createContent({title:`Get recommended by AI for: ${ds.x.slice(0,90)}`,kw:ds.x,evidence:'AI visibility: competitors are mentioned for this prompt, we are not. Write a page that answers it directly with facts, comparisons and proof.',by:'A3'}); toast('Content task created'); },
