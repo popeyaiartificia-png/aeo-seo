@@ -27,8 +27,11 @@
         d.aiFilled[k] = j.meta?.[k] || {source: 'AI', confidence: 'medium'};
         filled.push(k);
       });
+      if(empty(d.competitors) && typeof aiFindCompetitors === 'function'){ // tools gave the AI no competitors: run "Find competitors with AI"
+        if(await aiFindCompetitors().catch(() => 0)){ d.aiFilled.competitors = {source: d.compSrc, confidence: 'low'}; filled.push('competitors'); }
+      }
       if(filled.includes('seeds') || filled.includes('children')) d.kwMap = null; // keyword map rebuilds from the new seeds
-      if(filled.includes('competitors')) d.compSrc = 'AI autofill';
+      if(filled.includes('competitors') && j.fields?.competitors) d.compSrc = 'AI autofill';
       if(filled.includes('seeds')) d.kwSrc = 'AI autofill — review before launch';
       S.ui.obFill = {at: nowIso(), filled, kept, used: j.used || [], skipped: j.skipped || [], model: j.model, provider: j.provider,
         low: filled.filter(k => ['low', 'none'].includes(d.aiFilled[k]?.confidence))};

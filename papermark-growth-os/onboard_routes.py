@@ -296,6 +296,20 @@ def autofill(req: Request, body: dict = Body(...)):
 
     out = growth_routes.llm_complete(k, provider, build_prompt(client, detected, pages, tools), model, max_tokens=8000, task="onboard")
     fields, meta = clean(parse_json(out["text"]), own, detected)
+    if not fields.get("competitors"):  # no tool data to take them from: look them up on the live web instead
+        try:
+            ask = (f"Search the web for the direct competitors of {own}: {fields.get('desc') or home['meta'] or home['title']} "
+                   f"Market: {fields.get('locations') or ''} {fields.get('country') or client.get('country') or ''}. "
+                   "List companies a buyer would hire instead of them (not software or platforms they use). "
+                   'Return ONLY JSON {"competitors":["domain.com"]}, up to 8 real domains you found.')
+            web = growth_routes.llm_complete(k, provider, [{"role": "user", "content": ask}], model, max_tokens=1500, task="onboard", web_search=True)
+            found, _ = clean({"fields": {"competitors": parse_json(web["text"]).get("competitors")}}, own, {})
+            if found.get("competitors"):
+                fields["competitors"] = found["competitors"]
+                meta["competitors"] = {"source": "Live web search", "confidence": "low"}
+                used.append("Web search (competitors)")
+        except HTTPException as ex:
+            skipped.append(f"Competitor web search: {ex.detail}")
     return {"fields": fields, "meta": meta, "detected": detected, "pages": [p["url"] for p in pages],
             "used": ["Website (" + str(len(pages)) + " pages)"] + used, "skipped": skipped,
             "provider": out.get("provider"), "model": out.get("model")}

@@ -302,6 +302,8 @@ def _provider_complete(
         idx = max((i for i, m in enumerate(convo) if m["role"] == "user"), default=len(convo) - 1)
         contents[idx]["parts"] += [{"inline_data": {"mime_type": mt, "data": b}} for mt, b in images]
         body = {"contents": contents}
+        if web_search:  # Google Search grounding; cited URLs come back in groundingMetadata
+            body["tools"] = [{"google_search": {}}]
         if system and convo[0]["content"] != system:
             body["systemInstruction"] = {"parts": [{"text": system}]}
         url = f"https://generativelanguage.googleapis.com/v1beta/models/{quote(model, safe='-._')}:generateContent"
