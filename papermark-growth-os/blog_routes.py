@@ -789,6 +789,7 @@ QUESTION in AI answers (ChatGPT, Gemini, Perplexity, Google AI Overviews).
 
 === BRIEF ===
 TARGET QUESTION: {question}
+BLOG CATEGORY: {intent}
 FOCUS KEYWORD (primary; use exactly if given): {keyword}
 TITLE (use exactly as the article title if given): {title}
 SECONDARY KEYWORDS (use each once or twice, in an H2, an H3 or the body): {secondary}
@@ -816,7 +817,8 @@ a. Focus keyword. If one is given, use it exactly. Otherwise choose ONE natural 
    use the plainest phrase a buyer would type.
 b. Secondary keywords. If SECONDARY KEYWORDS are given, use those. Otherwise pick 3-6 close variants and related terms from
    KEYWORD DATA, and only ones that fit the question. Plan where each LSI term and each of the client's own keywords will go.
-c. Search intent. Decide whether the searcher wants to learn, compare or buy, and shape the article to that.
+c. Search intent. Follow BLOG CATEGORY when given. Otherwise decide whether the searcher wants to compare or buy, and shape the
+   article to that.
 d. Information gain. List what the ranking pages, cited pages and published posts already cover (match the depth the ranking
    pages show, and cover every subtopic they all share), then add what they miss: decision criteria,
    step-by-step checks, common mistakes, how to verify a supplier's claim, and details specific to the market in {country}.
@@ -865,6 +867,13 @@ Return JSON only: {{"title":"45-65 characters, starts with or contains the focus
 "meta_title":"30-60 characters","meta_description":"120-155 characters","excerpt":"max 200 characters","primary_keyword":"the focus
 keyword, exactly as used","tags":["3 to 6 secondary keywords"],"markdown":"the article body","faq":[{{"q":"","a":""}}]}}"""
 
+# every blog is written for a buyer: comparing options (commercial) or ready to act (transactional)
+BLOG_INTENTS = {
+    "commercial": "Commercial: the reader is comparing options before they buy. Give decision criteria, a fair comparison table, "
+                  "pros and cons, proof from COMPANY FACTS and a soft call to action.",
+    "transactional": "Transactional: the reader is ready to buy, book or hire now. Cover what they get, price only as stated in COMPANY "
+                     "FACTS, how to get started step by step, objections in the FAQ and a clear call to action to the contact or quote page.",
+}
 ENGINE_PROMPT = f"{ENGINE_BRIEF}\n\n{ENGINE_STEPS}\n\n{ENGINE_RETURN}"
 MASTER_VARS = ("name", "domain", "country", "question", "keyword", "words", "audience", "language")
 
@@ -1101,7 +1110,7 @@ def engine_draft(req: Request, body: dict = Body(...)):
     fmt = dict(serp=json.dumps(rs["serp"], ensure_ascii=False), research=rs["facts"] or "(none: write without industry numbers)",
                sources=json.dumps(rs["sources"], ensure_ascii=False), name=name, domain=domain, question=q, related=js(body.get("related"), 8),
                keyword=str(body.get("keyword") or "").strip()[:120] or "(none given: choose one in step 1)",
-               title=title or "(none given: write one)", secondary=js(body.get("secondary"), 8) if body.get("secondary") else "(none given: pick them in step 1)",
+               title=title or "(none given: write one)", intent=BLOG_INTENTS.get(str(body.get("intent") or "").lower(), "(not given: decide in step 1)"), secondary=js(body.get("secondary"), 8) if body.get("secondary") else "(none given: pick them in step 1)",
                lsi=js(body.get("lsi"), 15) if body.get("lsi") else "(none given: use natural related terms)", custom=js(body.get("custom"), 15) if body.get("custom") else "(none)",
                keywords=js(body.get("keywords"), 60), posts=js(body.get("posts"), 60),
                rules=str(body.get("rules") or "").strip()[:4000] or "(none)",

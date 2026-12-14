@@ -2259,7 +2259,9 @@ word for word (only the capitalisation may change): the article's SEO check look
 Keywords are lowercase, never the brand.
 Title: 50-65 characters in total, counted with spaces. Write it in normal title case with proper product names, even though the
 keyword is lowercase (keyword "gohighlevel setup vadodara" -> title "GoHighLevel Setup Vadodara: How to Choose an Agency"). No clickbait, no year unless the question has one, no "best"/"No. 1"/"leading" claims about the brand.
-Return {{"titles":[{{"n":1,"primary_keyword":"","title":"starts with primary_keyword","secondary_keywords":[""],"lsi_keywords":[""],
+Every blog is one of two categories: "transactional" when the buyer is ready to buy, book, hire or ask for a price now, otherwise
+"commercial" (comparing options before buying). Pick one per question and fit the title to it.
+Return {{"titles":[{{"n":1,"category":"commercial|transactional","primary_keyword":"","title":"starts with primary_keyword","secondary_keywords":[""],"lsi_keywords":[""],
 "angle":"comparison|guide|how-to|pricing|local|list|case study","why":"one line citing the result in DATA"}}]}} with n = the question's n from DATA.""", 6000),
 }
 

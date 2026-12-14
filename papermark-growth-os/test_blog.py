@@ -187,14 +187,14 @@ def test_blog_engine_live_research(c, monkeypatch):
     monkeypatch.setattr(br, "_outline", lambda u: {"url": u, "title": "Top guide", "words": 2100, "headings": ["H2: What is FOB?"]})
     ident = {"name": "Acme", "domain": "acme.ai", "services": "Tiles", "country": "India"}
     kws = {"title": "FOB vs CIF for Tile Imports: Which Should Buyers Pick?", "keyword": "fob vs cif", "secondary": ["fob meaning", "cif price"],
-           "lsi": ["incoterms", "freight"], "custom": ["morbi tiles"]}
+           "lsi": ["incoterms", "freight"], "custom": ["morbi tiles"], "intent": "transactional"}
     j = c.post("/api/blog-engine/draft", headers=H, json={"question": "FOB vs CIF for tile imports?", "identity": ident, "competitors": ["rival.ai"], **kws}).json()
     rs, draft_prompt = j["research"], next(x[2] for x in sent if isinstance(x[2], str) and "TARGET QUESTION" in x[2])
     assert rs["serp"] == [{"url": "https://top.com/guide", "title": "Top guide", "words": 2100, "headings": ["H2: What is FOB?"]}]  # own page skipped
     assert rs["sources"] == ["https://iccwbo.org/incoterms"] and "web search (claude)" in rs["via"]  # competitor + own dropped
     assert ("serp", "IN", 2356) in sent and any(x[0] == "claude" and x[1].get("web_search") for x in sent)
     assert "H2: What is FOB?" in draft_prompt and "iccwbo.org/incoterms" in draft_prompt
-    assert all(x in draft_prompt for x in ('"fob meaning"', '"incoterms"', '"morbi tiles"', "TITLE (use exactly as the article title if given): " + kws["title"]))
+    assert all(x in draft_prompt for x in ('"fob meaning"', '"incoterms"', '"morbi tiles"', "BLOG CATEGORY: Transactional:", "TITLE (use exactly as the article title if given): " + kws["title"]))
     assert j["draft"]["title"] == kws["title"]  # pinned through every revision
     ext = {x["check"]: x for x in j["checks"]}["External links only to researched sources"]
     assert not ext["ok"] and "made.up" in ext["detail"] and "iccwbo" not in ext["detail"]
@@ -204,7 +204,7 @@ def test_master_prompt_and_blog_images(c, monkeypatch, tmp_path):
     # master prompt replaces the writing steps, keeps brief + JSON contract, fills {vars}, leaves other braces alone
     fmt = dict(serp="[]", research="", sources="[]", name="Acme", domain="acme.ai", question="What is FOB?", related="[]",
                keyword="fob", keywords="[]", posts="[]", rules="", facts="{}", pages="[]", cited="[]", audience="buyers",
-               country="India", language="English", words=900, title="", secondary="[]", lsi="[]", custom="(none)")
+               country="India", language="English", words=900, title="", secondary="[]", lsi="[]", custom="(none)", intent="")
     p = br.engine_prompt(fmt, "Write for {name} in {country}. Keep {this} as-is.")
     assert "Write for Acme in India. Keep {this} as-is." in p and "STEP 1: PLAN" not in p and '"markdown"' in p and "TARGET QUESTION: What is FOB?" in p
     assert "STEP 1: PLAN" in br.engine_prompt(fmt) and br.engine_prompt(fmt) == br.ENGINE_PROMPT.format(**fmt, min_score=95)
@@ -231,7 +231,7 @@ def test_master_prompt_and_blog_images(c, monkeypatch, tmp_path):
 def test_revises_draft_to_target_seo_score(c, monkeypatch):
     fmt = dict(serp="[]", research="", sources="[]", name="Acme", domain="acme.ai", question="q", related="[]", keyword="k", keywords="[]",
                posts="[]", rules="", facts="{}", pages="[]", cited="[]", audience="a", country="India", language="English", words=900,
-               title="", secondary="[]", lsi="[]", custom="(none)")
+               title="", secondary="[]", lsi="[]", custom="(none)", intent="")
     assert "must score 95/100" in br.engine_prompt(fmt) and "must score 100/100" in br.engine_prompt(fmt | {"min_score": 100}, "My own prompt")
 
     good, bad = {"title": "t", "markdown": "good"}, {"title": "t", "markdown": "bad"}
