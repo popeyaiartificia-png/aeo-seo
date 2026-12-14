@@ -3,18 +3,18 @@
    here so every rule that still reads var(--cobalt)/var(--amber)/var(--midnight) picks up the new palette. */
 
 html[data-skin="cobalt"]{
-  --midnight:#141414; --midnight2:#141414; --cobalt:#141414; --cobaltDeep:#141414; --amber:#141414;
-  --brass:#141414; --brassLt:#F1F2F4; --brassInk:#141414;
+  --midnight:#1E1B4B; --midnight2:#312E81; --cobalt:#4338CA; --cobaltDeep:#3730A3; --amber:#4338CA;
+  --brass:#4338CA; --brassLt:#E0E7FF; --brassInk:#3730A3;
   --bg:#F6F7FB; --panel:#FFFFFF; --ink:#16182B; --ink2:#535770; --ink3:#9296AB; --line:#E5E7F0; --soft:#F8F9FC;
-  --accent:#141414; --accent2:#141414; --accentInk:#141414; --accentSoft:#F1F2F4;
-  --dark:#141414; --onDark:#FFFFFF;
-  --ok:#15803D; --okSoft:#E8F5EC; --warn:#A16207; --warnSoft:#FBF3E1; --bad:#BE123C; --badSoft:#FCE8EE; --ai:#141414; --aiSoft:#F1F2F4;
+  --accent:#4338CA; --accent2:#6366F1; --accentInk:#3730A3; --accentSoft:#EEF0FF;
+  --dark:#1E1B4B; --onDark:#FFFFFF;
+  --ok:#15803D; --okSoft:#E8F5EC; --warn:#A16207; --warnSoft:#FBF3E1; --bad:#BE123C; --badSoft:#FCE8EE; --ai:#4338CA; --aiSoft:#EEF0FF;
   --f-display:"Newsreader",Georgia,serif;
   --f-body:"Hanken Grotesk","Segoe UI",system-ui,sans-serif;
   --f-mono:"Geist Mono",ui-monospace,Consolas,monospace;
   --r:12px;
   --shadow:0 1px 0 rgba(22,24,43,.03),0 1px 2px rgba(22,24,43,.04);
-  --lift:0 1px 0 rgba(22,24,43,.04),0 16px 36px -20px rgba(20,20,20,.25);
+  --lift:0 1px 0 rgba(22,24,43,.04),0 16px 36px -20px rgba(49,46,129,.25);
 }
 html[data-skin="cobalt"] body{font-family:var(--f-body);font-size:13.5px;letter-spacing:0;color:var(--ink);background:var(--bg);font-feature-settings:"ss01"}
 html[data-skin="cobalt"] h2,html[data-skin="cobalt"] h3,html[data-skin="cobalt"] h4{font-family:var(--f-body);font-weight:650;letter-spacing:-.012em}
@@ -87,7 +87,7 @@ html[data-skin="cobalt"] .fab::before{background:#fff}
 
 /* ---------- tabs, forms ---------- */
 html[data-skin="cobalt"] .tab.on,html[data-skin="cobalt"] .sw button.on{background:var(--accent);border-color:var(--accent);color:#fff}
-html[data-skin="cobalt"] input:focus,html[data-skin="cobalt"] select:focus,html[data-skin="cobalt"] textarea:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(20,20,20,.15)}
+html[data-skin="cobalt"] input:focus,html[data-skin="cobalt"] select:focus,html[data-skin="cobalt"] textarea:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(67,56,202,.15)}
 html[data-skin="cobalt"] input[type=checkbox],html[data-skin="cobalt"] input[type=radio]{accent-color:var(--accent)}
 html[data-skin="cobalt"] #gqaibar>.card{border-left:2px solid var(--accent)!important}
 
@@ -119,11 +119,11 @@ html[data-skin="cobalt"] .client-banner{background:var(--accent)}
 
 /* ---------- dark ---------- */
 html[data-theme="dark"][data-skin="cobalt"]{
-  --midnight:#0E0F1A; --midnight2:#1A1C2E; --cobalt:#D6DAE0; --cobaltDeep:#141414; --amber:#D6DAE0; --brass:#D6DAE0; --brassLt:#2E3170; --brassInk:#D6DAE0;
+  --midnight:#0E0F1A; --midnight2:#1A1C2E; --cobalt:#818CF8; --cobaltDeep:#6366F1; --amber:#818CF8; --brass:#818CF8; --brassLt:#2E3170; --brassInk:#A5B4FC;
   --bg:#0F1018; --panel:#171824; --ink:#ECEDF6; --ink2:#AEB1C6; --ink3:#767A93; --line:#262839; --soft:#1D1F2D;
-  --accent:#D6DAE0; --accent2:#D6DAE0; --accentInk:#D6DAE0; --accentSoft:rgba(129,140,248,.13);
+  --accent:#818CF8; --accent2:#A5B4FC; --accentInk:#C7D2FE; --accentSoft:rgba(129,140,248,.13);
   --ok:#4ADE80; --okSoft:rgba(74,222,128,.12); --warn:#FBBF24; --warnSoft:rgba(251,191,36,.12); --bad:#FB7185; --badSoft:rgba(251,113,133,.13);
-  --ai:#D6DAE0; --aiSoft:rgba(129,140,248,.13);
+  --ai:#818CF8; --aiSoft:rgba(129,140,248,.13);
 }
 html[data-theme="dark"][data-skin="cobalt"] .nav{background:var(--panel);border-right-color:var(--line)}
 html[data-theme="dark"][data-skin="cobalt"] .navi .cnt{background:var(--soft)}
