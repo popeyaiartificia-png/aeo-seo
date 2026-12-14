@@ -6569,6 +6569,8 @@ function aivKwInTitle(kw,title){ const w=s=>String(s).toLowerCase().split(/\s+/)
   for(let i=0;i<K.length;i++) for(let j=K.length;j>i+1;j--){ let a=i,b=j; while(a<b&&stop.test(K[a])) a++; while(b>a&&stop.test(K[b-1])) b--; const ph=K.slice(a,b).join(' ');
     if(b-a>=2&&ph.length>best.length&&T.includes(ph)) best=ph; }
   return best||K.join(' '); }
+// every blog is commercial (comparing options) or transactional (ready to buy); a question's own intent decides until the plan picks
+const aivBlogIntent=p=>p.blogIntent||(/^transactional$/i.test(p.intent||'')?'transactional':'commercial');
 async function aivTitles(){ const L=aivPlanRows().slice(0,AIV_MAX_Q); if(!L.length){ toast('Test your questions first'); return; } if(!S.setup?.backend){ toast('Add your backend URL in Setup first'); return; }
   S.ui.aivTitleBusy=true; render();
   try{ const data={brand:aivIdentity().name,domain:ourHost(),country:aiv().settings.country,questions:L.map((x,i)=>({n:i+1,question:x.p.q,priority:AIV_PRIO[x.tier],standing:x.st[0],
@@ -6576,7 +6578,7 @@ async function aivTitles(){ const L=aivPlanRows().slice(0,AIV_MAX_Q); if(!L.leng
     const r=await fetch(S.setup.backend+'/api/visibility/playbook',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({kind:'titles',data})}); const j=await r.json(); if(!r.ok) throw new Error(j.detail||('HTTP '+r.status));
     const kl=(v,n)=>[...new Set((Array.isArray(v)?v:[]).map(x=>String(x).trim().toLowerCase()).filter(Boolean))].slice(0,n);
     let k=0; (j.result?.titles||[]).forEach(t=>{ const p=L[(+t.n||0)-1]?.p; if(p&&String(t.title||'').trim()){ const title=String(t.title).trim().slice(0,160), kw=aivKwInTitle(String(t.primary_keyword||''),title);
-      Object.assign(p,{title,angle:String(t.angle||''),titleWhy:String(t.why||''),kw,sec:kl([...(kw!==String(t.primary_keyword||'').trim().toLowerCase()?[t.primary_keyword]:[]),...(t.secondary_keywords||[])],6),lsi:kl(t.lsi_keywords,10)}); k++; } });
+      Object.assign(p,{title,angle:String(t.angle||''),titleWhy:String(t.why||''),kw,blogIntent:['commercial','transactional'].includes(t.category)?t.category:aivBlogIntent(p),sec:kl([...(kw!==String(t.primary_keyword||'').trim().toLowerCase()?[t.primary_keyword]:[]),...(t.secondary_keywords||[])],6),lsi:kl(t.lsi_keywords,10)}); k++; } });
     toast(k+' blog titles written'); }catch(e){ toast('Titles stopped: '+e.message); } S.ui.aivTitleBusy=false; save(); render(); }
 function aivPlanCard(){ const L=aivPlanRows(), busy=S.ui.aivTitleBusy, focus=L.filter(x=>x.tier>=2).length, n=Math.min(L.length,AIV_MAX_Q);
   const head=`<header><div><span class="av-eyebrow">Step 5 · Blog plan</span><h2>Blogs to write, most urgent first</h2>
@@ -6588,7 +6590,7 @@ function aivPlanCard(){ const L=aivPlanRows(), busy=S.ui.aivTitleBusy, focus=L.f
     <div class="aq-wrap"><table class="av-table"><colgroup><col style="width:112px"><col><col style="width:190px"><col style="width:150px"></colgroup><thead><tr><th>Priority</th><th>Blog title · the question it answers</th><th>AI result</th><th></th></tr></thead><tbody>
     ${L.map(x=>{ const done=blogS().items.find(i=>blogNorm(i.q)===blogNorm(x.p.q))?.draft;
       return `<tr><td><span class="av-tag ${x.tier===3?'miss':x.tier===2?'':'ok'}">${AIV_PRIO[x.tier]}</span></td>
-      <td>${x.p.title?`<b>${esc(x.p.title)}</b>${x.p.angle?` <span class="av-tag">${esc(x.p.angle)}</span>`:''}`:'<span class="av-dim">No title yet</span>'}<div class="av-dim">Answers: ${esc(x.p.q)}</div>${x.p.kw?`<div class="aq-kws"><span class="av-tag you" title="Primary keyword">${esc(x.p.kw)}</span>${(x.p.sec||[]).map(s=>`<span class="av-tag" title="Secondary keyword">${esc(s)}</span>`).join('')}${(x.p.lsi||[]).length?`<small class="av-dim" title="LSI / related terms">LSI: ${esc(x.p.lsi.join(', '))}</small>`:''}</div>`:''}${x.p.titleWhy?`<small class="av-dim">${esc(x.p.titleWhy)}</small>`:''}</td>
+      <td>${x.p.title?`<b>${esc(x.p.title)}</b> <span class="av-tag ${aivBlogIntent(x.p)==='transactional'?'you':'ok'}" title="Blog category">${aivBlogIntent(x.p)==='transactional'?'Transactional':'Commercial'}</span>${x.p.angle?` <span class="av-tag">${esc(x.p.angle)}</span>`:''}`:'<span class="av-dim">No title yet</span>'}<div class="av-dim">Answers: ${esc(x.p.q)}</div>${x.p.kw?`<div class="aq-kws"><span class="av-tag you" title="Primary keyword">${esc(x.p.kw)}</span>${(x.p.sec||[]).map(s=>`<span class="av-tag" title="Secondary keyword">${esc(s)}</span>`).join('')}${(x.p.lsi||[]).length?`<small class="av-dim" title="LSI / related terms">LSI: ${esc(x.p.lsi.join(', '))}</small>`:''}</div>`:''}${x.p.titleWhy?`<small class="av-dim">${esc(x.p.titleWhy)}</small>`:''}</td>
       <td><b>${x.st[0]}</b> · ${x.s.named}/${x.s.n} engines<br><small class="av-dim">Score ${x.score}${x.comps.length?` · named instead: ${esc(x.comps.slice(0,3).join(', '))}`:''}</small></td>
       <td><button class="btn sm ${done?'ghost':'ai'}" data-a="aivBlog" data-x="${x.p.id}">${done?'✓ Open blog':'✍ Generate blog'}</button></td></tr>`; }).join('')}
     </tbody></table></div></section>`; }
@@ -7144,7 +7146,7 @@ const AIV_ACT={
   aivTitles:()=>{ aivTitles(); return 'norender'; },
   // open the blog studio on this question with its planned title and keywords (custom keywords are added there, per blog)
   aivBlog:ds=>{ const p=aiv().prompts.find(x=>x.id===ds.x); if(!p) return 'norender'; const it=blogAdd(p.q,'AI blog plan')||blogS().items.find(i=>blogNorm(i.q)===blogNorm(p.q));
-    if(it&&!it.draft&&p.title) Object.assign(it,{title:p.title,kw:p.kw||it.kw||'',sec:p.sec||[],lsi:p.lsi||[]});
+    if(it&&!it.draft) Object.assign(it,{intent:aivBlogIntent(p)},p.title?{title:p.title,kw:p.kw||it.kw||'',sec:p.sec||[],lsi:p.lsi||[]}:{});
     return ACT.bsGo?ACT.bsGo({q:p.q,src:'AI blog plan'}):undefined; },
   aivTestQ:ds=>{ aivTestOne(ds.x); return 'norender'; }, aivTestNew:()=>{ aivTestNew(); return 'norender'; },
   aqJump:ds=>{ document.getElementById(ds.x)?.scrollIntoView({behavior:'smooth',block:'start'}); return 'norender'; },

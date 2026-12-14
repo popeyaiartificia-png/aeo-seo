@@ -75,6 +75,10 @@ No text, letters, numbers, logos, watermarks, signage, UI elements or borders. N
     return e.img.prompt.replace(/\{\{(\w+)\}\}/g, (m, k) => v[k] ?? m);
   }
 
+  // every blog is commercial (comparing options) or transactional (ready to buy): its own choice, else the AI-visibility question's intent
+  const INTENT = {commercial: 'Commercial', transactional: 'Transactional'};
+  const intentOf = it => INTENT[it.intent] ? it.intent : /^transactional$/i.test((aiv().prompts || []).find(p => blogNorm(p.q) === blogNorm(it.q))?.intent || '') ? 'transactional' : 'commercial';
+
   // ---------------------------------------------------------------- adding topics (from anywhere)
   blogAdd = function(text, from, kw){
     text = String(text || '').trim(); if(text.length < 3 || blogHas(text)) return null;
@@ -122,7 +126,7 @@ No text, letters, numbers, logos, watermarks, signage, UI elements or borders. N
     const it = blogS().items.find(x => x.id === id); if(!it || RUN.has(id)) return;
     const e = eff(it), ctx = blogCtx(); RUN.add(id); it.busy = 'Writing'; it.err = ''; render();
     try{
-      const j = await blogApi('/api/blog-engine/draft', {question: it.q, keyword: it.kw || '', title: it.title || '', secondary: it.sec || [], lsi: it.lsi || [], custom: it.custom || [], related: blogRelated(it.q), cited: blogCited(it.q), ...ctx,
+      const j = await blogApi('/api/blog-engine/draft', {question: it.q, keyword: it.kw || '', intent: intentOf(it), title: it.title || '', secondary: it.sec || [], lsi: it.lsi || [], custom: it.custom || [], related: blogRelated(it.q), cited: blogCited(it.q), ...ctx,
         rules: [ctx.rules, it.notes].filter(Boolean).join('\n'), words: e.words, master_prompt: e.master, fix_prompt: libSend('fix'), min_score: cfg().minScore, language: aiv().settings.lang});
       const cover = it.img?.url ? {cover: it.img.url, cover_alt: it.draft?.cover_alt || j.draft.title} : {};
       Object.assign(it, {draft: {...j.draft, ...cover}, checks: j.checks, research: j.research, model: j.model, promptUsed: j.prompt, stage: 'review', drafted: j.at});
@@ -163,7 +167,7 @@ No text, letters, numbers, logos, watermarks, signage, UI elements or borders. N
     try{
       const j = await blogApi('/api/blog-engine/html', {draft: d, identity: blogIdent()});
       const img = (j.document.match(/property="og:image" content="([^"]+)"/) || [])[1];
-      const fm = ['---', ['title', d.title], ['meta_title', d.meta_title], ['description', d.meta_description], ['slug', slug], ['date', new Date().toISOString()], ['tags', d.tags || []], ['image', img], ['image_alt', d.cover_alt]]
+      const fm = ['---', ['title', d.title], ['meta_title', d.meta_title], ['description', d.meta_description], ['slug', slug], ['category', INTENT[intentOf(it)]], ['date', new Date().toISOString()], ['tags', d.tags || []], ['image', img], ['image_alt', d.cover_alt]]
         .map(x => typeof x === 'string' ? x : x[1] ? `${x[0]}: ${JSON.stringify(x[1])}` : '').filter(Boolean).join('\n');
       const faq = (d.faq || []).length ? '\n\n## Frequently asked questions\n\n' + d.faq.map(f => `### ${f.q}\n\n${f.a}`).join('\n\n') : '';
       await saveFile(slug + '.html', j.document); await saveFile(slug + '.md', `${fm}\n---\n\n${d.markdown}${faq}\n`);
@@ -235,7 +239,7 @@ No text, letters, numbers, logos, watermarks, signage, UI elements or borders. N
   function row(it){
     const d = it.draft, busy = !!it.busy, chk = (S.ui.bsChk || {})[it.id], img = it.img || (d?.cover ? {url: d.cover} : null), live = it.stage === 'published' || it.stage === 'scheduled';
     const content = it.busy === 'Writing' || it.busy === 'Raising SEO score' ? spin(it.busy === 'Writing' ? 'Writing' : 'Fixing')
-      : d ? `<span class="bs-done">✓ ${words(d.markdown).toLocaleString()} words</span><span class="bs-mini"><button class="bs-link" data-a="bsPrev" data-x="${it.id}">Preview</button><button class="bs-link" data-a="blogDraft" data-x="${it.id}" ${busy ? 'disabled' : ''} title="Write it again">Rewrite</button></span>`
+      : d ? `<span class="bs-done">✓ ${words(d.markdown).toLocaleString()} words</span><span class="bs-mini"><button class="bs-link" data-a="bsPrev" data-x="${it.id}">Preview</button><button class="bs-link" data-a="kitOpen" data-x="${it.id}" title="Copy or download to post on Medium, Tumblr, Blogger…">Off-page kit</button><button class="bs-link" data-a="blogDraft" data-x="${it.id}" ${busy ? 'disabled' : ''} title="Write it again">Rewrite</button></span>`
       : `<button class="btn pri sm" data-a="blogDraft" data-x="${it.id}" ${busy ? 'disabled' : ''}>✍ Generate blog</button>${it.err ? `<span class="bs-err" title="${esc(it.err)}">Last try failed</span>` : `<span class="bs-mini">~${eff(it).words} words</span>`}`;
     const image = it.busy === 'Creating image' ? spin('Creating')
       : img ? `<span class="bs-done">✓ ${it.img?.width ? `${it.img.width}×${it.img.height} · ${kb(it.img.bytes)}` : 'Image set'}</span><span class="bs-mini"><button class="bs-link" data-a="bsImg" data-x="${it.id}" ${busy ? 'disabled' : ''}>New image</button></span>`
@@ -247,7 +251,7 @@ No text, letters, numbers, logos, watermarks, signage, UI elements or borders. N
       <label class="bs-cb"><input type="checkbox" data-ch="bsChk" data-x="${it.id}" ${chk ? 'checked' : ''} aria-label="Select"></label>
       <div class="bs-blog"><button class="bs-th" data-a="${d ? 'bsPrev' : 'bsOpen'}" data-x="${it.id}" aria-label="Open">${cover(it)}</button>
         <div class="bs-bt"><button class="bs-ttl" data-a="${d ? 'bsPrev' : 'bsOpen'}" data-x="${it.id}">${esc(d?.title || it.title || it.q)}</button>
-        <div class="bs-sub">${stagePill(it)}<span class="bs-k ${kindOf(it.q)}">${kindOf(it.q) === 'q' ? 'Q' : 'K'}</span><span class="bs-kind">${d ? 'Answers: ' + esc(it.q) : esc(it.src)}</span>${overrides(it).length ? '<span class="bs-kind" title="Has its own settings">⚙</span>' : ''}</div></div></div>
+        <div class="bs-sub">${stagePill(it)}<span class="bs-k ${kindOf(it.q)}">${kindOf(it.q) === 'q' ? 'Q' : 'K'}</span><span class="bs-cat ${intentOf(it)}">${INTENT[intentOf(it)]}</span><span class="bs-kind">${d ? 'Answers: ' + esc(it.q) : esc(it.src)}</span>${overrides(it).length ? '<span class="bs-kind" title="Has its own settings">⚙</span>' : ''}</div></div></div>
       <div class="bs-step" data-h="Content">${content}</div>
       <div class="bs-step" data-h="Image">${image}</div>
       <div class="bs-step c" data-h="SEO">${ring(it)}</div>
@@ -343,7 +347,8 @@ No text, letters, numbers, logos, watermarks, signage, UI elements or borders. N
         <h4>FAQ <em>published as FAQPage schema</em></h4><div class="bs-faq">${(d.faq || []).map((f, i) => `<div><input type="text" data-ch="blogFaq" data-x="${it.id}" data-i="${i}" data-k="q" value="${esc(f.q)}"><textarea rows="3" data-ch="blogFaq" data-x="${it.id}" data-i="${i}" data-k="a">${esc(f.a)}</textarea></div>`).join('')}</div></details>
         <div class="bs-row"><button class="btn sm" data-a="blogCheck" data-x="${it.id}">Save edits & re-check</button><span class="faint" style="font-size:12px">${esc(it.model || '')}${it.promptUsed ? ' · ' + (it.promptUsed === 'master' ? 'your master prompt' : 'built-in prompt') : ''}</span></div></div>`
       : `<div class="bs-sec bs-blank"><h3>Not written yet</h3><p>The article is written on this title and these keywords. Edit any of them, add your own, or leave a field empty and AI picks it.</p>
-        <div class="bs-kwp">${field('Title (H1)', `<input type="text" data-ch="bsTtl" data-x="${it.id}" value="${esc(it.title || '')}" placeholder="AI writes one">`)}
+        <div class="bs-kwp">${field('Blog category', `<select data-ch="bsIntent" data-x="${it.id}">${Object.entries(INTENT).map(([v, l]) => opt(v, l + (v === 'commercial' ? ' · comparing options' : ' · ready to buy'), intentOf(it))).join('')}</select>`, 'shapes the angle and call to action')}
+          ${field('Title (H1)', `<input type="text" data-ch="bsTtl" data-x="${it.id}" value="${esc(it.title || '')}" placeholder="AI writes one">`)}
           ${field('Primary keyword', `<input type="text" data-ch="bsKw" data-x="${it.id}" value="${esc(it.kw || '')}" placeholder="AI picks one">`, 'in the title, first sentence and an H2')}
           ${kwList(it, 'sec', 'Secondary keywords', 'used in H2s, H3s and the body', 'AI picks 3-6')}
           ${kwList(it, 'lsi', 'LSI / related terms', 'woven through the body', 'AI uses natural related terms')}
@@ -417,6 +422,64 @@ No text, letters, numbers, logos, watermarks, signage, UI elements or borders. N
       <div class="bs-compose"><input type="text" id="bsNew" placeholder="Or type your own topic: a question or a keyword (optional)" aria-label="New blog topic"><button class="btn" data-a="bsAdd">Add</button></div>
       ${items.length ? list(items) : !B.items.length && newN ? '' : `<div class="bs-emptyst"><h3>${B.items.length ? 'Nothing in this stage' : newN ? 'No blogs yet' : 'No keywords or questions in this project yet'}</h3><p>${newN ? `Press <b>Generate</b> on a topic below, or <b>✨ Write ${n} blogs for me</b> and AI picks the best of ${newN}.` : 'AI can find buyer questions for your business to write about, or type your own topic above.'} You can also press <b>✍ Generate blog</b> next to any keyword or question in the app.</p>${newN ? '' : `<button class="btn pri" data-a="bsFind" ${S.ui.aivBusy === 'gen' ? 'disabled' : ''}>${S.ui.aivBusy === 'gen' ? 'Finding topics…' : '✨ Find blog topics with AI'}</button>`}</div>`}${topics()}${dr}</div>`;
   }
+  // ---------------------------------------------------------------- off-page kit: everything to republish a written blog by hand
+  // Posting on other blog sites earns mentions and a link back that Google and AI engines read. Nothing is posted automatically.
+  const OFFSITES = [  // key, name, where to start, how to paste
+    ['medium', 'Medium', 'https://medium.com/p/import', 'Best option once your post is live: "Import a story" with its link. Medium then marks your page as the original.'],
+    ['linkedin', 'LinkedIn article', 'https://www.linkedin.com/article/new/', 'Copy rich text and paste. Upload the image as the cover.'],
+    ['blogger', 'Blogger', 'https://www.blogger.com/', 'New post, switch to HTML view, paste the HTML.'],
+    ['tumblr', 'Tumblr', 'https://www.tumblr.com/new/text', 'Copy rich text and paste, or set the editor to Markdown and paste the Markdown.'],
+    ['wpcom', 'WordPress.com', 'https://wordpress.com/post', 'Copy rich text and paste. Set the image as the featured image.'],
+    ['substack', 'Substack', 'https://substack.com/', 'New post, copy rich text and paste.'],
+    ['quora', 'Quora Space', 'https://www.quora.com/spaces', 'Post a shorter version in your Space and link to the full article.']];
+  const KIT = new Map();  // blog id -> {html} (the article as HTML, built once by the backend)
+  function kitParts(it){
+    const d = it.draft, faq = (d.faq || []).length ? '\n\n## Frequently asked questions\n\n' + d.faq.map(f => `### ${f.q}\n\n${f.a}`).join('\n\n') : '';
+    const md = `${d.markdown}${faq}${it.url ? `\n\n*Originally published at [${it.url}](${it.url})*` : ''}\n`;
+    const text = md.replace(/^#{1,6}\s*/gm, '').replace(/\*\*|__|`/g, '').replace(/(^|\s)\*(\S[^*]*)\*/g, '$1$2').replace(/!?\[([^\]]*)\]\(([^)]+)\)/g, (m, a, u) => a === u ? u : `${a} (${u})`);
+    return {md, text, html: KIT.get(it.id)?.html || ''};
+  }
+  async function kitLoad(it){ if(KIT.has(it.id)) return; KIT.set(it.id, {html: ''});
+    try{ const j = await blogApi('/api/blog-engine/html', {draft: {...it.draft, markdown: kitParts(it).md}, identity: blogIdent()}); KIT.set(it.id, {html: j.html || ''}); }
+    catch(e){ KIT.delete(it.id); toast('Could not build the HTML: ' + e.message); }
+    render(); }
+  async function kitCopy(it, kind){ const P = kitParts(it);
+    try{
+      if(kind === 'rich' && window.ClipboardItem && P.html) await navigator.clipboard.write([new ClipboardItem({'text/html': new Blob([P.html], {type: 'text/html'}), 'text/plain': new Blob([P.text], {type: 'text/plain'})})]);
+      else await navigator.clipboard.writeText(kind === 'title' ? it.draft.title : kind === 'md' ? P.md : kind === 'html' ? P.html : P.text);
+      toast(({title: 'Title', rich: 'Article (rich text)', md: 'Markdown', html: 'HTML', text: 'Plain text'})[kind] + ' copied');
+    }catch(e){ toast('Copy failed: ' + e.message); } }
+  async function kitImage(it){ const u = it.img?.url || it.draft.cover; if(!u) return;
+    try{ const r = await fetch(src(u)); if(!r.ok) throw new Error('HTTP ' + r.status); await saveFile((it.draft.slug || 'blog') + '.' + (u.split('.').pop().split('?')[0] || 'webp'), await r.blob()); }
+    catch(e){ toast('Image download failed: ' + e.message); } }
+  async function kitAll(it){ const P = kitParts(it), slug = it.draft.slug || 'blog';
+    await saveFile(slug + '-title.txt', it.draft.title + '\n'); await saveFile(slug + '.md', `# ${it.draft.title}\n\n${P.md}`);
+    if(P.html) await saveFile(slug + '.html', `<h1>${esc(it.draft.title)}</h1>\n${P.html}`); await saveFile(slug + '.txt', `${it.draft.title}\n\n${P.text}`);
+    await kitImage(it); (it.log = it.log || []).push({at: nowIso(), msg: 'Off-page kit downloaded'}); save(); }
+  function vKit(){
+    const L = blogS().items.filter(i => i.draft);
+    const head = `<header class="bs-hero"><div><h1>Off-page kit</h1><p>Republish your blogs by hand on other blog sites (Medium, LinkedIn, Tumblr, Blogger…). Each copy is another place Google and AI engines can find your brand, with a link back to your site. Copy or download the title, image and article, post it, then paste the live link here to keep track.</p></div></header>`;
+    if(!L.length) return `<div class="bs">${head}<div class="bs-emptyst"><h3>No written blogs yet</h3><p>Write a blog in Blog studio first; it appears here ready to copy.</p><button class="btn pri" data-a="mergeTab" data-x="hblog" data-id="aivblog">Open Blog studio</button></div></div>`;
+    const it = L.find(i => i.id === S.ui.kitSel) || L[0], d = it.draft, P = kitParts(it), img = it.img?.url || d.cover, off = it.off || {};
+    if(!KIT.has(it.id)) kitLoad(it);
+    const posted = i => Object.keys(i.off || {}).length;
+    return `<div class="bs">${head}<div class="kit">
+      <nav class="kit-list" aria-label="Written blogs">${L.map(i => `<button class="${i === it ? 'on' : ''}" data-a="kitSel" data-x="${i.id}"><b>${esc(i.draft.title)}</b><small><span class="bs-cat ${intentOf(i)}">${INTENT[intentOf(i)]}</span> ${posted(i) ? `Posted on ${posted(i)} site${posted(i) === 1 ? '' : 's'}` : 'Not posted yet'}</small></button>`).join('')}</nav>
+      <section class="kit-main">
+        <div class="kit-sec"><div class="bs-row"><span class="bs-cat ${intentOf(it)}">${INTENT[intentOf(it)]}</span>${it.url ? `<a class="bs-link" href="${esc(it.url)}" target="_blank" rel="noopener">Original: ${esc(it.url.replace(/^https?:\/\//, ''))} ↗</a>` : '<span class="faint">Publish the original on your site first, so each copy links back to it.</span>'}<span style="flex:1"></span><button class="btn pri sm" data-a="kitAll" data-x="${it.id}">Download everything</button></div>
+          <h4>Title</h4><div class="kit-row"><input type="text" readonly value="${esc(d.title)}" aria-label="Title"><button class="btn sm" data-a="kitCopy" data-x="${it.id}" data-k="title">Copy</button></div>
+          <h4>Featured image</h4>${img ? `<div class="kit-img"><img src="${esc(src(img))}" alt="${esc(d.cover_alt || d.title)}"><div><p class="faint">Alt text: ${esc(d.cover_alt || d.title)}</p><button class="btn sm" data-a="kitImg" data-x="${it.id}">Download image</button></div></div>`
+            : `<p class="faint">No image yet. <button class="btn sm" data-a="bsImg" data-x="${it.id}" ${it.busy ? 'disabled' : ''}>${it.busy === 'Creating image' ? 'Creating…' : 'Create image'}</button></p>`}
+          <h4>Article</h4><div class="bs-row"><button class="btn sm pri" data-a="kitCopy" data-x="${it.id}" data-k="rich" ${P.html ? '' : 'disabled'}>Copy rich text</button><button class="btn sm" data-a="kitCopy" data-x="${it.id}" data-k="html" ${P.html ? '' : 'disabled'}>Copy HTML</button><button class="btn sm" data-a="kitCopy" data-x="${it.id}" data-k="md">Copy Markdown</button><button class="btn sm" data-a="kitCopy" data-x="${it.id}" data-k="text">Copy plain text</button></div>
+          <div class="kit-prev">${P.html || '<p class="faint">Preparing the article…</p>'}</div></div>
+        <div class="kit-sec"><h4>Where to post it</h4><p class="faint">Open a site, paste, publish, then paste the live link below. Change the first paragraph a little on each site so the copies are not identical.</p>
+          <div class="kit-sites">${OFFSITES.map(([k, n, u, how]) => `<div class="kit-site ${off[k] ? 'done' : ''}"><div><b>${n}</b>${off[k] ? `<a class="bs-link" href="${esc(off[k].url)}" target="_blank" rel="noopener">✓ Posted ↗</a>` : ''}</div><small>${how}</small>
+            <div class="kit-row"><a class="btn sm" href="${u}" target="_blank" rel="noopener">Open ${n} ↗</a><input type="url" placeholder="Live link once posted" value="${esc(off[k]?.url || '')}" data-ch="kitUrl" data-x="${it.id}" data-k="${k}" aria-label="${n} live link"></div></div>`).join('')}</div></div>
+      </section></div></div>`;
+  }
+  if(typeof VIEWS === 'object') VIEWS.offpage = vKit;
+  window.kitParts = kitParts;  // for the headless check
+
   vBlogPipe = vStudio;  // merge.js mounts it as the Blog page's first tab
   if(typeof VIEWS === 'object') VIEWS.aivblog = vStudio;
 
@@ -427,6 +490,8 @@ No text, letters, numbers, logos, watermarks, signage, UI elements or borders. N
     bsCfg: (e, ds) => { let v = value(e, ds.k); if(ds.k === 'img.size' && !/^\d{3,4}x\d{3,4}$/.test(v)){ toast('Size as width x height, e.g. 1600x900'); return; } if(ds.k === 'img.maxMb') v = Math.min(20, Math.max(0.03, +v || 0.4)); setPath(cfg(), ds.k, v); },
     bsItem: (e, ds) => { const it = blogS().items.find(x => x.id === ds.x); if(!it) return; it.cfg = it.cfg || {}; setPath(it.cfg, ds.k, value(e, ds.k)); },
     bsKw: (e, ds) => { const it = blogS().items.find(x => x.id === ds.x); if(it) it.kw = e.target.value.trim(); },
+    bsIntent: (e, ds) => { const it = blogS().items.find(x => x.id === ds.x); if(it && INTENT[e.target.value]) it.intent = e.target.value; },
+    kitUrl: (e, ds) => { const it = blogS().items.find(x => x.id === ds.x), u = e.target.value.trim(); if(!it) return; it.off = it.off || {}; if(u && !/^https?:\/\//.test(u)){ toast('Paste the full link, starting with https://'); return; } if(u) it.off[ds.k] = {url: u, at: nowIso()}; else delete it.off[ds.k]; },
     bsTtl: (e, ds) => { const it = blogS().items.find(x => x.id === ds.x); if(it) it.title = e.target.value.trim(); },
     bsKwl: (e, ds) => { const it = blogS().items.find(x => x.id === ds.x); if(it && ['sec', 'lsi', 'custom'].includes(ds.k)) it[ds.k] = [...new Set(e.target.value.split(',').map(x => x.trim()).filter(Boolean))].slice(0, 15); },
     bsNote: (e, ds) => { const it = blogS().items.find(x => x.id === ds.x); if(it) it.notes = e.target.value.trim(); },
@@ -469,6 +534,11 @@ No text, letters, numbers, logos, watermarks, signage, UI elements or borders. N
     bsLibOpen: ds => { seedLib(); const p = lib(ds.x); if(!p) return; ACT.go({x: 'skills'}); Object.assign(S.ui, {skTab: 'prompts', prCat: 'SEO · Content & Blog', pr: p.id}); },
     bsResetItem: ds => { const it = blogS().items.find(x => x.id === ds.x); if(it){ it.cfg = {}; toast('This blog now uses the studio settings'); } },
     bsImg: ds => { blogImage(ds.x); return 'norender'; },
+    kitSel: ds => { S.ui.kitSel = ds.x; },
+    kitCopy: ds => { const it = blogS().items.find(x => x.id === ds.x); if(it?.draft) kitCopy(it, ds.k); return 'norender'; },
+    kitImg: ds => { const it = blogS().items.find(x => x.id === ds.x); if(it?.draft) kitImage(it); return 'norender'; },
+    kitAll: ds => { const it = blogS().items.find(x => x.id === ds.x); if(it?.draft) kitAll(it); return 'norender'; },
+    kitOpen: ds => { S.ui.kitSel = ds.x; (S.ui.mtab = S.ui.mtab || {}).hblog = 'offpage'; S.ui.bsPrev = null; ACT.go({x: 'hblog'}); },
     bsFix: ds => { blogFix(ds.x); return 'norender'; },
     bsPrev: ds => { S.ui.bsPrev = ds.x || null; },
     bsDel: ds => { const B = blogS(), it = B.items.find(x => x.id === ds.x); if(it?.draft && !confirm(`Remove “${it.draft.title}” from the studio? The written blog is deleted here (a published copy stays on your site).`)) return 'norender'; B.items = B.items.filter(x => x.id !== ds.x); },
@@ -537,7 +607,7 @@ No text, letters, numbers, logos, watermarks, signage, UI elements or borders. N
 .bs-f>span{display:flex;justify-content:space-between;gap:8px;font-size:12px;font-weight:600;color:var(--ink2)}.bs-f>span em{font-style:normal;font-weight:400;color:var(--ink3)}
 .bs-f input,.bs-f select,.bs-f textarea,.bs-side textarea,.bs-faq input,.bs-faq textarea{width:100%;box-sizing:border-box}
 .bs-mono{font:12.5px/1.6 var(--f-mono)!important}
-.bs-kwp{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 14px;margin:12px 0 14px;text-align:left}.bs-kwp>.bs-f:first-child{grid-column:1/-1}
+.bs-kwp{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 14px;margin:12px 0 14px;text-align:left}.bs-kwp>.bs-f:nth-child(2){grid-column:1/-1}
 .bs-md{min-height:520px;resize:vertical}.bs-title{font:600 17px var(--f-display)!important}
 .bs-2{display:grid;grid-template-columns:1fr 1fr;gap:10px}.bs-3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
 .bs-unit{display:flex;align-items:center;gap:6px}.bs-unit b{font-size:12px;color:var(--ink3);font-weight:500}
@@ -631,6 +701,18 @@ No text, letters, numbers, logos, watermarks, signage, UI elements or borders. N
 @media(max-width:1100px){.bs-edb{grid-template-columns:1fr}.bs-edb aside{border-left:0;border-top:1px solid var(--line2);position:static}.bs-cols{grid-template-columns:1fr}.bs-cols>.bs-sec+.bs-sec{border-left:0;border-top:1px solid var(--line2)}}
 @media(max-width:720px){.bs-rail{grid-template-columns:repeat(3,1fr)}.bs-2,.bs-3,.bs-faq{grid-template-columns:1fr}.bs-edh{grid-template-columns:1fr}.bs-pub{justify-content:flex-start}.bs-sp{display:none}}
 @media(prefers-reduced-motion:reduce){.bs-cover.empty i,.bs-pill.run:before,.bs-run i{animation:none}}`;
+  css.textContent += `
+.bs-cat{display:inline-block;padding:1px 8px;border-radius:99px;font:600 11px/18px var(--f-ui,inherit);background:#E7F5EE;color:var(--good,#0F8A3C)}.bs-cat.transactional{background:var(--accentSoft,#ECEFFF);color:var(--accentInk,#1C2FB8)}
+.kit{display:grid;grid-template-columns:280px minmax(0,1fr);gap:16px;align-items:start}
+.kit-list{display:flex;flex-direction:column;gap:6px;position:sticky;top:12px}.kit-list button{all:unset;box-sizing:border-box;display:flex;flex-direction:column;gap:4px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--panel,#fff);cursor:pointer}
+.kit-list button.on{border-color:var(--ink);box-shadow:0 0 0 1px var(--ink)}.kit-list b{font-size:13px;line-height:1.3}.kit-list small{font-size:12px;color:var(--ink2)}
+.kit-main{display:flex;flex-direction:column;gap:16px}.kit-sec{border:1px solid var(--line);border-radius:16px;background:var(--panel,#fff);padding:16px 18px}.kit-sec h4{margin:16px 0 6px;font-size:13px}
+.kit-row{display:flex;gap:8px;align-items:center}.kit-row input{flex:1;min-width:0}
+.kit-img{display:flex;gap:14px;align-items:flex-start}.kit-img img{width:260px;max-width:45%;border-radius:10px;border:1px solid var(--line)}
+.kit-prev{margin-top:10px;max-height:420px;overflow:auto;border:1px solid var(--line);border-radius:10px;padding:12px 16px;font-size:14px;line-height:1.55}
+.kit-sites{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:10px}.kit-site{display:flex;flex-direction:column;gap:6px;border:1px solid var(--line);border-radius:12px;padding:12px}
+.kit-site>div:first-child{display:flex;justify-content:space-between;gap:8px}.kit-site.done{border-color:var(--good,#0F8A3C)}.kit-site small{color:var(--ink2);font-size:12px}
+@media(max-width:900px){.kit{grid-template-columns:1fr}.kit-list{position:static}}`;
   document.getElementById('bs-css')?.remove(); document.head.append(css);
 
   try{  // CMS keys for the publish dropdown, in API keys → Website / CMS

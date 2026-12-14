@@ -5,7 +5,7 @@
 (function(){
   const MERGE = {
     // core features (sidebar top, see portal.js PRIMARY)
-    hblog:     [['aivblog', 'Blog studio'], ['hblog', 'Published posts'], ['studio90', '90-day plan & writer'], ['content', 'Content tasks'], ['contentqa', 'Content QA'], ['gqintel', 'Content intelligence'], ['svefacts', 'Brand facts']],
+    hblog:     [['aivblog', 'Blog studio'], ['hblog', 'Published posts'], ['offpage', 'Off-page kit'], ['studio90', '90-day plan & writer'], ['content', 'Content tasks'], ['contentqa', 'Content QA'], ['gqintel', 'Content intelligence'], ['svefacts', 'Brand facts']],
     keywords:  [['keywords', 'Keywords & ranks'], ['rktrack', 'Live Google ranks'], ['rkresearch', 'Research & clusters'], ['kwi', 'Keyword gaps']],
     technical: [['technical', 'Technical health'], ['gqaudit', 'Full site audit'], ['baudit', 'Before audit'], ['checklist', 'Page checklist'], ['images', 'Images'], ['vcwv', 'Speed budget'], ['rkindex', 'Index status']],
     tasks:     [['tasks', 'Tasks & board'], ['approvals', 'Approvals']],

@@ -70,7 +70,22 @@ with sync_playwright() as p:
       try{ await blogDraft(it.id); }catch(_){} finally{ window.fetch=f0; S.setup.backend=b0; }
       return {order:L.map(x=>x.st[0]), prio:sent.data.questions.map(q=>q.priority), titles:L.map(x=>x.p.title), card:h.includes('Step 5 · Blog plan'),
         item:{title:it.title,kw:it.kw,sec:it.sec,lsi:it.lsi}, editor:ed.includes('Your custom keywords')&&ed.includes('LSI / related terms'),
-        draft:draft&&{title:draft.title,keyword:draft.keyword,secondary:draft.secondary,lsi:draft.lsi,custom:draft.custom}};
+        draft:draft&&{intent:draft.intent,title:draft.title,keyword:draft.keyword,secondary:draft.secondary,lsi:draft.lsi,custom:draft.custom}};
+    }""")
+    # off-page kit: a written blog shows title, image/article copy options, the sites, and tracks a posted link
+    kit = pg.evaluate("""async()=>{
+      const f0=window.fetch, b0=S.setup.backend; S.setup.backend='http://be.test';
+      window.fetch=async()=>new Response(JSON.stringify({html:'<h2>Hi</h2><p>Body</p>'}),{status:200});
+      const it=blogAdd('kit test question about tiles','test'); Object.assign(it,{url:'https://site.com/kit-title',intent:'transactional',
+        draft:{title:'Kit Title',slug:'kit-title',markdown:'## Hi\\n\\nBody with **bold** and [link](https://x.com).',faq:[{q:'Q1?',a:'A1.'}],cover_alt:'alt'}});
+      S.view='hblog'; (S.ui.mtab=S.ui.mtab||{}).hblog='offpage'; S.ui.kitSel=it.id; render(); await new Promise(r=>setTimeout(r,100));
+      const h=document.getElementById('view').innerHTML, P=kitParts(it);
+      CH.kitUrl({target:{value:'https://medium.com/@x/kit'}},{x:it.id,k:'medium'}); render(); const h2=document.getElementById('view').innerHTML;
+      window.fetch=f0; S.setup.backend=b0;
+      return {tab:h.includes('Off-page kit'),title:h.includes('Kit Title'),prev:h.includes('<h2>Hi</h2>'),cat:h.includes('>Transactional<'),
+        sites:['Medium','Tumblr','Blogger','LinkedIn article','WordPress.com'].every(x=>h.includes(x)),dl:h.includes('Download everything'),
+        md:P.md.includes('Originally published at [https://site.com/kit-title]')&&P.md.includes('### Q1?'),text:P.text.includes('Body with bold and link (https://x.com)'),
+        posted:h2.includes('Posted on 1 site')&&h2.includes('✓ Posted')};
     }""")
     pg.screenshot(path=str(pathlib.Path(sys.argv[2] if len(sys.argv) > 2 else 'aiv_overview.png')), full_page=True)
     b.close()
@@ -91,6 +106,8 @@ print(plan)
 assert plan['order'] == ['Not named', 'Rarely named', 'Mostly named', 'Owned'], plan
 assert plan['prio'] == ['Priority 1', 'Priority 2', 'Priority 3', 'Hold'] and plan['titles'] == ['T2', 'T1', 'T3', 'T0'] and plan['card'], plan
 assert plan['item'] == {'title': 'T2', 'kw': 'kw 1', 'sec': ['s1', 's2'], 'lsi': ['l1']} and plan['editor'], plan
-assert plan['draft'] == {'title': 'T2', 'keyword': 'kw 1', 'secondary': ['s1', 's2'], 'lsi': ['l1'], 'custom': ['my kw']}, plan
+assert plan['draft'] == {'intent': 'commercial', 'title': 'T2', 'keyword': 'kw 1', 'secondary': ['s1', 's2'], 'lsi': ['l1'], 'custom': ['my kw']}, plan
+print(kit)
+assert all(kit.values()), kit
 assert not errs, errs
 print('OK')
