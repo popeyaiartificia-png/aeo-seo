@@ -3,18 +3,18 @@
    Scoped under #view (id specificity beats the older class rules without !important). */
 
 :root{
-  --pm-indigo:#6366F1; --pm-violet:#8B5CF6; --pm-sky:#0EA5E9; --pm-emerald:#10B981;
-  --pm-amber:#F59E0B; --pm-rose:#F43F5E; --pm-teal:#14B8A6; --pm-fuchsia:#D946EF;
-  --pm-grad:linear-gradient(135deg,#4F46E5 0%,#7C3AED 55%,#C026D3 110%);
-  --pm-ring:0 0 0 4px rgba(99,102,241,.16);
-  --pm-card-sh:0 1px 2px rgba(16,24,40,.04),0 12px 32px -20px rgba(49,46,129,.28);
+  --pm-indigo:#141414; --pm-violet:#141414; --pm-sky:#0EA5E9; --pm-emerald:#10B981;
+  --pm-amber:#F59E0B; --pm-rose:#F43F5E; --pm-teal:#14B8A6; --pm-fuchsia:#141414;
+  --pm-grad:linear-gradient(135deg,#141414 0%,#141414 55%,#141414 110%);
+  --pm-ring:0 0 0 4px rgba(20,20,20,.16);
+  --pm-card-sh:0 1px 2px rgba(16,24,40,.04),0 12px 32px -20px rgba(20,20,20,.28);
   --pm-r:18px;
 }
 
 /* ---------------------------------------------------------------- canvas */
 html[data-skin] body{
   background:
-    radial-gradient(900px 420px at 92% -8%,rgba(139,92,246,.10),transparent 62%),
+    radial-gradient(900px 420px at 92% -8%,rgba(20,20,20,.10),transparent 62%),
     radial-gradient(760px 380px at 18% -10%,rgba(14,165,233,.08),transparent 60%),
     var(--bg);
   background-attachment:fixed;
@@ -23,9 +23,9 @@ html[data-skin] .app,html[data-skin] .main{background:transparent}
 
 /* ---------------------------------------------------------------- sidebar active item: tinted pill, no rail */
 html[data-skin] .navi.on,html[data-skin] .gq-sec-b .navi.on{
-  background:linear-gradient(90deg,rgba(99,102,241,.14),rgba(139,92,246,.06))!important;color:#3730A3!important;font-weight:650;box-shadow:inset 0 0 0 1px rgba(99,102,241,.14)!important}
+  background:linear-gradient(90deg,rgba(20,20,20,.14),rgba(20,20,20,.06))!important;color:#141414!important;font-weight:650;box-shadow:inset 0 0 0 1px rgba(20,20,20,.14)!important}
 html[data-skin] .navi.on::before,html[data-skin] .gq-sec-b .navi.on::before{display:none!important}
-html[data-skin] .navi.on svg,html[data-skin] .navi.on .gi{color:#4F46E5}
+html[data-skin] .navi.on svg,html[data-skin] .navi.on .gi{color:#141414}
 
 /* ---------------------------------------------------------------- page frame + header */
 #view.wrap{display:flex;flex-direction:column;gap:18px}
@@ -33,21 +33,21 @@ html[data-skin] .navi.on svg,html[data-skin] .navi.on .gi{color:#4F46E5}
 #view .hd{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap;padding:4px 0 2px}
 #view .hd h1,#view .av-head h1,#view .bs h1,#view .ov h1,html[data-skin] #view .hd.insight-page h1{
   font:700 30px/1.12 var(--f-display);letter-spacing:-.028em;
-  background:linear-gradient(92deg,var(--ink) 0%,var(--ink) 45%,#4338CA 100%);-webkit-background-clip:text;background-clip:text;color:transparent}
+  background:linear-gradient(92deg,var(--ink) 0%,var(--ink) 45%,#141414 100%);-webkit-background-clip:text;background-clip:text;color:transparent}
 #view .hd .muted,#view .hd>div>p{margin-top:6px;color:var(--ink2);font-size:14px;max-width:78ch}
 
 /* ---------------------------------------------------------------- module tabs: one segmented tray */
 #view .tabs.merge-tabs{display:flex;width:fit-content;max-width:100%;flex-wrap:wrap;gap:4px;padding:5px;border-radius:14px;
-  background:color-mix(in srgb,var(--panel) 86%,transparent);border:1px solid var(--line);box-shadow:0 1px 2px rgba(16,24,40,.04),0 8px 24px -18px rgba(49,46,129,.35);backdrop-filter:blur(8px)}
+  background:color-mix(in srgb,var(--panel) 86%,transparent);border:1px solid var(--line);box-shadow:0 1px 2px rgba(16,24,40,.04),0 8px 24px -18px rgba(20,20,20,.35);backdrop-filter:blur(8px)}
 #view .tabs.merge-tabs .tab{border:0;background:transparent;color:var(--ink2);border-radius:10px;padding:8px 14px;font-weight:600;font-size:13px;box-shadow:none;transition:background .15s,color .15s}
 #view .tabs.merge-tabs .tab:hover{background:color-mix(in srgb,var(--pm-indigo) 8%,transparent);color:var(--ink)}
-#view .tabs.merge-tabs .tab.on{background:var(--pm-grad);color:#fff;box-shadow:0 6px 16px -8px rgba(99,102,241,.75)}
+#view .tabs.merge-tabs .tab.on{background:var(--pm-grad);color:#fff;box-shadow:0 6px 16px -8px rgba(20,20,20,.75)}
 
 /* in-page sub tabs and filters: soft chips */
 #view .tabs:not(.merge-tabs){gap:6px;flex-wrap:wrap}
 #view .tabs:not(.merge-tabs) .tab,#view .tab:not(.merge-tabs .tab){border:1px solid var(--line);background:var(--panel);color:var(--ink2);border-radius:999px;padding:6px 13px;font-weight:600;font-size:12.5px;box-shadow:0 1px 1px rgba(16,24,40,.03)}
 #view .tabs:not(.merge-tabs) .tab:hover,#view .tab:not(.merge-tabs .tab):hover{border-color:color-mix(in srgb,var(--pm-indigo) 35%,var(--line));color:var(--ink)}
-#view .tabs:not(.merge-tabs) .tab.on,#view .tab.on:not(.merge-tabs .tab){background:color-mix(in srgb,var(--pm-indigo) 12%,var(--panel));border-color:color-mix(in srgb,var(--pm-indigo) 40%,var(--line));color:#3730A3}
+#view .tabs:not(.merge-tabs) .tab.on,#view .tab.on:not(.merge-tabs .tab){background:color-mix(in srgb,var(--pm-indigo) 12%,var(--panel));border-color:color-mix(in srgb,var(--pm-indigo) 40%,var(--line));color:#141414}
 
 /* ---------------------------------------------------------------- cards */
 #view .card{border-radius:var(--pm-r);border:1px solid color-mix(in srgb,var(--pm-indigo) 7%,var(--line));
@@ -110,7 +110,7 @@ html[data-skin] .navi.on svg,html[data-skin] .navi.on .gi{color:#4F46E5}
 
 /* ---------------------------------------------------------------- AI composer + automation box + notes */
 #view .panel-chat{border:1px solid transparent;
-  background:linear-gradient(var(--panel),var(--panel)) padding-box,linear-gradient(120deg,rgba(99,102,241,.55),rgba(168,85,247,.45),rgba(236,72,153,.35)) border-box;
+  background:linear-gradient(var(--panel),var(--panel)) padding-box,linear-gradient(120deg,rgba(20,20,20,.55),rgba(168,85,247,.45),rgba(236,72,153,.35)) border-box;
   box-shadow:0 14px 34px -22px rgba(124,58,237,.45)}
 #view .cmd{border-radius:var(--pm-r);border:1px solid color-mix(in srgb,var(--pm-violet) 22%,var(--line));
   background:linear-gradient(150deg,color-mix(in srgb,var(--pm-violet) 8%,var(--panel)),color-mix(in srgb,var(--pm-sky) 4%,var(--panel)));box-shadow:var(--pm-card-sh)}
@@ -120,11 +120,11 @@ html[data-skin] .navi.on svg,html[data-skin] .navi.on .gi{color:#4F46E5}
 /* ---------------------------------------------------------------- buttons */
 #view .btn{border-radius:10px;transition:background .15s,border-color .15s,box-shadow .15s,transform .15s}
 #view .btn:not(.pri):not(.ghost):not(.ai):not(.ok):not(.bad):not(.acc):hover{border-color:color-mix(in srgb,var(--pm-indigo) 40%,var(--line));background:color-mix(in srgb,var(--pm-indigo) 5%,var(--panel))}
-html[data-skin] .btn.pri{background:var(--pm-grad);border:1px solid transparent;color:#fff;box-shadow:0 8px 18px -10px rgba(99,102,241,.85)}
+html[data-skin] .btn.pri{background:var(--pm-grad);border:1px solid transparent;color:#fff;box-shadow:0 8px 18px -10px rgba(20,20,20,.85)}
 html[data-skin] .btn.pri:hover{filter:brightness(1.07);transform:translateY(-1px)}
 html[data-skin] .btn.pri:disabled,html[data-skin] .btn.pri[disabled]{filter:saturate(.35) opacity(.6);transform:none;box-shadow:none}
-#view .btn.ai{background:color-mix(in srgb,var(--pm-violet) 11%,var(--panel));border:1px solid color-mix(in srgb,var(--pm-violet) 30%,var(--line));color:#6D28D9}
-#view .btn.acc{background:color-mix(in srgb,var(--pm-indigo) 11%,var(--panel));border:1px solid color-mix(in srgb,var(--pm-indigo) 30%,var(--line));color:#4338CA}
+#view .btn.ai{background:color-mix(in srgb,var(--pm-violet) 11%,var(--panel));border:1px solid color-mix(in srgb,var(--pm-violet) 30%,var(--line));color:#141414}
+#view .btn.acc{background:color-mix(in srgb,var(--pm-indigo) 11%,var(--panel));border:1px solid color-mix(in srgb,var(--pm-indigo) 30%,var(--line));color:#141414}
 #view .btn.ok{background:color-mix(in srgb,var(--pm-emerald) 12%,var(--panel));border:1px solid color-mix(in srgb,var(--pm-emerald) 32%,var(--line));color:#047857}
 #view .btn.bad{color:#BE123C}
 #view .btn.bad:hover{background:color-mix(in srgb,var(--pm-rose) 8%,var(--panel))}
@@ -151,16 +151,16 @@ html[data-skin] .btn.pri:disabled,html[data-skin] .btn.pri[disabled]{filter:satu
 /* ---------------------------------------------------------------- AI visibility + blog studio headers line up with the rest */
 #view .av-nav{display:flex;width:fit-content;max-width:100%;flex-wrap:wrap;gap:4px;padding:5px;border-radius:14px;border:1px solid var(--line);background:var(--panel);box-shadow:0 1px 2px rgba(16,24,40,.04)}
 #view .av-nav button,#view .av-nav a{border:0!important;border-radius:10px;padding:7px 13px;box-shadow:none!important}
-#view .av-nav [aria-selected=true],#view .av-nav .on,#view .av-nav [aria-current]{background:color-mix(in srgb,var(--pm-indigo) 12%,var(--panel))!important;color:#3730A3!important}
+#view .av-nav [aria-selected=true],#view .av-nav .on,#view .av-nav [aria-current]{background:color-mix(in srgb,var(--pm-indigo) 12%,var(--panel))!important;color:#141414!important}
 #view .av-card{border-radius:var(--pm-r);box-shadow:var(--pm-card-sh)}
 
 /* ---------------------------------------------------------------- dark theme: keep text legible on tints */
 html[data-theme="dark"] #view .tabs:not(.merge-tabs) .tab.on,html[data-theme="dark"] #view .av-nav .on,
-html[data-theme="dark"] .navi.on{color:#C7D2FE!important}
-html[data-theme="dark"] #view .btn.ai{color:#C4B5FD} html[data-theme="dark"] #view .btn.acc{color:#C7D2FE} html[data-theme="dark"] #view .btn.ok{color:#6EE7B7}
+html[data-theme="dark"] .navi.on{color:#D6DAE0!important}
+html[data-theme="dark"] #view .btn.ai{color:#D6DAE0} html[data-theme="dark"] #view .btn.acc{color:#D6DAE0} html[data-theme="dark"] #view .btn.ok{color:#6EE7B7}
 html[data-theme="dark"] #view .pill{color:color-mix(in srgb,var(--tone) 70%,#fff)}
 html[data-theme="dark"] #view .kpi .v,html[data-theme="dark"] #view .ov-stat-v{color:color-mix(in srgb,var(--tone) 55%,#fff)}
-html[data-theme="dark"] #view .hd h1{background:linear-gradient(92deg,var(--ink),#C7D2FE);-webkit-background-clip:text;background-clip:text}
+html[data-theme="dark"] #view .hd h1{background:linear-gradient(92deg,var(--ink),#D6DAE0);-webkit-background-clip:text;background-clip:text}
 
 /* ---------------------------------------------------------------- fixes found in the page-by-page pass */
 /* dashboard widgets keep their own source colours: no tile tint inside them */
@@ -168,6 +168,6 @@ html[data-theme="dark"] #view .hd h1{background:linear-gradient(92deg,var(--ink)
 #view .dashboard-layout .kpi::after{display:none}
 /* "highlighted" cards (inline 2px accent border, accent is near-black in this skin) → indigo glow ring */
 #view .card[style*="border:2px solid var(--accent)"]{border:1px solid color-mix(in srgb,var(--pm-indigo) 45%,var(--line))!important;
-  box-shadow:0 0 0 3px rgba(99,102,241,.14),var(--pm-card-sh)}
+  box-shadow:0 0 0 3px rgba(20,20,20,.14),var(--pm-card-sh)}
 /* tables: wrap at word breaks, never letter by letter; wide tables scroll inside their frame */
 #view .tbl td,#view .tbl th,#view .card table td{overflow-wrap:break-word;word-break:normal}
