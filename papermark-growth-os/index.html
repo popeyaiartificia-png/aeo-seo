@@ -6523,24 +6523,26 @@ function aivDial(sc,size=132){ const v=sc?.score??null, b=v==null?null:aivBand(v
   return `<div class="aq-dial ${b?b[3]:'none'}" style="--sz:${size}px" role="img" aria-label="AI visibility score ${v??'not measured'} out of 100${b?', '+b[1]:''}"><svg viewBox="0 0 120 120" aria-hidden="true"><circle class="t" cx="60" cy="60" r="${r}"/><circle class="v" cx="60" cy="60" r="${r}" stroke-dasharray="${c.toFixed(1)}" stroke-dashoffset="${(c*(1-(v||0)/100)).toFixed(1)}"/></svg><div><strong>${v??'—'}</strong><span>${b?b[1]:'Not tested'}</span></div></div>`; }
 function aivAnatomy(sc){ const part=(k,l,h)=>{ const v=sc?.[k]??0, m=AIV_PTS[k]; return `<div class="aq-part"><span><b>${l}</b><small>${h}</small></span><span class="track"><i style="width:${100*v/m}%"></i></span><span class="v">${v}<small>/${m}</small></span></div>`; };
   const at=sc?.score??0;
-  return `<div class="aq-anatomy">${part('named','Named in the answer','40 when AI names you at all')}${part('pos','Position when named','#1 30 · #2 20 · #3 10 · lower 5')}${part('cited','Your site cited','30 when AI links to your site')}
-    <div class="aq-scale" aria-hidden="true">${AIV_BANDS.slice().reverse().map((b,i,a)=>`<span style="flex:${(a[i+1]?.[0]??100)-b[0]}" class="${sc&&aivBand(at)===b?'on':''}"><i>${b[0]}</i>${b[1]}</span>`).join('')}${sc?`<b style="left:${at}%"></b>`:''}</div></div>`; }
+  return `<div class="aq-anatomy"><div class="aq-part aq-part-h" aria-hidden="true"><span>Part</span><span>Earned of maximum</span><span>Points</span></div>${part('named','Named in the answer','40 when AI names you at all')}${part('pos','Position when named','#1 30 · #2 20 · #3 10 · lower 5')}${part('cited','Your site cited','30 when AI links to your site')}
+    <div class="aq-scalebox"><span class="av-eyebrow">Band</span><div class="aq-scale" aria-hidden="true">${AIV_BANDS.slice().reverse().map((b,i,a)=>`<span style="flex:${(a[i+1]?.[0]??100)-b[0]}" class="${sc&&aivBand(at)===b?'on':''}"><i>${b[0]}</i>${b[1]}</span>`).join('')}${sc?`<b style="left:${at}%"></b>`:''}</div></div></div>`; }
 // calls = questions × engines; shown before any spend so the cost of a click is never a surprise
 function aivBudget(q,eng){ const n=Math.min(q,AIV_MAX_Q), calls=n*eng;
-  return `<div class="aq-budget" title="Each question is one AI call per engine"><span class="av-eyebrow">Cost of one test run</span><b>${n} question${n===1?'':'s'} × ${eng} engine${eng===1?'':'s'} = ${calls} AI call${calls===1?'':'s'}</b><span class="track"><i style="width:${100*n/AIV_MAX_Q}%"></i></span><small>${q>AIV_MAX_Q?`${q} active: a run tests the first ${AIV_MAX_Q}. Pause the rest to choose.`:`Cap: ${AIV_MAX_Q} questions per run`}</small></div>`; }
+  const cell=(l,v,s)=>`<div><span class="av-eyebrow">${l}</span><b>${v}</b><small>${s}</small></div>`;
+  return `<div class="aq-budget" title="Each question is one AI call per engine"><div class="aq-spec">${cell('Questions per run',n,q>AIV_MAX_Q?`${q} active · first ${AIV_MAX_Q} tested`:`${q} active`)}${cell('Engines',eng,'each question asked on each')}${cell('AI calls per run',calls,'questions × engines')}${cell('Cap',AIV_MAX_Q,'questions per run, to keep cost low')}</div>
+    <div class="aq-meter"><span class="track"><i style="width:${100*n/AIV_MAX_Q}%"></i></span><small>${n} of ${AIV_MAX_Q} used${q>AIV_MAX_Q?' · pause questions to choose which are tested':''}</small></div></div>`; }
 function aivRail(steps){ return `<ol class="aq-rail" aria-label="AI visibility workflow">${steps.map(([id,t,v,done],i)=>`<li class="${done?'done':''}"><button data-a="aqJump" data-x="${id}"><span class="n">${done?'✓':i+1}</span><span><b>${t}</b><small>${v}</small></span></button></li>`).join('')}</ol>`; }
 function aivRescueCard(rows,tested){ const L=aivRescueList(), our=ourHost();
   const head=`<header><div><span class="av-eyebrow">Step 4 · Rescue</span><h2>Questions where AI doesn’t name you, and how to win each</h2>
     <p>Each question gets one play, picked from the answers themselves: who was named instead, which sites AI cited, and whether you already have a page for it. Planning costs no AI calls.</p></div>
     ${L.length?`<button class="btn pri" data-a="aivRescueAll">Send all ${L.length} to tasks</button>`:''}</header>`;
-  if(!tested) return `<section id="aq-s4" class="av-card aq-rescue">${head}<div class="av-empty"><b>Test your questions first</b>The plan is built from what each AI answered.</div></section>`;
-  if(!L.length) return `<section id="aq-s4" class="av-card aq-rescue">${head}<div class="av-empty"><b>AI names you on every tested question</b>Keep testing on a schedule so you see it the day that changes.</div></section>`;
+  if(!tested) return `<section id="aq-s4" class="av-card aq-step aq-rescue${tested&&!L.length?' is-done':''}" data-n="4">${head}<div class="av-empty"><b>Test your questions first</b>The plan is built from what each AI answered.</div></section>`;
+  if(!L.length) return `<section id="aq-s4" class="av-card aq-step aq-rescue${tested&&!L.length?' is-done':''}" data-n="4">${head}<div class="av-empty"><b>AI names you on every tested question</b>Keep testing on a schedule so you see it the day that changes.</div></section>`;
   const lanes=AIV_FIX.map(([k,t,why,todo,eff,tone])=>{ const its=L.filter(x=>x.f.play===k); if(!its.length) return '';
     return `<article class="aq-lane" data-tone="${tone}"><header><span class="aq-lane-n">${its.length}</span><div><b>${t}</b><p>${why}</p></div><span class="aq-eff">${eff}</span></header>
       <p class="aq-do"><b>Do this</b>${todo}</p>
       <ul>${its.map(({p,f})=>`<li><div><span class="aq-q">${esc(p.q)}</span><small>${f.comps.length?`Named instead: <b>${esc(f.comps.slice(0,3).join(', '))}</b>`:'No brand named'}${f.sources.length?` · AI read: ${esc(f.sources.join(', '))}`:''}${k==='sharpen'&&p.page?` · Page: <a href="${esc(p.page)}" target="_blank" rel="noopener">${esc(p.page.replace(/^https?:\/\/[^/]+/,'')||'/')} ↗</a>`:''}</small></div>
         <div class="aq-act">${['publish','compare','sharpen'].includes(k)?(window.blogBtn?.(p.q,'AI rescue')||''):''}<button class="btn sm" data-a="aivRescue" data-x="${p.id}">Create task</button></div></li>`).join('')}</ul></article>`; }).join('');
-  return `<section id="aq-s4" class="av-card aq-rescue">${head}<div class="aq-lanes">${lanes}</div>
+  return `<section id="aq-s4" class="av-card aq-step aq-rescue${tested&&!L.length?' is-done':''}" data-n="4">${head}<div class="aq-lanes">${lanes}</div>
     <div class="aq-levers"><b>Also lifts every question:</b> the same name, address and description everywhere (site, Google Business Profile, directories, LinkedIn), fresh reviews, original numbers AI can quote, and a site AI crawlers can read. <button class="av-link" data-a="aivTab" data-x="readiness">Check site readiness →</button></div></section>`; }
 // ---------- Prompts tab: 1 generate (ai-skills question bank) → 2 test on every engine and score each question ----------
 function aivPromptsTab(A){
@@ -6554,15 +6556,15 @@ function aivPromptsTab(A){
   const bank=A.play?.bank, I=aivIdentity(), needId=!I.name||!I.services, qn=[10,20].includes(+S.ui.aivN)?+S.ui.aivN:10;
   const sc=aivScore(tested.flatMap(r=>r.ev.results)), untested=rows.filter(r=>r.p.active&&!r.s.n).length, nRescue=aivRescueList().length;
   // 1. generate (needs brand name + services: the generator writes questions about what you sell)
-  const gen=`<section id="aq-s1" class="av-card aq-gen"><header><div><span class="av-eyebrow">Step 1 · Discover</span><h2>Generate the questions buyers ask AI</h2>
+  const gen=`<section id="aq-s1" class="av-card aq-step aq-gen${A.prompts.length?' is-done':''}" data-n="1"><header><div><span class="av-eyebrow">Step 1 · Discover</span><h2>Generate the questions buyers ask AI</h2>
       <p>${method==='bank'?'Question bank method from <b>ai-citation-intelligence-tracker</b>: questions across 13 categories (recommendation, comparison, pricing, trust, local, competitor alternatives…), each mapped to the page on your site that should win it. Questions with no matching page are flagged as content gaps.':'Buyer-intent method: high-intent questions by buying stage, written for your business type.'} Your brand is never named in a question, so each test shows whether AI recommends you unprompted.</p></div>
       ${bank?`<span class="av-tag ok">Last bank ${esc(fmtT(bank.at))} · ${(bank.result?.questions||[]).length} questions</span>`:''}</header>
-    <div class="aq-genrow">
-      <div class="av-seg" role="group" aria-label="Generation method">${[['bank','Question bank (13 categories)'],['buyer','Buyer intent']].map(([k,l])=>`<button class="${method===k?'on':''}" data-a="ui" data-k="aivGenM" data-x="${k}" aria-pressed="${method===k}">${l}</button>`).join('')}</div>
-      ${method==='buyer'?`<select id="aivMode" aria-label="Business type" data-ch="aivMode">${[['b2b','B2B services'],['local','Local business'],['ecommerce','E-commerce']].map(([v,l])=>opt(v,l,S.ui.aivMode||(S.profile?.goal==='E-commerce sales'?'ecommerce':'b2b'))).join('')}</select>`:''}
-      <div class="av-seg" role="group" aria-label="How many questions">${[10,20].map(n=>`<button class="${qn===n?'on':''}" data-a="ui" data-k="aivN" data-x="${n}" aria-pressed="${qn===n}">${n} questions</button>`).join('')}</div>
-      <button class="btn pri" data-a="aivGen" ${busy?'disabled':''}>${busy?'Writing questions…':`Generate ${qn} questions`}</button>
-      <span class="av-dim aq-capnote">Max ${AIV_MAX_Q} per batch keeps AI costs low. Generating is 1 AI call; testing them is ${qn} × ${provSet.length||'?'} engine${provSet.length===1?'':'s'} = ${qn*(provSet.length||1)} calls.</span>
+    <div class="aq-ctrl">
+      <div class="aq-cell"><span class="av-eyebrow">Method</span><div class="av-inline"><div class="av-seg" role="group" aria-label="Generation method">${[['bank','Question bank (13 categories)'],['buyer','Buyer intent']].map(([k,l])=>`<button class="${method===k?'on':''}" data-a="ui" data-k="aivGenM" data-x="${k}" aria-pressed="${method===k}">${l}</button>`).join('')}</div>
+      ${method==='buyer'?`<select id="aivMode" aria-label="Business type" data-ch="aivMode">${[['b2b','B2B services'],['local','Local business'],['ecommerce','E-commerce']].map(([v,l])=>opt(v,l,S.ui.aivMode||(S.profile?.goal==='E-commerce sales'?'ecommerce':'b2b'))).join('')}</select>`:''}</div></div>
+      <div class="aq-cell"><span class="av-eyebrow">How many · max ${AIV_MAX_Q}</span><div class="av-seg" role="group" aria-label="How many questions">${[10,20].map(n=>`<button class="${qn===n?'on':''}" data-a="ui" data-k="aivN" data-x="${n}" aria-pressed="${qn===n}">${n}</button>`).join('')}</div></div>
+      <div class="aq-cell"><span class="av-eyebrow">AI cost</span><b class="aq-calls">1 call</b><small>to write them · then ${qn} × ${provSet.length||'?'} engine${provSet.length===1?'':'s'} = ${qn*(provSet.length||1)} calls to test</small></div>
+      <div class="aq-cell aq-go"><button class="btn pri" data-a="aivGen" ${busy?'disabled':''}>${busy?'Writing questions…':`Generate ${qn} questions`}</button></div>
       ${needId?`<span class="av-warn">First add your ${[!I.name&&'brand name',!I.services&&'services'].filter(Boolean).join(' and ')} above: the questions are written about what you sell.</span>`:''}
     </div>
     <div class="setup-add"><input type="text" id="aivNew" aria-label="New question" placeholder="Or type a question your buyers would ask an AI assistant"><button class="btn" data-a="aivAdd">Add question</button></div>
@@ -6577,7 +6579,7 @@ function aivPromptsTab(A){
     [lostQ.length,'Lost to competitors','A competitor is named, you are not'],
     [gapQ.length,'Need a page','No page on your site can win these']];
   const runN=Math.min(active,AIV_MAX_Q), batch=AIV_BATCH||AIV_TEST.size>0;
-  const score=`<section id="aq-s2" class="av-card"><header><div><span class="av-eyebrow">Step 2 · Test on every AI</span><h2>Which AI engines name you</h2>
+  const score=`<section id="aq-s2" class="av-card aq-step${rows.length&&!untested?' is-done':''}" data-n="2"><header><div><span class="av-eyebrow">Step 2 · Test on every AI</span><h2>Which AI engines name you</h2>
       <p>Every question is asked on each selected engine. Mentions, citations and competitor mentions are counted per engine, always out of the answers tested.</p></div>
       <div class="av-inline"><button class="btn" data-a="aivTab" data-x="settings">Engines: ${esc(provSet.map(aivModelName).join(', ')||'none')}</button>${untested?`<button class="btn" data-a="aivTestNew" ${R||batch||!provSet.length?'disabled':''}>${batch?'Testing new questions…':`Test ${Math.min(untested,AIV_MAX_Q)} new only`}</button>`:''}<button class="btn pri" data-a="aivRun" ${R||batch||!active||!provSet.length?'disabled':''}>${R?`Testing ${R.done} of ${R.total}…`:`Test all ${runN} questions`}</button></div></header>
     ${aivBudget(active,provSet.length)}
@@ -6588,10 +6590,10 @@ function aivPromptsTab(A){
   </section>`;
   // 3. score: one 0-100 number, its three parts, and the band scale; a report needs a recorded run
   const repRun=aivSelectedRun(A), b=sc?aivBand(sc.score):null;
-  const scoreCard=`<section id="aq-s3" class="av-card aq-scorecard"><header><div><span class="av-eyebrow">Step 3 · Score</span><h2>AI visibility score</h2>
+  const scoreCard=`<section id="aq-s3" class="av-card aq-step aq-scorecard${sc?' is-done':''}" data-n="3"><header><div><span class="av-eyebrow">Step 3 · Score</span><h2>AI visibility score</h2>
       <p>One number from 0 to 100, built from every answer on every engine. It rewards being named, being named early, and having your own site cited as the source.</p></div>
       <div class="av-inline"><button class="btn" data-a="aivRep" data-x="docx" ${repRun?'':'disabled title="Run “Test all” once to record a report"'}>Word</button><button class="btn pri" data-a="aivRep" data-x="html" ${repRun?'':'disabled title="Run “Test all” once to record a report"'}>Download report</button></div></header>
-    <div class="aq-score-body">${aivDial(sc,150)}<div class="aq-score-txt">${sc?`<p class="aq-verdict"><b>${b[1]}.</b> ${esc(b[2])}.</p><p class="av-dim">From ${sc.n} answers on ${tested.length} question${tested.length===1?'':'s'}${repRun?` · report uses the run of ${esc(fmtT(repRun.at))}`:''}.</p>`:'<p class="aq-verdict"><b>Not scored yet.</b> Test your questions to get a score.</p>'}${aivAnatomy(sc)}</div></div>
+    <div class="aq-score-body"><div class="aq-dialcell"><span class="av-eyebrow">Score / 100</span>${aivDial(sc,150)}</div><div class="aq-score-txt"><span class="av-eyebrow">Breakdown</span>${sc?`<p class="aq-verdict"><b>${b[1]}.</b> ${esc(b[2])}.</p><p class="av-dim">From ${sc.n} answers on ${tested.length} question${tested.length===1?'':'s'}${repRun?` · report uses the run of ${esc(fmtT(repRun.at))}`:''}.</p>`:'<p class="aq-verdict"><b>Not scored yet.</b> Test your questions to get a score.</p>'}${aivAnatomy(sc)}</div></div>
     <details class="aq-how"><summary>How the score is calculated</summary><ol>
       <li>Every question is asked on every selected engine. Each answer scores <b>0–100</b>.</li>
       <li><b>Named (40):</b> the answer names your brand or domain anywhere.</li>
@@ -6608,7 +6610,7 @@ function aivPromptsTab(A){
     const comps=x.mentioned.filter(b=>b!==our), cited=x.citedBrands.includes(our);
     if(x.rank[our]) return `<span class="aq-c yes" title="Named at position ${x.rank[our]}${cited?' and your site is cited':''}${comps.length?' · also named: '+esc(comps.join(', ')):''}">#${x.rank[our]}${cited?'<i>🔗</i>':''}</span>`;
     return comps.length?`<span class="aq-c no" title="Not named · named instead: ${esc(comps.join(', '))}">✕</span>`:`<span class="aq-c open" title="${cited?'Your site is cited, but no brand is named':'No tracked brand named'}">○${cited?'<i>🔗</i>':''}</span>`; };
-  const grid=`<section class="av-card prompt-library"><header><div><h2>Questions</h2><p>${active} of ${A.prompts.length} are asked on every run. Untick a question to pause it. Hover over a cell to see who was named instead.</p></div><span class="av-mono">${esc(A.settings.country)}</span></header>
+  const grid=`<section class="av-card aq-step aq-sub prompt-library" data-n=""><header><div><h2>Questions</h2><p>${active} of ${A.prompts.length} are asked on every run. Untick a question to pause it. Hover over a cell to see who was named instead.</p></div><span class="av-mono">${esc(A.settings.country)}</span></header>
     <div class="av-toolbar"><div class="av-seg" role="group" aria-label="Filter questions">${[['all','All'],['untested','Not tested'],['named','Named'],['lost','Lost'],['gap','Need a page']].map(([k,l])=>`<button class="${f===k?'on':''}" data-a="ui" data-k="aqF" data-x="${k}" aria-pressed="${f===k}">${l} <em>${rows.filter(F[k]).length}</em></button>`).join('')}</div>
       <input type="search" id="aivSearch" aria-label="Search questions" value="${esc(S.ui.aivQ||'')}" placeholder="Search questions" style="min-width:240px"></div>
     <div class="aq-legend av-dim"><span><span class="aq-c yes">#2</span> named, position</span><span><span class="aq-c yes">#1<i>🔗</i></span> named and site cited</span><span><span class="aq-c no">✕</span> competitor named instead</span><span><span class="aq-c open">○</span> no brand named</span><span><span class="aq-c na">—</span> not tested</span></div>
@@ -6626,7 +6628,7 @@ function aivPromptsTab(A){
     <p id="aivPromptEmpty" class="setup-empty" ${shown?'hidden':''}>${A.prompts.length?'No questions match this filter or search.':'No questions yet. Generate a set above, or add your own.'}</p>
   </section>`;
   const rail=aivRail([['aq-s1','Generate',`${A.prompts.length} question${A.prompts.length===1?'':'s'}`,A.prompts.length>0],['aq-s2','Test on every AI',tested.length?`${tested.length} of ${rows.length} tested`:'Not tested yet',rows.length>0&&!untested],['aq-s3','Score',sc?`${sc.score}/100 · ${b[1]}`:'—',!!sc],['aq-s4','Rescue',tested.length?`${nRescue} to win back`:'After testing',tested.length>0&&!nRescue]]);
-  return rail+(needId?aivIdentityCard():'')+gen+score+grid+scoreCard+aivRescueCard(rows,tested.length);
+  return rail+(needId?aivIdentityCard():'')+`<div class="aq-flow">${gen+score+grid+scoreCard+aivRescueCard(rows,tested.length)}</div>`;
 }
 function vAiVis(){ aivEnsureScored(); const A=aiv();const run=aivSelectedRun(A); const r=AIV_RUN;
   const legacy={results:'answers',gaps:'sources',reports:'history',blogs:'overview'}; if(S.ui.aivTab==='gaps') S.ui.aivSrc='gaps'; if(legacy[S.ui.aivTab]) S.ui.aivTab=legacy[S.ui.aivTab];
@@ -6980,6 +6982,75 @@ a.av-tag:hover{color:var(--ink)}
 .av-param.is-score{grid-column:1/-1}
 @media(max-width:900px){.aq-rail{grid-template-columns:repeat(2,minmax(0,1fr))}.aq-rail li:nth-child(2)::after{display:none}.aq-part{grid-template-columns:minmax(0,1fr) 64px}.aq-part .track{grid-column:1/-1;grid-row:2}.aq-hero-score{align-items:flex-start}}
 @media(max-width:560px){.aq-rail{grid-template-columns:1fr}.aq-rail li::after{display:none}.aq-lane li{flex-direction:column;align-items:stretch}.aq-scale span{font-size:0}.aq-scale span i{font-size:9.5px}}
+/* structural layer: a numbered spine joins the steps; every panel is split into ruled zones (title bar, controls, data, actions) */
+.aq-rail{gap:0;border:1px solid var(--line);border-radius:18px;background:var(--panel,#fff);overflow:hidden}
+.aq-rail li::after{display:none}
+.aq-rail li+li{border-left:1px solid var(--line)}
+.aq-rail li.done{box-shadow:inset 0 -3px 0 var(--sg)}
+.aq-rail button{border:0;border-radius:0;background:none;height:100%}
+.aq-rail button:hover{background:var(--soft)}
+.aq-flow{position:relative;display:grid;gap:18px;padding-left:58px}
+.aq-flow::before{content:"";position:absolute;left:19px;top:30px;bottom:30px;width:2px;background:var(--line)}
+.aivw .aq-step{position:relative;padding:0;gap:0;overflow:visible}
+.aq-step::before{content:attr(data-n);position:absolute;z-index:1;left:-58px;top:16px;width:40px;height:40px;display:grid;place-items:center;box-sizing:border-box;border-radius:50%;background:var(--panel,#fff);border:2px solid var(--line);font:700 14px var(--mono);color:var(--ink)}
+.aq-step::after{content:"";position:absolute;left:-18px;top:35px;width:18px;height:2px;background:var(--line)}
+.aq-step.is-done::before{content:"✓";background:var(--sg);border-color:var(--sg);color:#fff}
+.aq-step.aq-sub::before{content:"";left:-45px;top:29px;width:14px;height:14px;border-width:3px}
+.aq-step.aq-sub::after{left:-31px;width:31px}
+.aq-step>*{margin:0;padding:16px 22px}
+.aq-step>*+*{border-top:1px solid var(--line)}
+.aq-step>[hidden]{display:none}
+.aivw .aq-step>header{align-items:center;background:color-mix(in srgb,var(--soft) 65%,var(--panel,#fff));border-top-left-radius:inherit;border-top-right-radius:inherit}
+.aq-step>header p{max-width:78ch}
+.aq-step>.aq-ctrl,.aq-step>.aq-budget,.aq-step>.aq-tiles,.aq-step>.aq-score-body,.aq-step>.aq-wrap{padding:0}
+.aq-ctrl{display:grid;grid-template-columns:minmax(0,1.5fr) auto minmax(0,1.3fr) auto}
+.aq-cell{display:flex;flex-direction:column;justify-content:center;gap:8px;min-width:0;padding:14px 22px}
+.aq-cell+.aq-cell{border-left:1px solid var(--line)}
+.aq-cell small{font-size:12px;line-height:1.4;color:var(--ink2)}
+.aq-calls{font:600 20px/1.1 var(--num);color:var(--ink)}
+.aq-ctrl>.av-warn{grid-column:1/-1;padding:10px 22px;border-top:1px solid var(--line)}
+.aq-step>.aq-budget{display:block;background:none;border-radius:0}
+.aq-spec{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+.aq-spec>div{display:flex;flex-direction:column;gap:3px;padding:14px 22px}
+.aq-spec>div+div{border-left:1px solid var(--line)}
+.aq-spec b{font:600 24px/1.1 var(--num);font-variant-numeric:tabular-nums;color:var(--ink)}
+.aq-spec small{font-size:12px;color:var(--ink2)}
+.aq-meter{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:16px;align-items:center;padding:10px 22px;border-top:1px solid var(--line);background:color-mix(in srgb,var(--soft) 50%,var(--panel,#fff))}
+.aq-meter .track{height:8px;background:var(--soft)}
+.aq-meter small{grid-column:auto;font-size:12px;color:var(--ink2)}
+.aq-step>.aq-tiles{gap:0}
+.aq-step .aq-tiles>div{border:0;border-radius:0;padding:16px 22px}
+.aq-step .aq-tiles>div+div{border-left:1px solid var(--line)}
+.aq-step .aq-split{gap:0}
+.aq-step .aq-split>:first-child{padding-right:24px}
+.aq-step .aq-split>:last-child{padding-left:24px;border-left:1px solid var(--line)}
+.aq-step>.aq-wrap th:first-child,.aq-step>.aq-wrap td:first-child{padding-left:22px}
+.aq-step>.aq-wrap th:last-child,.aq-step>.aq-wrap td:last-child{padding-right:22px}
+.aq-step>#aivPromptCount{max-width:none;padding:8px 22px;background:color-mix(in srgb,var(--soft) 50%,var(--panel,#fff))}
+.aq-step>.aq-score-body{display:grid;grid-template-columns:220px minmax(0,1fr);gap:0;align-items:stretch}
+.aq-dialcell{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:18px 22px;border-right:1px solid var(--line);background:color-mix(in srgb,var(--soft) 50%,var(--panel,#fff))}
+.aq-dialcell .av-eyebrow{align-self:flex-start}
+.aq-step .aq-score-txt{padding:18px 22px;min-width:0}
+.aq-anatomy{gap:0;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.aq-part{padding:11px 14px}
+.aq-part+.aq-part{border-top:1px solid var(--line)}
+.aq-part-h{padding:8px 14px;background:var(--soft);font:600 10px/1 var(--mono);letter-spacing:.07em;text-transform:uppercase;color:var(--ink3)}
+.aq-part-h span:last-child{text-align:right}
+.aq-scalebox{display:grid;gap:8px;padding:12px 14px;border-top:1px solid var(--line)}
+.aq-scalebox .aq-scale{margin:0 0 7px}.aq-scalebox .aq-scale>b{top:auto;bottom:-8px;height:6px;width:3px}
+.aq-step>.aq-lanes{padding:18px 22px}
+.aq-step>.aq-levers{border:0;border-top:1px solid var(--line);border-radius:0;background:color-mix(in srgb,var(--soft) 50%,var(--panel,#fff))}
+.aq-lane{padding:0;gap:0;overflow:hidden}
+.aq-lane>*{margin:0;padding:14px 16px}
+.aq-lane>*+*{border-top:1px solid var(--line)}
+.aq-lane>.aq-do{border-radius:0}
+.aq-lane>ul{padding:0}
+.aq-lane li{padding:10px 16px}
+.aq-lane li:first-child{border-top:0}
+@media(max-width:1100px){.aq-step .aq-tiles>div:nth-child(3){border-left:0}.aq-step .aq-tiles>div:nth-child(n+3){border-top:1px solid var(--line)}.aq-step .aq-split>:first-child{padding-right:0}.aq-step .aq-split>:last-child{padding-left:0;border-left:0;border-top:1px solid var(--line);padding-top:16px;margin-top:16px}}
+@media(max-width:900px){.aq-rail li:nth-child(3){border-left:0}.aq-rail li:nth-child(n+3){border-top:1px solid var(--line)}.aq-ctrl{grid-template-columns:1fr}.aq-cell+.aq-cell{border-left:0;border-top:1px solid var(--line)}.aq-spec{grid-template-columns:repeat(2,minmax(0,1fr))}.aq-spec>div:nth-child(3){border-left:0}.aq-spec>div:nth-child(n+3){border-top:1px solid var(--line)}}
+@media(max-width:700px){.aq-flow{padding-left:0}.aq-flow::before,.aq-step::before,.aq-step::after{display:none}.aq-step>.aq-score-body{grid-template-columns:1fr}.aq-dialcell{border-right:0;border-bottom:1px solid var(--line)}}
+@media(max-width:560px){.aq-rail li+li{border-left:0;border-top:1px solid var(--line)}}
 @media(max-width:1100px){.aq-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}.aq-split{grid-template-columns:1fr}}
 @media(max-width:1100px){.av-params{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:640px){.av-params{grid-template-columns:1fr}}
@@ -8331,7 +8402,7 @@ function navHtml(){
   <button class="newbtn" data-a="newTask">${ico('plus')} Create new task</button>
   ${NAV.map(([sec,items])=>`<div class="navsec">${sec}</div>${items.map(([v,l,ic])=>{ const c=cnt(v); return `<button class="navi ${S.view===v?'on':''}" data-a="go" data-x="${v}">${ico(ic)}<span>${l}</span>${c?`<span class="cnt">${c}</span>`:''}</button>`; }).join('')}`).join('')}
   <div class="navsec">Demo</div><button class="navi" data-a="resetAsk">${ico('clock')}<span>Reset demo data</span></button>
-  ${S.ui.resetAsk?`<div class="note col" style="margin:4px 6px">This clears all tasks and changes in this browser.<div class="row"><button class="btn sm bad" data-a="reset">Reset</button><button class="btn sm" data-a="resetCancel">Cancel</button></div></div>`:''}`;
+  ${S.ui.resetAsk?`<div class="note open" style="margin:4px 6px" role="alert">This clears all tasks and changes in this browser.<div class="row" style="margin-top:8px;gap:6px"><button class="btn sm bad" data-a="reset">Reset</button><button class="btn sm" data-a="resetCancel">Cancel</button></div></div>`:''}`;
 }
 function topHtml(){
   const mine = S.notifs.filter(n=>!n.read && (n.to===S.actor || !n.to)).length;

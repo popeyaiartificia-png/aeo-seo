@@ -31,7 +31,7 @@ with sync_playwright() as p:
       const rep=aivReportHtml(A.runs[0]);
       S.ui.aivTab='overview'; render(); const ov=document.getElementById('view').innerHTML;
       return {s1,s2,plays,
-        ui:{rail:h.includes('aq-rail'),dial:h.includes('aq-dial'),cap:h.includes('Max 20 per batch'),budget:h.includes('Cost of one test run'),rescue:h.includes('Join the conversation')&&h.includes('Claim the credit'),how:h.includes('How the score is calculated'),pick:h.includes('data-k="aivN" data-x="20"')},
+        ui:{rail:h.includes('aq-rail'),dial:h.includes('aq-dial'),cap:h.includes('How many · max 20'),budget:h.includes('AI calls per run'),spine:h.includes('aq-flow')&&h.includes('data-n="4"'),rescue:h.includes('Join the conversation')&&h.includes('Claim the credit'),how:h.includes('How the score is calculated'),pick:h.includes('data-k="aivN" data-x="20"')},
         rep:{score:/AI visibility score: \\d+\\/100/.test(rep),plan:rep.includes('Get on the lists AI reads')},
         ov:ov.includes('aq-hero-score')&&ov.includes('AI visibility score')};
     }""")
