@@ -2093,6 +2093,10 @@ keep claims about competitors factual. Return {{"fixes":[{{"priority":1,"title":
 }
 
 
+# cost cap: one generated batch is at most this many questions (each is later asked on every engine)
+MAX_QUESTIONS = 20
+
+
 @router.post("/api/visibility/playbook")
 def vis_playbook(req: Request, body: dict = Body(...)):
     import onboard_routes  # lazy: onboard_routes imports this module
@@ -2108,7 +2112,7 @@ def vis_playbook(req: Request, body: dict = Body(...)):
     k = srv.keys_for(req)
     provider, mdl = onboard_routes.pick_llm(k, body.get("model"))
     msgs = [{"role": "system", "content": PLAYBOOK_RULES},
-            {"role": "user", "content": task.format(count=max(10, min(int(body.get("count") or 50), 100))) + "\n\nDATA:\n" + blob}]
+            {"role": "user", "content": task.format(count=max(10, min(int(body.get("count") or MAX_QUESTIONS), MAX_QUESTIONS))) + "\n\nDATA:\n" + blob}]
     out = llm_complete(k, provider, msgs, mdl, max_tokens=max_tokens, task="playbook_" + kind)
     return {"kind": kind, "result": onboard_routes.parse_json(out["text"]), "provider": out["provider"], "model": out["model"], "at": _now()}
 
@@ -2119,7 +2123,7 @@ def vis_questions(req: Request, body: dict = Body(...)):
     service, country = str(body.get("service") or "").strip()[:160], str(body.get("country") or "").strip()[:60]
     if not service or not country:
         raise HTTPException(422, "Give a service and a target country")
-    out = generate_questions(srv.keys_for(req), service, country, max(5, min(int(body.get("count") or 50), 100)),
+    out = generate_questions(srv.keys_for(req), service, country, max(5, min(int(body.get("count") or MAX_QUESTIONS), MAX_QUESTIONS)),
                              str(body.get("brand") or "").strip()[:120], [str(c)[:120] for c in body.get("competitors") or []][:15],
                              body.get("model"), str(body.get("mode") or "b2b").lower())
     if body.get("benchmark_id"):

@@ -530,4 +530,6 @@ def test_visibility_playbooks(c, monkeypatch):
     assert j["result"]["fixes"][0]["title"] == "Add FAQ schema" and j["kind"] == "fixpack"
     assert "Never invent" in sent["system"] and "best tiles in Pune" in sent["prompt"] and "fake reviews" in sent["prompt"]
     c.post("/api/visibility/playbook", json={"kind": "bank", "count": 30, "data": {}}, headers=H)
-    assert "Write 30 new" in sent["prompt"] and "NONE" in sent["prompt"]
+    assert "Write 20 new" in sent["prompt"] and "NONE" in sent["prompt"]  # capped: 30 asked, 20 written
+    c.post("/api/visibility/playbook", json={"kind": "bank", "count": 10, "data": {}}, headers=H)
+    assert "Write 10 new" in sent["prompt"]

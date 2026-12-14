@@ -6138,10 +6138,17 @@ async function aivLoadWeb(){ const h=cbProjHost(); if(!CDB||!h) return; try{ con
 setTimeout(aivLoadWeb,2500); { const _op=openProject; openProject=function(...a){ const r=_op(...a); setTimeout(aivLoadWeb,600); return r; }; }
 // ---------- reports ----------
 function aivCsv(run){ const B=aivBrands(); return ['prompt,provider,'+B.map(b=>`"${b.label} rank"`).join(',')+',citations'].concat(run.results.map(r=>[`"${r.q.replace(/"/g,'""')}"`,r.prov,...B.map(b=>r.rank[b.key]||''),`"${r.citations.join(' ')}"`].join(','))).join('\n'); }
+// rescue plan rows for one recorded run (same plays as the Prompts tab)
+function aivReportPlan(run){ const qs=[...new Set(run.results.map(r=>r.q))]; return qs.map(q=>{ const p=aiv().prompts.find(x=>x.q===q)||{q}, f=aivRescueOf(p,{results:run.results.filter(r=>r.q===q)}); if(!f) return null; const P=AIV_FIX.find(x=>x[0]===f.play); return {q,comps:f.comps.join(', ')||'—',play:P[1],todo:P[3]}; }).filter(Boolean); }
 function aivReportHtml(run){ const ag=curAgency(); const brand=ag.brand?.name||ag.name; const B=aivBrands(); const s=run.stats; const hist=aiv().runs.slice(0,12).reverse(); const g=aivGaps(run).slice(0,15); const e=x=>String(x??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
   return `<!doctype html><html><head><meta charset="utf-8"><title>AI visibility report — ${e(S.project.name)}</title><style>body{font-family:Arial,sans-serif;max-width:900px;margin:30px auto;color:#1f2937;padding:0 16px}h1{margin:0}table{width:100%;border-collapse:collapse;margin:10px 0 24px}th,td{border-bottom:1px solid #e5e7eb;padding:6px 8px;text-align:left;font-size:13px}th{background:#f3f4f6}.k{display:inline-block;border:1px solid #e5e7eb;border-radius:10px;padding:10px 16px;margin:0 8px 8px 0}.k b{font-size:24px;display:block}.muted{color:#6b7280;font-size:12px}</style></head><body>
   <p class="muted">${e(brand)} · AI visibility report</p><h1>${e(S.project.name)}</h1><p class="muted">${e(S.project.domain)} · ${e(run.country)} · ${new Date(run.at).toLocaleDateString('en-IN')} · ${e(run.providers.join(', '))} · ${run.stats.answers} answers</p>
   <div><span class="k"><b>${aiv().prompts.filter(p=>p.active).length}</b>Prompts tracked</span><span class="k"><b>${s.visibility}%</b>Brand visibility</span><span class="k"><b>${s.sov}%</b>Share of voice</span><span class="k"><b>${s.cited}</b>Answers citing you</span><span class="k"><b>${s.gaps}</b>Citation gaps</span></div>
+  ${(()=>{ const sc=aivScore(run.results); if(!sc) return ''; const b=aivBand(sc.score), engs=[...new Set(run.results.map(r=>r.prov))], plan=aivReportPlan(run);
+    return `<h2>AI visibility score: ${sc.score}/100 · ${e(b[1])}</h2><p>${e(b[2])}. Each answer scores 0–100: <b>named</b> 40, <b>position</b> when named 30 (#1 30, #2 20, #3 10, lower 5), <b>your site cited</b> 30. The score is the average over all ${sc.n} answers; every engine counts equally.</p>
+    <table><tr><th>Part</th><th>Earned</th><th>Max</th></tr><tr><td>Named in the answer</td><td>${sc.named}</td><td>40</td></tr><tr><td>Position when named</td><td>${sc.pos}</td><td>30</td></tr><tr><td>Your site cited</td><td>${sc.cited}</td><td>30</td></tr><tr><td><b>Total</b></td><td><b>${sc.score}</b></td><td>100</td></tr></table>
+    <h2>Score by AI engine</h2><table><tr><th>Engine</th><th>Answers</th><th>Score</th><th>Band</th></tr>${engs.map(k=>{ const x=aivScore(run.results.filter(r=>r.prov===k)); return `<tr><td>${e(aivModelName(k))}</td><td>${x.n}</td><td>${x.score}</td><td>${e(aivBand(x.score)[1])}</td></tr>`; }).join('')}</table>
+    <h2>Questions AI does not name you on: the plan</h2>${plan.length?`<table><tr><th>Question</th><th>Named instead</th><th>Play</th><th>What to do</th></tr>${plan.map(x=>`<tr><td>${e(x.q)}</td><td>${e(x.comps)}</td><td>${e(x.play)}</td><td>${e(x.todo)}</td></tr>`).join('')}</table>`:'<p>AI named you on every question in this run.</p>'}`; })()}
   <h2>You vs competitors</h2><table><tr><th>Brand</th><th>Visibility</th><th>Share of voice</th><th>Avg position</th><th>#1 mentions</th><th>Cited</th></tr>${B.map(b=>{ const x=s.by[b.key]||{}; return `<tr><td>${b.ours?'<b>':''}${e(b.label)}${b.ours?'</b>':''}</td><td>${x.share??0}%</td><td>${x.sov??0}%</td><td>${x.avgRank??'—'}</td><td>${x.top1??0}</td><td>${x.cited??0}</td></tr>`; }).join('')}</table>
   <h2>Trend</h2><table><tr><th>Date</th><th>Visibility</th><th>Share of voice</th><th>Cited</th></tr>${hist.map(r=>`<tr><td>${new Date(r.at).toLocaleDateString('en-IN')}</td><td>${r.stats.visibility}%</td><td>${r.stats.sov}%</td><td>${r.stats.cited}</td></tr>`).join('')}</table>
   <h2>Citation gaps — sources AI cites where competitors appear and you don’t</h2><table><tr><th>Source</th><th>Times cited</th><th>Competitors present</th></tr>${g.map(x=>`<tr><td>${e(x.domain)}</td><td>${x.count}</td><td>${e(x.comps.join(', '))}</td></tr>`).join('')}</table>
@@ -6903,6 +6910,79 @@ a.av-tag:hover{color:var(--ink)}
 .aq-score b{font:650 20px var(--disp);color:var(--good)}
 .aq-score.zero b{color:var(--bad)}
 .aq-act{display:flex;gap:6px;justify-content:flex-end;align-items:center;flex-wrap:wrap}
+.aivw{--sg:var(--pm-green,#0F8A3C);--sg-s:var(--pm-green-soft,#E4F4EA);--sg-i:#0B6E30;--sb:var(--pm-blue,#1F6BFF);--sb-s:var(--pm-blue-soft,#E8F0FF);--sb-i:#1557D6;--sp:var(--pm-pink,#FF4FA0);--sp-s:var(--pm-pink-soft,#FFE9F3);--sp-i:#B8236B;--num:var(--f-display,var(--disp))}
+.aq-rail{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.aq-rail li{position:relative;min-width:0}
+.aq-rail li:not(:last-child)::after{content:"";position:absolute;right:-10px;top:50%;width:10px;height:2px;background:var(--line)}
+.aq-rail li.done:not(:last-child)::after{background:var(--sg)}
+.aq-rail button{all:unset;box-sizing:border-box;width:100%;display:flex;gap:12px;align-items:center;padding:14px 16px;background:var(--panel,#fff);border:1px solid var(--line);border-radius:18px;cursor:pointer}
+.aq-rail button:hover{border-color:var(--ink3)}
+.aq-rail .n{display:grid;place-items:center;width:34px;height:34px;flex:none;border-radius:50%;background:var(--soft);color:var(--ink);font:700 13px var(--mono)}
+.aq-rail li.done .n{background:var(--sg);color:#fff}
+.aq-rail b{display:block;font-size:14px;font-weight:650;color:var(--ink)}
+.aq-rail small{display:block;font-size:12px;color:var(--ink2);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.aq-capnote{flex-basis:100%;font-size:12px}
+.aq-budget{display:grid;grid-template-columns:auto minmax(80px,1fr);gap:6px 16px;align-items:center;padding:12px 16px;border-radius:14px;background:var(--soft)}
+.aq-budget .av-eyebrow,.aq-budget small{grid-column:1/-1}
+.aq-budget b{font-size:14px;font-weight:650;font-variant-numeric:tabular-nums}
+.aq-budget small{font-size:12px;color:var(--ink2)}
+.aq-budget .track,.aq-part .track{height:10px;border-radius:99px;background:var(--panel,#fff);overflow:hidden}
+.aq-budget .track i,.aq-part .track i{display:block;height:100%;border-radius:99px;background:var(--sb)}
+.aq-dial{--dc:var(--ink3);position:relative;width:var(--sz);height:var(--sz);flex:none}
+.aq-dial.hi{--dc:var(--sg)}.aq-dial.mid{--dc:var(--sb)}.aq-dial.low{--dc:var(--sp)}
+.aq-dial svg{width:100%;height:100%;transform:rotate(-90deg)}
+.aq-dial circle{fill:none;stroke-width:9}
+.aq-dial .t{stroke:var(--soft)}
+.aq-dial .v{stroke:var(--dc);stroke-linecap:round}
+.aq-dial>div{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:2px}
+.aq-dial strong{font:300 calc(var(--sz)*.34)/1 var(--num);letter-spacing:-.04em;color:var(--ink);font-variant-numeric:tabular-nums}
+.aq-dial span{font:650 10px/1 var(--mono);letter-spacing:.07em;text-transform:uppercase;color:var(--dc)}
+.aq-dial.low span{color:var(--sp-i)}
+.aq-hero-score{display:flex;gap:22px;align-items:center}
+.aq-hero-score .av-sub{margin-top:8px}
+.aq-score-body{display:flex;gap:32px;align-items:center;flex-wrap:wrap}
+.aq-score-txt{flex:1;min-width:280px;display:grid;gap:12px}
+.aq-score-txt p{margin:0}
+.aq-verdict{font:500 20px/1.3 var(--num);color:var(--ink)}
+.aq-anatomy{display:grid;gap:12px}
+.aq-part{display:grid;grid-template-columns:minmax(160px,1fr) minmax(0,2fr) 64px;gap:14px;align-items:center}
+.aq-part b{display:block;font-size:13px;font-weight:650}
+.aq-part small{font-size:11.5px;color:var(--ink3)}
+.aq-part .track{background:var(--soft)}
+.aq-part .track i{background:var(--ink)}
+.aq-part .v{text-align:right;font:650 15px var(--mono);color:var(--ink)}
+.aq-part .v small{font-size:11px}
+.aq-scale{position:relative;display:flex;gap:3px;margin-top:4px}
+.aq-scale span{position:relative;height:30px;min-width:0;padding:13px 7px 0;border-radius:8px;background:var(--soft);font-size:11px;font-weight:600;color:var(--ink3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.aq-scale span i{position:absolute;top:3px;left:7px;font:500 9.5px var(--mono);font-style:normal}
+.aq-scale span.on{background:var(--ink);color:#fff}
+.aq-scale>b{position:absolute;top:-4px;bottom:-4px;width:3px;margin-left:-1px;border-radius:3px;background:var(--sp)}
+.aq-how{border-top:1px solid var(--line);padding-top:12px}
+.aq-how summary{cursor:pointer;font-size:13px;font-weight:650;color:var(--ink)}
+.aq-how ol{margin:10px 0 0;padding-left:20px;font-size:13px;line-height:1.65;color:var(--ink2)}
+.aq-pts{display:inline-grid;place-items:center;min-width:40px;height:26px;padding:0 9px;border-radius:99px;font:700 13px var(--mono);background:var(--soft);color:var(--ink)}
+.aq-pts.hi{background:var(--sg-s);color:var(--sg-i)}.aq-pts.mid{background:var(--sb-s);color:var(--sb-i)}.aq-pts.low{background:var(--sp-s);color:var(--sp-i)}
+.aq-t td.ctr small{display:block;margin-top:4px}
+.aq-lanes{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,360px),1fr));gap:14px;align-items:start}
+.aq-lane{--lc:var(--ink);--ls:var(--soft);--li:var(--ink);display:flex;flex-direction:column;gap:12px;padding:16px 18px;border:1px solid var(--line);border-top:4px solid var(--lc);border-radius:20px;background:var(--panel,#fff);min-width:0}
+.aq-lane[data-tone=green]{--lc:var(--sg);--ls:var(--sg-s);--li:var(--sg-i)}.aq-lane[data-tone=blue]{--lc:var(--sb);--ls:var(--sb-s);--li:var(--sb-i)}.aq-lane[data-tone=pink]{--lc:var(--sp);--ls:var(--sp-s);--li:var(--sp-i)}
+.aq-lane>header{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:start}
+.aq-lane-n{display:grid;place-items:center;width:40px;height:40px;border-radius:12px;background:var(--ls);color:var(--li);font:700 17px var(--mono)}
+.aq-lane>header b{font-size:15px;font-weight:650;color:var(--ink)}
+.aq-lane>header p{margin:3px 0 0;font-size:12.5px;line-height:1.45;color:var(--ink2)}
+.aq-eff{padding:5px 10px;border-radius:99px;background:var(--ls);color:var(--li);font-size:11px;font-weight:650;white-space:nowrap}
+.aq-do{margin:0;padding:10px 12px;border-radius:12px;background:var(--soft);font-size:12.5px;line-height:1.5;color:var(--ink)}
+.aq-do b{display:block;margin-bottom:3px;font:600 10px var(--mono);letter-spacing:.07em;text-transform:uppercase;color:var(--ink3)}
+.aq-lane ul{list-style:none;margin:0;padding:0}
+.aq-lane li{display:flex;gap:10px;justify-content:space-between;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+.aq-lane li>div:first-child{min-width:0}
+.aq-lane li small{display:block;margin-top:3px;font-size:11.5px;color:var(--ink3)}
+.aq-lane li small b{color:var(--ink2);font-weight:600}
+.aq-levers{padding:12px 14px;border:1px dashed var(--line);border-radius:14px;font-size:12.5px;line-height:1.5;color:var(--ink2)}
+.aq-levers>b{color:var(--ink)}
+.av-param.is-score{grid-column:1/-1}
+@media(max-width:900px){.aq-rail{grid-template-columns:repeat(2,minmax(0,1fr))}.aq-rail li:nth-child(2)::after{display:none}.aq-part{grid-template-columns:minmax(0,1fr) 64px}.aq-part .track{grid-column:1/-1;grid-row:2}.aq-hero-score{align-items:flex-start}}
+@media(max-width:560px){.aq-rail{grid-template-columns:1fr}.aq-rail li::after{display:none}.aq-lane li{flex-direction:column;align-items:stretch}.aq-scale span{font-size:0}.aq-scale span i{font-size:9.5px}}
 @media(max-width:1100px){.aq-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}.aq-split{grid-template-columns:1fr}}
 @media(max-width:1100px){.av-params{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:640px){.av-params{grid-template-columns:1fr}}
@@ -6956,7 +7036,7 @@ const AIV_ACT={
   aivGapAll:()=>{ const g=aivGaps({results:aivSelectedRows(aivSelectedRun(aiv()))}).slice(0,10); g.forEach(x=>AIV_ACT.aivGapTask({x:x.domain+'|'+(x.isComp?'content':'outreach')})); toast(g.length+' tasks created'); },
   aivCompSync:()=>{ const add=aivSyncComps(); toast(add.length?`${add.length} competitors added: ${add.map(x=>x.domain).join(', ')}`:'No new competitors in the answers — scores refreshed'); },
   aivCompAdd:()=>{ const d=hostOf(document.getElementById('aivComp')?.value||''); if(!d) return; if(!(S.competitors||[]).some(c=>hostOf(c.domain)===d)) S.competitors.push({domain:d,dr:null,refDomains:null,kw:null,traffic:null,src:'AI visibility'}); toast(d+' added for this project'); },
-  aivRep:ds=>{ const run=aivSelectedRun(aiv()); if(!run) return; const nm=`ai-visibility-${S.project.domain}-${run.at.slice(0,10)}`; if(ds.x==='csv') saveFile(nm+'.csv',aivCsv(run)); else if(ds.x==='html') saveFile(nm+'.html',aivReportHtml(run)); else { const B=aivBrands(); const s=run.stats; saveFile(nm+'.docx',makeDocx(`AI visibility — ${S.project.name}`,[{p:`${S.project.domain} · ${run.country} · ${new Date(run.at).toLocaleDateString('en-IN')} · ${run.providers.join(', ')}`},{p:`Prompts ${aiv().prompts.filter(p=>p.active).length} · Visibility ${s.visibility}% · Share of voice ${s.sov}% · Cited ${s.cited} · Gaps ${s.gaps}`},{h:'You vs competitors'},{table:[['Brand','Visibility','SoV','Avg position','Cited']].concat(B.map(b=>{ const x=s.by[b.key]||{}; return [b.label,(x.share??0)+'%',(x.sov??0)+'%',String(x.avgRank??'—'),String(x.cited??0)]; }))},{h:'Citation gaps'},{table:[['Source','Times cited','Competitors']].concat(aivGaps(run).slice(0,25).map(x=>[x.domain,String(x.count),x.comps.join(', ')]))},{p:'A citation gap is a source cited in the observed answers; it does not mean the source will cite you.'}])); } return 'norender'; }
+  aivRep:ds=>{ const run=aivSelectedRun(aiv()); if(!run) return; const nm=`ai-visibility-${S.project.domain}-${run.at.slice(0,10)}`; if(ds.x==='csv') saveFile(nm+'.csv',aivCsv(run)); else if(ds.x==='html') saveFile(nm+'.html',aivReportHtml(run)); else { const B=aivBrands(); const s=run.stats; saveFile(nm+'.docx',makeDocx(`AI visibility — ${S.project.name}`,[{p:`${S.project.domain} · ${run.country} · ${new Date(run.at).toLocaleDateString('en-IN')} · ${run.providers.join(', ')}`},{p:`Prompts ${aiv().prompts.filter(p=>p.active).length} · Visibility ${s.visibility}% · Share of voice ${s.sov}% · Cited ${s.cited} · Gaps ${s.gaps}`},...(()=>{ const sc=aivScore(run.results); if(!sc) return []; const b=aivBand(sc.score), plan=aivReportPlan(run); return [{h:`AI visibility score: ${sc.score}/100 (${b[1]})`},{p:`${b[2]}. Per answer: named 40 + position when named 30 (#1 30, #2 20, #3 10, lower 5) + your site cited 30, averaged over ${sc.n} answers.`},{table:[['Part','Earned','Max'],['Named in the answer',String(sc.named),'40'],['Position when named',String(sc.pos),'30'],['Your site cited',String(sc.cited),'30'],['Total',String(sc.score),'100']]},{table:[['Engine','Answers','Score']].concat([...new Set(run.results.map(r=>r.prov))].map(k=>{ const x=aivScore(run.results.filter(r=>r.prov===k)); return [aivModelName(k),String(x.n),String(x.score)]; }))},{h:'Questions AI does not name you on: the plan'},plan.length?{table:[['Question','Named instead','Play','What to do']].concat(plan.map(x=>[x.q,x.comps,x.play,x.todo]))}:{p:'AI named you on every question in this run.'}]; })(),{h:'You vs competitors'},{table:[['Brand','Visibility','SoV','Avg position','Cited']].concat(B.map(b=>{ const x=s.by[b.key]||{}; return [b.label,(x.share??0)+'%',(x.sov??0)+'%',String(x.avgRank??'—'),String(x.cited??0)]; }))},{h:'Citation gaps'},{table:[['Source','Times cited','Competitors']].concat(aivGaps(run).slice(0,25).map(x=>[x.domain,String(x.count),x.comps.join(', ')]))},{p:'A citation gap is a source cited in the observed answers; it does not mean the source will cite you.'}])); } return 'norender'; }
 };
 document.addEventListener('input',e=>{
   if(e.target.id!=='aivSearch') return;
