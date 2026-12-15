@@ -107,7 +107,7 @@ def test_connect_with_app_and_ship_a_post(env, app):
     r = env.c.post("/api/site-repo/connect", headers=H, json={"provider": "github", "auth": "app", "installation_id": 42, "repo": "acme/site",
                                                              "site_url": SITE, "host": "vercel", "host_project": "prj_1", "host_token": "vc"})
     assert r.status_code == 200, r.text
-    assert r.json()["connection"]["auth"] == "app" and "SITE_GIT_TOKEN" not in server.store()["project"]["p1"]
+    assert r.json()["connection"]["auth"] == "app" and "SITE_GIT_TOKEN" not in server.store()["project"]["co1::p1"]
     assert {"repositories": ["site"]} in app["minted"]  # the token is narrowed to the one repo
     pub = env.c.post("/api/blog-engine/publish", headers=H, json={"destination": "repo", "mode": "publish", "draft": DRAFT}).json()
     env.tick(5)

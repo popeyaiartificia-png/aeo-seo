@@ -303,7 +303,7 @@ def test_connect_detects_blog_keeps_tokens_secret(env):
     got = env.c.get("/api/site-repo", headers=H).json()
     assert "ghp_secret" not in json.dumps(got) and got["connection"]["git_token"] is True
     assert "ghp_secret" not in json.dumps(g._read(KEY))  # tokens only in the keys store
-    assert server.store()["project"]["p1"]["SITE_GIT_TOKEN"] == "ghp_secret"
+    assert server.store()["project"]["co1::p1"]["SITE_GIT_TOKEN"] == "ghp_secret"
     dests = env.c.get("/api/blog-engine/destinations", headers=H).json()["repo"]
     assert dests == {"ready": True, "connected": True, "repo": "acme/site", "dir": "src/content/blog"}
 
@@ -514,7 +514,7 @@ def test_api_errors_retry_then_give_up(env, monkeypatch):
 def test_disconnect_removes_tokens(env):
     connect(env)
     assert env.c.post("/api/site-repo/disconnect", headers=H).json() == {"ok": True}
-    assert "SITE_GIT_TOKEN" not in server.store()["project"]["p1"] and env.c.get("/api/site-repo", headers=H).json()["connection"] is None
+    assert "SITE_GIT_TOKEN" not in server.store()["project"]["co1::p1"] and env.c.get("/api/site-repo", headers=H).json()["connection"] is None
 
 
 # ---------------------------------------------------------------- GitLab and the other hosts
