@@ -81,7 +81,7 @@ def test_accounts(tmp_path, monkeypatch):
     root["savedAt"] = 9_999_999_999_999  # ignored: the server sets savedAt, so a client can't lock the agency out of saving
     root["agencies"][0]["projects"][0]["state"] = {"x": 10}
     root["agencies"][0]["projects"].append({"id": "p2", "state": {"x": "hacked"}})
-    assert c.post("/api/state?base=1", auth=ana, json=root).status_code == 200
+    assert c.post("/api/state", auth=ana, json=root).json()["conflicts"] == []
     full = c.get("/api/state", auth=owner).json()["root"]
     assert [p["state"]["x"] for p in full["agencies"][0]["projects"]] == [10, 2]
 

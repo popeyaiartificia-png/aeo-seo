@@ -85,12 +85,13 @@ def test_project_keys_are_per_company_and_ids_stay_unique(tmp_path, monkeypatch)
     # a save that adds a duplicate company or project id is refused; the stored copy stays as it was
     dup_co = {**root, "savedAt": 2, "agencies": root["agencies"] + [{"id": "AG1", "projects": [{"id": "P5"}]}]}
     dup_pr = {**root, "savedAt": 2, "agencies": [{"id": "AG1", "projects": [{"id": "P1002"}, {"id": "P1002"}]}, root["agencies"][1]]}
-    assert c.post("/api/state?base=1", json=dup_co).status_code == 422
-    assert c.post("/api/state?base=1", json=dup_pr).status_code == 422
+    assert c.post("/api/state", json=dup_co).status_code == 422
     assert c.get("/api/state").json()["root"] == root
+    assert c.post("/api/state", json=dup_pr).status_code == 200  # projects merge by id, so the second copy can't be stored
+    assert [p["id"] for p in c.get("/api/state").json()["root"]["agencies"][0]["projects"]] == ["P1002", "P7"]
     # a duplicate already in the stored copy doesn't block saving everything else
     (tmp_path / "root.json").write_text(json.dumps(dup_co))
-    assert c.post("/api/state?base=2", json=dup_co).status_code == 200
+    assert c.post("/api/state", json=dup_co).status_code == 200
 
 
 def test_free_audit_lead_page_only_by_its_random_slug(tmp_path, monkeypatch):
@@ -369,24 +370,54 @@ def test_google_connect(tmp_path, monkeypatch):
     assert not c.get("/api/google/status", headers=H).json()["connected"]
 
 
-def test_stale_tab_cannot_overwrite_state(tmp_path, monkeypatch):
-    """Audit C1: the server sets savedAt; a save names the version it was edited from (?base=), or it is refused."""
+def test_saves_merge_project_by_project(tmp_path, monkeypatch):
+    """Audit C1: saves merge project by project. Tabs on different projects never clash; a stale tab can't undo newer work
+    on a project it also changed; savedAt and revs come from the server, never the browser."""
+    import copy
     from concurrent.futures import ThreadPoolExecutor
 
     monkeypatch.setattr(server, "STATE_FILE", tmp_path / "root.json")
     monkeypatch.setattr(server.db, "enabled", lambda: False)
     c = TestClient(server.app)
-    v0 = c.get("/api/state").json()["savedAt"]
-    v1 = c.post(f"/api/state?base={v0}", json={"agencies": [], "savedAt": 9_999_999_999_999}).json()["savedAt"]
-    assert v0 < v1 < 9_999_999_999_999  # the browser's stamp is ignored, so it can't lock out later saves
-    assert c.post(f"/api/state?base={v0}", json={"agencies": [{"id": "old"}]}).status_code == 409  # a tab still on v0
-    assert c.post("/api/state", json={"agencies": [{"id": "old"}]}).status_code == 409  # no base: never read
-    v2 = c.post(f"/api/state?base={v1}", json={"agencies": [{"id": "AG1"}]}).json()["savedAt"]
-    assert v2 > v1 and c.get("/api/state").json() == {"root": {"agencies": [{"id": "AG1"}], "savedAt": v2}, "savedAt": v2, "role": "owner"}
-    # two tabs saving from the same version at the same moment: one wins, the other is told to reload
+    save = lambda root, **ch: c.post("/api/state", json={**root, "changes": ch} if ch else root).json()  # noqa: E731
+    load = lambda: c.get("/api/state").json()["root"]  # noqa: E731
+    proj = lambda t, pid: next(p for p in t["agencies"][0]["projects"] if p["id"] == pid)  # noqa: E731
+    r = save({"savedAt": 9_999_999_999_999, "agencies": [{"id": "AG1", "name": "Acme", "projects": [
+        {"id": "P1", "state": {"x": 1}}, {"id": "P2", "state": {"y": 1}}]}]})
+    assert r["savedAt"] < 9_999_999_999_999 and r["conflicts"] == []  # the browser's stamp is ignored
+
+    a, b, stale = load(), load(), load()  # three tabs open the same copy
+    proj(a, "P1")["state"] = {"x": "A"}
+    assert save(a, projects=["AG1::P1"])["conflicts"] == []
+    proj(b, "P2")["state"] = {"y": "B"}  # B still holds the old P1, but didn't touch it: ignored, not a clash
+    assert save(b, projects=["AG1::P2"])["conflicts"] == []
+    proj(stale, "P1")["state"] = {"x": "stale"}
+    assert save(stale, projects=["AG1::P1"])["conflicts"] == ["AG1::P1"]
+    assert save(stale)["conflicts"] == ["AG1::P1", "AG1::P2"]  # a page that doesn't say what it changed can't undo anything
+    assert [p["state"] for p in load()["agencies"][0]["projects"]] == [{"x": "A"}, {"y": "B"}]
+
+    t = load()  # four tabs change the same project version at the same moment: one wins, three are told
+    def edit(n):
+        x = copy.deepcopy(t)
+        proj(x, "P1")["state"] = {"x": n}
+        return save(x, projects=["AG1::P1"])["conflicts"]
     with ThreadPoolExecutor(4) as ex:
-        codes = list(ex.map(lambda n: c.post(f"/api/state?base={v2}", json={"agencies": [{"id": n}]}).status_code, "WXYZ"))
-    assert sorted(codes) == [200, 409, 409, 409]
+        assert sorted(map(len, ex.map(edit, "WXYZ"))) == [0, 1, 1, 1]
+
+    m1, m2 = load(), load()  # company settings: the same rule as one unit
+    m1["agencies"][0]["name"], m2["agencies"][0]["name"] = "Acme Pty", "Acme Ltd"
+    assert save(m1, meta=True)["conflicts"] == [] and save(m2, meta=True)["conflicts"] == ["company settings"]
+    assert load()["agencies"][0]["name"] == "Acme Pty"
+
+    old_rev, d = proj(load(), "P2")["rev"], load()  # deleting: only the version this tab saw
+    proj(b, "P2")["state"] = {"y": "B2"}
+    b["agencies"][0]["projects"] = [p for p in b["agencies"][0]["projects"] if p["id"] == "P2"]
+    proj(b, "P2")["rev"] = old_rev
+    assert save(b, projects=["AG1::P2"])["conflicts"] == []
+    d["agencies"][0]["projects"] = [p for p in d["agencies"][0]["projects"] if p["id"] != "P2"]
+    assert save(d, deleted={"AG1::P2": old_rev})["conflicts"] == ["AG1::P2"]  # changed since: kept
+    assert save(d, deleted={"AG1::P2": proj(load(), "P2")["rev"]})["conflicts"] == []
+    assert [p["id"] for p in load()["agencies"][0]["projects"]] == ["P1"]
 
 
 def test_every_local_script_is_served():
