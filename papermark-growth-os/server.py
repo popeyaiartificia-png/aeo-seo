@@ -4,7 +4,7 @@ Run:  ..\\.venv\\Scripts\\python server.py   ->  http://127.0.0.1:8787
 Server-wide keys can go in .env next to this file (same names as the app's API keys page).
 Free audit at /audit uses PSI_KEY for shared PageSpeed quota. Set FREE_AUDIT_SIGNING_KEY for deployments that share reports.
 """
-import base64, csv, io, json, os, re, secrets, time
+import base64, csv, io, json, os, re, secrets, threading, time
 from datetime import date, timedelta
 from hashlib import sha256
 from pathlib import Path
@@ -161,33 +161,41 @@ def _dupes(root):
     return out
 
 @app.post("/api/state")
-async def state_put(req: Request):
+async def state_put(req: Request, base: int | None = None):
+    """base = the savedAt this copy was edited from (the server's, from the last read or save). Any other version means
+    someone saved in between, so the save is refused (409) instead of silently undoing their work. The server sets savedAt."""
     raw = await req.body()
     if len(raw) > STATE_MAX:
         raise HTTPException(413, "Workspace is larger than 50 MB")
     root = json.loads(raw)
     if not isinstance(root, dict) or not isinstance(root.get("agencies"), list):
         raise HTTPException(422, "Not a workspace")
-    current = await run_in_threadpool(state_get)
-    stored = current.get("savedAt") or 0
-    if root.get("savedAt") and root["savedAt"] < stored:  # a stale tab must not overwrite newer work saved elsewhere
-        raise HTTPException(409, "This workspace was changed in another tab or by the server. Reload the page to get the latest copy.")
-    user = accounts.current(req)
-    if user["role"] == "client":  # only their own projects change; re-serialise the merged whole
-        root = accounts.merge_root(current.get("root"), root, user)
+    return await run_in_threadpool(_state_write, root, base, accounts.current(req))
+
+_state_lock = threading.Lock()  # ponytail: one process (the scheduler already needs that); a second needs a DB row lock here
+
+def _state_write(root, base, user):
+    with _state_lock:  # the version check and the write are one step, so two tabs can't both pass the check
+        current = state_get()
+        stored = current.get("savedAt") or 0
+        if base != stored:
+            raise HTTPException(409, "This workspace was changed in another tab or by someone else. Reload the page to get the latest copy.")
+        if user["role"] == "client":  # only their own projects change
+            root = accounts.merge_root(current.get("root"), root, user)
+        if new := _dupes(root) - _dupes(current.get("root")):  # ones already stored don't block saving everything else
+            raise HTTPException(422, f"Two companies or projects share an id ({', '.join(sorted(new))}). Reload the page and create it again.")
+        root["savedAt"] = max(int(time.time() * 1000), stored + 1)
         raw = json.dumps(root).encode()
-    if new := _dupes(root) - _dupes(current.get("root")):  # ones already stored don't block saving everything else
-        raise HTTPException(422, f"Two companies or projects share an id ({', '.join(sorted(new))}). Reload the page and create it again.")
-    if db.enabled():
-        await run_in_threadpool(db.save, "root", root)
-        return {"ok": True, "savedAt": root.get("savedAt", 0), "bytes": len(raw)}
-    STATE_FILE.parent.mkdir(exist_ok=True)
-    if STATE_FILE.exists():
-        STATE_FILE.replace(STATE_FILE.with_suffix(".bak.json"))  # one previous copy to recover from a bad save
-    tmp = STATE_FILE.with_suffix(".tmp")
-    tmp.write_bytes(raw)
-    tmp.replace(STATE_FILE)
-    return {"ok": True, "savedAt": root.get("savedAt", 0), "bytes": len(raw)}
+        if db.enabled():
+            db.save("root", root)
+        else:
+            STATE_FILE.parent.mkdir(exist_ok=True)
+            if STATE_FILE.exists():
+                STATE_FILE.replace(STATE_FILE.with_suffix(".bak.json"))  # one previous copy to recover from a bad save
+            tmp = STATE_FILE.with_suffix(".tmp")
+            tmp.write_bytes(raw)
+            tmp.replace(STATE_FILE)
+        return {"ok": True, "savedAt": root["savedAt"], "bytes": len(raw)}
 
 @app.get("/api/ai-context")
 def ai_context(req: Request):

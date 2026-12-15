@@ -85,12 +85,12 @@ def test_project_keys_are_per_company_and_ids_stay_unique(tmp_path, monkeypatch)
     # a save that adds a duplicate company or project id is refused; the stored copy stays as it was
     dup_co = {**root, "savedAt": 2, "agencies": root["agencies"] + [{"id": "AG1", "projects": [{"id": "P5"}]}]}
     dup_pr = {**root, "savedAt": 2, "agencies": [{"id": "AG1", "projects": [{"id": "P1002"}, {"id": "P1002"}]}, root["agencies"][1]]}
-    assert c.post("/api/state", json=dup_co).status_code == 422
-    assert c.post("/api/state", json=dup_pr).status_code == 422
+    assert c.post("/api/state?base=1", json=dup_co).status_code == 422
+    assert c.post("/api/state?base=1", json=dup_pr).status_code == 422
     assert c.get("/api/state").json()["root"] == root
     # a duplicate already in the stored copy doesn't block saving everything else
     (tmp_path / "root.json").write_text(json.dumps(dup_co))
-    assert c.post("/api/state", json={**dup_co, "savedAt": 3}).status_code == 200
+    assert c.post("/api/state?base=2", json=dup_co).status_code == 200
 
 
 def test_search_console_connection(tmp_path, monkeypatch):
@@ -344,13 +344,23 @@ def test_google_connect(tmp_path, monkeypatch):
 
 
 def test_stale_tab_cannot_overwrite_state(tmp_path, monkeypatch):
+    """Audit C1: the server sets savedAt; a save names the version it was edited from (?base=), or it is refused."""
+    from concurrent.futures import ThreadPoolExecutor
+
     monkeypatch.setattr(server, "STATE_FILE", tmp_path / "root.json")
     monkeypatch.setattr(server.db, "enabled", lambda: False)
     c = TestClient(server.app)
-    assert c.post("/api/state", json={"agencies": [], "savedAt": 200}).status_code == 200
-    assert c.post("/api/state", json={"agencies": [{"old": 1}], "savedAt": 100}).status_code == 409
-    assert c.post("/api/state", json={"agencies": [], "savedAt": 300}).status_code == 200
-    assert c.get("/api/state").json()["savedAt"] == 300
+    v0 = c.get("/api/state").json()["savedAt"]
+    v1 = c.post(f"/api/state?base={v0}", json={"agencies": [], "savedAt": 9_999_999_999_999}).json()["savedAt"]
+    assert v0 < v1 < 9_999_999_999_999  # the browser's stamp is ignored, so it can't lock out later saves
+    assert c.post(f"/api/state?base={v0}", json={"agencies": [{"id": "old"}]}).status_code == 409  # a tab still on v0
+    assert c.post("/api/state", json={"agencies": [{"id": "old"}]}).status_code == 409  # no base: never read
+    v2 = c.post(f"/api/state?base={v1}", json={"agencies": [{"id": "AG1"}]}).json()["savedAt"]
+    assert v2 > v1 and c.get("/api/state").json() == {"root": {"agencies": [{"id": "AG1"}], "savedAt": v2}, "savedAt": v2, "role": "owner"}
+    # two tabs saving from the same version at the same moment: one wins, the other is told to reload
+    with ThreadPoolExecutor(4) as ex:
+        codes = list(ex.map(lambda n: c.post(f"/api/state?base={v2}", json={"agencies": [{"id": n}]}).status_code, "WXYZ"))
+    assert sorted(codes) == [200, 409, 409, 409]
 
 
 def test_every_local_script_is_served():

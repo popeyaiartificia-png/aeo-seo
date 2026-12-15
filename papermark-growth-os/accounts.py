@@ -141,7 +141,7 @@ def merge_root(full: dict | None, posted: dict, user: dict) -> dict:
     sent = {f"{a['id']}::{p['id']}": p for a in posted.get("agencies") or [] for p in a.get("projects") or []}
     for a in full.get("agencies") or []:
         a["projects"] = [sent.get(k, p) if (k := f"{a['id']}::{p['id']}") in mine else p for p in a.get("projects") or []]
-    return {**full, "savedAt": posted.get("savedAt") or full.get("savedAt")}
+    return full  # savedAt: the server sets it
 
 
 # ---------------------------------------------------------------- invites

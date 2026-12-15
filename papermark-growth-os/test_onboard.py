@@ -74,10 +74,10 @@ def test_workspace_state(tmp_path, monkeypatch):
     assert c.get("/api/state").json() == {"root": None, "savedAt": 0, "role": "owner"}
     assert c.post("/api/state", json={"nope": 1}).status_code == 422  # not a workspace: refused, nothing written
     root = {"v": 5, "savedAt": 111, "agencies": [{"id": "AG1", "projects": [{"id": "P1", "name": "Orkay"}]}]}
-    assert c.post("/api/state", json=root).json()["savedAt"] == 111
-    c.post("/api/state", json={**root, "savedAt": 222})
-    assert c.get("/api/state").json()["root"]["savedAt"] == 222
-    assert json.loads((tmp_path / "root.bak.json").read_text())["savedAt"] == 111  # previous copy kept
+    v1 = c.post("/api/state?base=0", json=root).json()["savedAt"]
+    v2 = c.post(f"/api/state?base={v1}", json={**root, "v": 6}).json()["savedAt"]
+    assert c.get("/api/state").json()["root"] == {**root, "v": 6, "savedAt": v2}
+    assert json.loads((tmp_path / "root.bak.json").read_text())["savedAt"] == v1  # previous copy kept
 
 
 def test_before_audit(tmp_path, monkeypatch):
