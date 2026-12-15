@@ -171,7 +171,7 @@
       <ul class="pc-legend">${segs.map(s => `<li><i class="t-${s.t}${s.open ? ' h' : ''}" aria-hidden="true"></i><span>${esc(s.l)}</span><b>${fmt(s.v)}</b></li>`).join('')}</ul>${note ? `<p class="pc-note">${note}</p>` : ''}</div>`;
   }
   const pcBars = (rows, tone = 'blue') => { const max = Math.max(1, ...rows.map(r => r.v));
-    return `<ul class="pc-bars">${rows.map(r => `<li title="${esc(r.l)}: ${esc(String(r.txt ?? r.v))}"><span class="l">${esc(r.l)}</span><span class="pc-track"><i class="t-${r.t || tone}" style="width:${Math.max(3, 100 * r.v / max)}%"></i>${r.open ? `<i class="t-${r.t || tone} h" style="width:${100 * r.open / max}%"></i>` : ''}</span><b>${r.txt ?? fmt(r.v)}</b></li>`).join('')}</ul>`; };
+    return `<ul class="pc-bars">${rows.map(r => `<li title="${esc(r.l)}: ${esc(String(r.txt ?? r.v))}"><span class="l">${esc(r.l)}</span><span class="pc-track"><i class="t-${r.t || tone}" style="width:${Math.max(3, 100 * r.v / max)}%"></i>${r.open ? `<i class="t-grey h" style="width:${100 * r.open / max}%"></i>` : ''}</span><b>${r.txt ?? fmt(r.v)}</b></li>`).join('')}</ul>`; };
   // one 2px smooth line on a soft plot, dashed grid, a guide and dot on the latest point
   function pcLine(labels, vals, tone = 'blue', unit = ''){
     if(!vals || vals.length < 2) return '';
@@ -198,8 +198,11 @@
     if(p === 'Awaiting approval') return needsClient(it) ? ['Needs your OK', 'pink'] : ['In review', 'blue'];
     return [p, {'Planned': 'grey', 'In progress': 'blue', 'Going live': 'ink', 'Live & verified': 'green'}[p]];
   }
+  // the onboarding tasks (index.html) are named for the team; clients see what they get
+  const CL_TITLE = {'Crawl the site and build the page inventory': 'Full website health check', 'Keyword research from the SEO team’s parent keywords': 'Keyword research',
+    'Competitor analysis — on-page, off-page, technical, content': 'Competitor analysis', 'Set up AI-search prompt tracking from ICP questions': 'Set up AI answer tracking'};
   const workRow = it => { const [s, t] = clPhase(it);
-    return {t: it.title, s: esc(areaOf(it)) + (it.url ? ` · <span class="mono">${esc(it.url)}</span>` : '') + (it.flowState !== 'done' && it.due ? ' · due ' + dShort(it.due) : ''), tag: pcTag(s, t)}; };
+    return {t: CL_TITLE[it.title] || it.title, s: esc(areaOf(it)) + (it.url ? ` · <span class="mono">${esc(it.url)}</span>` : '') + (it.flowState !== 'done' && it.due ? ' · due ' + dShort(it.due) : ''), tag: pcTag(s, t)}; };
   function workSplit(items){
     const c = {}; items.forEach(i => { const [s] = clPhase(i); c[s] = (c[s] || 0) + 1; });
     return pcSplit([{l: 'Live & verified', v: c['Live & verified'] || 0, t: 'green'}, {l: 'Going live', v: c['Going live'] || 0, t: 'ink'}, {l: 'Needs your OK', v: c['Needs your OK'] || 0, t: 'pink'},
@@ -231,7 +234,7 @@
     const attn = ap.length ? `<button class="pc-btn pri" data-a="go" data-x="cl_approvals">${pcDot('pink')}${plural(ap.length, 'item')} ${ap.length === 1 ? 'needs' : 'need'} your approval</button>` : `<span class="pc-calm">${pcDot('green')}Nothing needs your attention right now</span>`;
     const wins = D.done.slice(-5).reverse(), next = items.filter(i => i.flowState !== 'done').slice(0, 5);
     const wk = P ? weekBlogs(P, P.cw) : [];
-    return `${pcHead('Overview', `${S.project.domain ? `<span class="mono">${esc(S.project.domain)}</span> · ` : ''}${lead}`, attn)}
+    return `${pcHead('Overview', lead, attn)}
     ${pcStats([
       pcStat({tone: 'blue', icon: 'up', label: 'Monthly<br>visitors', value: org ? fmt(org.cur) : '—', sup: pcDelta(dv), note: org ? `from Google · was ${fmt(org.prev)}` : 'Connect Google to see visitors', view: org ? 'cl_growth' : 'cl_connect', pill: org ? 'Search' : 'Connect'}),
       pcStat({tone: 'green', icon: 'target', label: 'Keywords<br>on page 1', value: D.t10 ? fmt(D.t10.cur) : fmt(kws.filter(k => k.pos && k.pos <= 10).length), sup: D.t10 ? pcDelta(delta(D.t10.cur, D.t10.prev)) : '', note: `of ${plural(D.R ? D.R.list.length : kws.length, 'keyword')} we track`, view: 'cl_growth', pill: 'Keywords'}),
@@ -267,7 +270,7 @@
       pcStat({tone: 'green', icon: 'wrench', label: 'Growth tasks<br>done', value: fmt(P.tDone), sup: `/${fmt(P.tasks.length)}`, note: 'site, links and research', extra: pcProg(P.tDone, P.tasks.length, 'green', 'Growth tasks done')}),
     ])}
     ${pcCard('Plan timeline', `<div class="pc-daybar" role="meter" aria-label="Plan progress" aria-valuemin="1" aria-valuemax="${P.N}" aria-valuenow="${P.ti + 1}"><span class="pc-track"><i class="t-ink" style="width:${pct(P.ti + 1, P.N)}%"></i></span><small>Day ${P.ti + 1} of ${P.N}</small></div>${chart}`, {meta: '<span class="pc-meta">Select a week to see its articles</span>'})}
-    ${pcCard(`Week ${sel + 1} · ${dShort(W[0].d)} – ${dShort(W[W.length - 1].d)}${sel === P.cw ? ' · this week' : ''}`, (B.length ? pcRows(B.map(b => ({t: b.title, tag: pcTag(...BST[b.st])}))) : pcEmpty('cal', 'No articles planned this week.'))
+    ${pcCard(`Week ${sel + 1} · ${dShort(W[0].d)} – ${dShort(W[W.length - 1].d)}${sel === P.cw ? ' · this week' : ''}`, (B.length ? pcRows(B.slice(0, S.ui.clWkN || 10).map(b => ({t: b.title, tag: pcTag(...BST[b.st])}))) + more(B.length, S.ui.clWkN || 10, 'clWkN') : pcEmpty('cal', 'No articles planned this week.'))
       + (T.length ? `<div class="pc-subline">${I('wrench')}<span>${plural(T.length, 'growth task')} this week</span>${pcProg(tD, T.length, 'green', 'Growth tasks done this week')}</div>` : ''),
       {meta: `<div class="pc-step">${sel > 0 ? `<button class="pc-ic-btn" data-a="clWeek" data-x="${sel - 1}" aria-label="Previous week">‹</button>` : ''}${sel < P.weeks.length - 1 ? `<button class="pc-ic-btn" data-a="clWeek" data-x="${sel + 1}" aria-label="Next week">›</button>` : ''}</div>`})}`;
   }
@@ -296,7 +299,7 @@
       pcCard('Your pages AI quotes', V.pages.length ? pcBars(V.pages, 'blue') : pcEmpty('file', 'No page of yours is quoted yet.')),
       pcCard('Named instead of you', V.rivals.length ? pcBars(V.rivals, 'grey') : pcEmpty('check', 'No other business is named in your place.')))}
     ${pcCard('Questions we track', `${pcTabs('clAiF', [['all', 'All', V.qs.length], ['named', 'Named', namedQ], ['not', 'Not named yet', V.qs.length - namedQ]])}
-      ${qs.length ? `<div class="pc-table" role="table" style="--cols:${E.length}"><div class="pc-tr th" role="row"><span role="columnheader">Question</span>${E.map(e => `<span role="columnheader">${esc(engName(e))}</span>`).join('')}</div>${qs.map(x => `<div class="pc-tr" role="row"><span role="cell">${esc(x.q)}</span>${E.map(e => `<span role="cell">${cell(x.rows.find(r => r.prov === e))}</span>`).join('')}</div>`).join('')}</div>` : pcEmpty('check', 'No questions in this view.')}
+      ${qs.length ? `<div class="pc-table" role="table" style="--cols:${E.length}"><div class="pc-tr th" role="row"><span role="columnheader">Question</span>${E.map(e => `<span role="columnheader">${esc(engName(e))}</span>`).join('')}</div>${qs.slice(0, S.ui.clAiN || 12).map(x => `<div class="pc-tr" role="row"><span role="cell">${esc(x.q)}</span>${E.map(e => `<span role="cell">${cell(x.rows.find(r => r.prov === e))}</span>`).join('')}</div>`).join('')}</div>${more(qs.length, S.ui.clAiN || 12, 'clAiN')}` : pcEmpty('check', 'No questions in this view.')}
       <ul class="pc-legend inline"><li><span class="pc-res t-green">#1</span><span>Named, at that position</span></li><li><span class="pc-res t-blue">Quoted</span><span>Your page quoted</span></li><li><span class="pc-res t-grey">Other</span><span>Another business named</span></li></ul>`)}`;
   }
 
@@ -305,7 +308,7 @@
     const kwTable = list => `<div class="pc-table kw" role="table"><div class="pc-tr th" role="row"><span role="columnheader">Keyword</span><span role="columnheader">Position</span><span role="columnheader">Searches / month</span><span role="columnheader">Page</span></div>${list.map(k => `<div class="pc-tr" role="row"><span role="cell"><b>${esc(k.kw)}</b></span><span role="cell">${posTag(k.pos)}</span><span role="cell">${k.vol ? fmt(k.vol) : '—'}</span><span role="cell" class="mono">${esc(k.url || '—')}</span></div>`).join('')}</div>`;
     if(!R) return `${pcHead('Search', 'How people find you on Google: visitors, keyword positions and your best pages.')}
       ${pcCard('Visitors and rankings', pcEmpty('chart', 'Your visitors and Google positions appear here once Search Console is connected.', connectBtn()))}
-      ${K.length ? pcCard(`Keywords we’re growing`, kwTable(K), {meta: `<span class="pc-meta">${plural(K.length, 'keyword')}</span>`}) : ''}`;
+      ${K.length ? pcCard(`Keywords we’re growing`, pcRows(K.map(k => ({lead: posTag(k.pos), t: k.kw, s: k.pos ? 'Google position ' + k.pos : 'Positions appear once Google data is connected'}))), {meta: `<span class="pc-meta">${plural(K.length, 'keyword')}</span>`}) : ''}`;
     const n = R.labels.length, dist = R.dist, top3 = dist.top3[n - 1], almost = R.list.filter(k => k.pos > 10 && k.pos <= 20).length;
     const months = R.labels.slice(-12), stack = months.map((m, j) => { const i = n - months.length + j; return {m, a: dist.top3[i] || 0, b: dist.p4_10[i] || 0, c: dist.p11_20[i] || 0}; });
     const smax = Math.max(1, ...stack.map(s => s.a + s.b + s.c)), pages = S.pages.filter(p => p.gsc?.clk).sort((a, b) => b.gsc.clk - a.gsc.clk).slice(0, 8);
@@ -382,25 +385,25 @@
     const is = (i, k) => k === 'done' ? i.flowState === 'done' : k === 'you' ? needsClient(i) : k === 'doing' ? i.flowState !== 'done' && !needsClient(i) : true;
     const cnt = k => items.filter(i => is(i, k)).length, list = items.filter(i => is(i, f)).sort((a, b) => (a.flowState === 'done') - (b.flowState === 'done') || String(a.due || '9').localeCompare(String(b.due || '9')));
     const areas = {}; items.forEach(i => { const a = areaOf(i); areas[a] = areas[a] || {t: 0, d: 0}; areas[a].t++; if(i.flowState === 'done') areas[a].d++; });
-    const planned = items.filter(i => clPhase(i)[0] === 'Planned').length;
+    const ph = k => items.filter(i => clPhase(i)[0] === k).length, moving = ph('In progress') + ph('In review');
     return `${pcHead('Work', 'Everything we are doing on your website, and where each piece stands.')}
     ${pcStats([
       pcStat({tone: 'green', icon: 'check', label: 'Delivered<br>and verified', value: fmt(cnt('done')), sup: `/${fmt(items.length)}`, note: `${pct(cnt('done'), items.length)}% of planned work`, extra: pcProg(cnt('done'), items.length, 'green', 'Work delivered')}),
-      pcStat({tone: 'blue', icon: 'loader', label: 'In<br>progress', value: fmt(cnt('doing') - planned), note: 'being worked on now'}),
+      pcStat({tone: 'blue', icon: 'loader', label: 'In<br>progress', value: fmt(moving), note: ph('Planned') ? `${fmt(ph('Planned'))} more planned next` : 'being worked on now'}),
+      pcStat({tone: 'ink', icon: 'send', label: 'Going<br>live', value: fmt(ph('Going live')), note: 'approved, being published'}),
       pcStat({tone: 'pink', icon: 'flag', label: 'Needs<br>your OK', value: fmt(cnt('you')), note: cnt('you') ? 'waiting for your approval' : 'nothing waiting', view: cnt('you') ? 'cl_approvals' : '', pill: 'Review'}),
-      pcStat({tone: 'grey', icon: 'cal', label: 'Planned<br>next', value: fmt(planned), note: 'not started yet'}),
     ])}
     ${pcGrid('g-1-1',
       pcCard('Pipeline', items.length ? workSplit(items) : pcEmpty('clipboard', 'Work appears here once it is planned.')),
-      pcCard('By area', Object.keys(areas).length ? pcBars(Object.entries(areas).sort((a, b) => b[1].t - a[1].t).map(([l, v]) => ({l, v: v.d, open: v.t - v.d, txt: `${v.d}/${v.t}`, t: 'green'}))) + '<ul class="pc-legend inline"><li><i class="t-green"></i><span>Done</span></li><li><i class="t-green h"></i><span>Open</span></li></ul>' : pcEmpty('clipboard', 'Work appears here once it is planned.')))}
-    ${pcCard('All work', `${pcTabs('clWorkF', [['all', 'All', items.length], ['doing', 'In progress', cnt('doing')], ['you', 'Needs you', cnt('you')], ['done', 'Done', cnt('done')]])}
+      pcCard('By area', Object.keys(areas).length ? pcBars(Object.entries(areas).sort((a, b) => b[1].t - a[1].t).map(([l, v]) => ({l, v: v.d, open: v.t - v.d, txt: `${v.d}/${v.t}`, t: 'green'}))) + '<ul class="pc-legend inline"><li><i class="t-green"></i><span>Done</span></li><li><i class="t-grey h"></i><span>Open</span></li></ul>' : pcEmpty('clipboard', 'Work appears here once it is planned.')))}
+    ${pcCard('All work', `${pcTabs('clWorkF', [['all', 'All', items.length], ['doing', 'Open', cnt('doing')], ['you', 'Needs you', cnt('you')], ['done', 'Done', cnt('done')]])}
       ${list.length ? pcRows(list.slice(0, N).map(workRow)) + more(list.length, N, 'clWorkN') : pcEmpty('check', 'Nothing in this view.')}`)}`;
   }
 
   function vApprovals(){
     const list = (S.items || []).filter(needsClient), log = (S.clientLog || []).slice(0, 8);
     const txt = v => v == null ? '' : typeof v === 'string' ? v : (v.text || v.value || JSON.stringify(v));
-    const item = i => `<section class="pc-card pc-approve" aria-labelledby="ap_${i.id}"><header><div><span class="pc-meta">${esc(areaOf(i))}${i.due ? ' · due ' + dShort(i.due) : ''}</span><h2 id="ap_${i.id}">${esc(i.title)}</h2>${i.url ? `<span class="mono pc-url">${esc(i.url)}</span>` : ''}</div>${pcTag('Needs your OK', 'pink')}</header>
+    const item = i => `<section class="pc-card pc-approve" aria-labelledby="ap_${i.id}"><header><div><span class="pc-meta">${esc(areaOf(i))}${i.due ? ' · due ' + dShort(i.due) : ''}</span><h2 id="ap_${i.id}">${esc(CL_TITLE[i.title] || i.title)}</h2>${i.url ? `<span class="mono pc-url">${esc(i.url)}</span>` : ''}</div>${pcTag('Needs your OK', 'pink')}</header>
       ${i.before || i.after ? `<div class="pc-ba"><div><span>Now</span><p>${esc(txt(i.before).slice(0, 900)) || '—'}</p></div><div class="after"><span>Proposed</span><p>${esc(txt(i.after).slice(0, 900)) || '—'}</p></div></div>` : ''}
       <label class="pc-field"><span>Note for our team <em>(needed if you ask for changes)</em></span><textarea id="cln_${i.id}" rows="2" placeholder="Anything we should know"></textarea></label>
       <div class="pc-actions"><button class="pc-btn pri" data-a="clApprove" data-id="${i.id}">${I('check')}Approve</button><button class="pc-btn" data-a="clApprove" data-id="${i.id}" data-k="no">Ask for changes</button></div></section>`;
@@ -416,7 +419,10 @@
     const almost = D.R ? D.R.list.filter(k => k.pos > 10 && k.pos <= 20).length : 0; if(almost) out.push(`${plural(almost, 'keyword')} sit just off page 1, in positions 11–20.`);
     if(V) out.push(`Your AI visibility score is ${V.score}/100 (${V.band[1]}). AI assistants named you in ${fmt(V.named)} of ${plural(V.rows.length, 'answer')}.`);
     if(D.done.length) out.push(`${plural(D.done.length, 'piece')} of work ${D.done.length === 1 ? 'is' : 'are'} live and verified on your site.`);
-    if(fixed) out.push(`${plural(fixed, 'site issue')} fixed.`);
+    const open = (S.issues || []).filter(i => ISS_OPEN.includes(i.status)).length;
+    if(D.health != null) out.push(`Site health is ${D.health}/100 (${ovHealth(D.health)[0].toLowerCase()}), with ${plural(open, 'issue')} open${fixed ? ` and ${fmt(fixed)} fixed` : ''}.`);
+    if(V?.pages.length) out.push(`AI assistants quote ${plural(V.pages.length, 'page')} of your site, most often ${V.pages[0].l}.`);
+    const moving = D.items.length - D.done.length; if(moving) out.push(`${plural(moving, 'piece')} of work ${moving === 1 ? 'is' : 'are'} under way.`);
     if(P){ const pub = P.blogs.filter(b => b.st === 'pub').length; out.push(`${fmt(pub)} of ${plural(P.blogs.length, 'planned article')} published so far.`); }
     return out;
   }
@@ -807,9 +813,9 @@
     clFactAdd: () => { profFlush(); const id = 'mem-' + Date.now().toString(36); (S.ui.clDraftFacts = S.ui.clDraftFacts || []).push(id);
       requestAnimationFrame(() => document.querySelector(`[data-clf="${id}"]`)?.focus()); },
     clFactDel: d => { profFlush(); S.memory = (S.memory || []).filter(m => m.id !== d.id); toast('Fact removed'); },
-    clUi: d => { S.ui[d.k] = d.x; },
+    clUi: d => { S.ui[d.k] = d.x; S.ui.clAiN = S.ui.clIssN = S.ui.clWorkN = 0; },
     clMore: d => { S.ui[d.k] = 1e4; },
-    clWeek: d => { S.ui.clWeek = +d.x; },
+    clWeek: d => { S.ui.clWeek = +d.x; S.ui.clWkN = 0; },
     clRetry: () => { clReload('keys'); clReload('google'); },
     clApprove: async (d, el) => {
       const it = (S.items || []).find(i => i.id === d.id); if(!it || !needsClient(it)) return;
@@ -819,8 +825,10 @@
       let cl = S.team.find(m => m.perm === 'client');
       if(!cl){ cl = {id: 'CL' + (++S.seq), name: S.project.name + ' (client)', role: 'Client', type: 'human', perm: 'client', active: true, team: 'Client'}; S.team.push(cl); }
       const prev = S.actor; S.actor = cl.id;
-      try{ await stageAction(it, d.k === 'no' ? 'reject' : 'approve', {note: note || 'Approved by client'}); } finally { S.actor = prev; }
-      (S.clientLog = S.clientLog || []).unshift({id: it.id, title: it.title, k: d.k === 'no' ? 'no' : 'ok', note, at: new Date().toISOString()}); S.clientLog.length = Math.min(S.clientLog.length, 50);
+      const n = (it.hist || []).length;
+      try{ await stageAction(it, d.k === 'no' ? 'reject' : 'approve', {note: note || 'Approved by client', __bw: true}); } finally { S.actor = prev; }
+      if((it.hist || []).length === n) return; // refused: stageAction already said why
+      (S.clientLog = S.clientLog || []).unshift({id: it.id, title: CL_TITLE[it.title] || it.title, k: d.k === 'no' ? 'no' : 'ok', note, at: new Date().toISOString()}); S.clientLog.length = Math.min(S.clientLog.length, 50);
       toast(d.k === 'no' ? 'Thanks — we’ll make the changes and send it back' : 'Approved — we’ll publish it and confirm when it’s live');
     },
   });
