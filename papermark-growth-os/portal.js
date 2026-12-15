@@ -26,18 +26,18 @@
     tasks: ['tasks', 'approvals'], perf: ['perf', 'traffic', 'competitors'], onpage: ['onpage', 'pages', 'schema'],
     backlinks: ['backlinks', 'rklinks', 'linkintel'], social: ['social'], master: ['master', 'reports', 'vroi'],
   };
-  const CL_SUB = {mfNav: ['review', 'keywords'], aivTab: ['overview', 'prompts', 'answers', 'sources', 'readiness', 'history']};
+  const CL_SUB = {mfNav: ['review', 'keywords', 'tools'], aivTab: ['overview', 'prompts', 'answers', 'sources', 'readiness', 'history']};
   const CL_ACT = new Set(['go', 'menu', 'mergeTab', 'mfNav', 'aivTab', 'ui', 'projPick', 'gqMode', 'gqNavCompact', 'gqNavSec',
     'apDay', 'apMode', 'apMon', 'gqAudJump', 'isFilter', 'isFilterComp', 'isFilterView',
     'mrPdf', 'mrDocx', 'mrXlsx', 'rbPrint', 'rbPage', 'rbCsv', 'exportXlsx', 'kwiXlsx', 'tlDocx', 'insCopy', 'insDocx', 'obDocx',
     'obNext', 'obPrev', 'obIcpAdd', 'obListRemove', 'obMapAdd', 'obMapDel', 'memAdd', 'memDel',
-    'clGoogle', 'clGoogleOff', 'clTool', 'clKeySave', 'clKeyOff', 'clApprove', 'clPrint']);
+    'clGoogle', 'clGoogleOff', 'clTool', 'clKeySave', 'clKeyOff', 'clApprove', 'clPrint', 'blOpen', 'blReload']);
   const CL_UI_NO = new Set(['newproj', 'builder', 'obReplace', 'voiceOverwrite', 'settings', 'plan']); // ui toggles that open team tools
   const CL_CH = new Set(['proj2', 'obF', 'obIcp', 'obGoals', 'obMap', 'scT', 'mem', 'ui', 'rbRange', 'apMode']);
   const CL_CH_NO = new Set(['llm', 'backend', 'on']); // fields: AI model, backend URL, "use in AI"
   const clAllowed = d => {
     const a = d.a; if(!CL_ACT.has(a)) return false;
-    if(a === 'go') return CL_VIEWS.has(d.x);
+    if(a === 'go') return CL_VIEWS.has(d.x) || Object.values(CL_TABS).some(t => t.includes(d.x)); // merged tabs: merge.js opens the host page on that tab
     if(a === 'mergeTab') return (CL_TABS[d.x] || []).includes(d.id);
     if(CL_SUB[a]) return CL_SUB[a].includes(d.x);
     if(a === 'ui') return !CL_UI_NO.has(d.k) && !CL_UI_NO.has(d.x);
@@ -358,8 +358,9 @@
       S.ui.clientView = false; S.ui.openItem = null; S.ui.notifOpen = false;
       if(landing){ S.view = landing; landing = ''; } else if(!CL_VIEWS.has(S.view)) S.view = 'home';
       const mt = S.ui.mtab = S.ui.mtab || {}; Object.entries(CL_TABS).forEach(([h, tabs]) => { if(!tabs.includes(mt[h])) mt[h] = tabs[0]; });
-      if(typeof MF_BY !== 'undefined' && MF_BY[S.view]){ const ft = S.ui.mftab = S.ui.mftab || {}, fm = S.ui.mfm = S.ui.mfm || {};
-        if(!(ft[S.view] === 'review' || (ft[S.view] === 'manage' && CL_SUB.mfNav.includes(fm[S.view])))) ft[S.view] = 'review'; }
+      if(typeof MF_BY !== 'undefined' && MF_BY[S.view] && S.view !== 'aivis'){ const ft = S.ui.mftab = S.ui.mftab || {}, fm = S.ui.mfm = S.ui.mfm || {};
+        if(!(ft[S.view] === 'review' || (ft[S.view] === 'manage' && CL_SUB.mfNav.includes(fm[S.view]) && !(fm[S.view] === 'keywords' && MF_NO_KW.has(S.view))))) ft[S.view] = 'review'; }
+      if(S.view === 'aivis'){ (S.ui.mftab = S.ui.mftab || {}).aivis = 'manage'; }
       if(S.view === 'aivis' && !CL_SUB.aivTab.includes(S.ui.aivTab || 'overview')) S.ui.aivTab = 'overview';
       S.ui.aivWorkflow = false;
     } else if(CV_IDS.has(S.view)) S.view = 'home';
@@ -398,17 +399,56 @@
   // ---------------------------------------------------------------- client view: strip what shows how we work
   // Blocks of team pages that explain or drive the work rather than show results. Selectors first, then text matches
   // (for blocks with no hook of their own): the closest card around the matching heading is removed.
-  const CL_HIDE = ['.fab', '#gqaibar', '.vos-fab', '.panel-chat', '.mchat', '.tb-options', '[data-a="notif"]'];
-  const CL_HIDE_TEXT = [];
+  // How the agency works (agents, models, autopilot, setup gates, cost meters) — never shown to clients.
+  const CL_HIDE = ['.fab', '#gqaibar', '.vos-fab', '.panel-chat', '.mchat', '.tb-options', '[data-a="notif"]',
+    '.ap-hd-st', '.ovx-gate', '.aph-set', 'details.aplg', '.ov-next', '.ov-feat-cta', '.aq-budget',
+    '.ob-fill', '.cmd', '.mf-flow', '.flow', '.fast-strip', '.setup-help', '.aph-bar', '.pill.ai', '[data-sec="score"]'];
+  const CL_HIDE_TEXT = [ // [selector, text, closest block to remove]
+    ['.nav-footer .navsec', /^\s*Demo\s*$/],
+    ['summary', /How it.s tracked|Client config|Add API keys|^\s*RUN-\d/, 'details'],
+    ['details > div', /Screaming Frog|backend status checker/, 'details'],
+    ['.ov-sec-h h2', /Tools & details/, '.ov-sec'],
+    ['.ov-panel-h h2', /My queue/, '.ov-panel'],
+    ['.pill, span.faint', /backend/i],
+    ['.note, p.faint', /^\s*(Launch will|Rules:|Drag a card)|Run the module/],
+    ['.aph-kn', /Runs daily/],
+    ['b', /Page-wise workflow|Upcoming follow-ups|^\s*Create a blog\s*$/, '.card'],
+    ['h2', /^\s*New content piece\s*$/, '.card'],
+    ['h3', /^\s*What the AI sees\s*$/, '.card'],
+    ['.hd span.faint', /^\s*Flow:/],
+    ['tr > th', /^\s*Weight\s*$/, 'tr'],
+    ['option', /Agent\s*$/],
+  ];
+  // client-facing names for setup steps that are named after how we work
+  const CL_RENAME = [[/Voice & prompts/g, 'Brand voice'], [/New \/ AI diagnosis/, 'New'], [/^Last replan$/, 'Last updated'],
+    [/Every AI chat, blog draft, plan and audit reads these\. Add your own fields, or switch one off to leave it out\./, 'Add your own fields any time.'],
+    [/What the AI should know or follow/, 'What we should know or follow'],
+    [/Choose how tracking runs and connect your data sources when ready\./, 'Connect your data sources any time from Connections in the sidebar.'],
+    [/Research → keywords → brief → writer \(human or AI\).*/, 'Your articles and pages, from brief to live.']];
+  // AI agents shown as owners on cards, rows and plans read as the agency team
+  const clAgent = t => { const x = t.replace(/^[\s·]+/, '').trim(); return typeof AGENTS !== 'undefined' && AGENTS.some(a => a[1] === x); };
   function clientScrub(){
     const root = document.getElementById('root'); if(!root) return;
-    root.querySelectorAll('[data-a]').forEach(el => { if(!clAllowed(el.dataset)) el.remove(); });
+    // a blocked control goes; a blocked card or row stays as read-only content
+    root.querySelectorAll('[data-a]').forEach(el => { if(clAllowed(el.dataset)) return;
+      const row = el.dataset.a === 'open' && !el.matches('.btn'); // a task row/card: keep it, without the click
+      if(!row && el.matches('button,a,input,select,summary,.btn,.chip,[role=button]')) el.remove();
+      else { el.removeAttribute('data-a'); el.removeAttribute('draggable'); el.style.cursor = 'default'; } });
+    root.querySelectorAll('[draggable]').forEach(el => el.removeAttribute('draggable'));
     root.querySelectorAll('[data-ch],[data-in]').forEach(el => { if(!clChAllowed(el.dataset)) (el.closest('label.f,label') || el).remove(); });
     CL_HIDE.forEach(sel => root.querySelectorAll(sel).forEach(el => el.remove()));
     CL_HIDE_TEXT.forEach(([sel, re, up]) => root.querySelectorAll(sel).forEach(el => { if(re.test(el.textContent)) (up ? el.closest(up) || el : el).remove(); }));
+    root.querySelectorAll('.av[title]').forEach(av => { if(clAgent(av.title)){ av.title = 'Agency team'; av.textContent = 'AT'; av.classList.remove('ai'); } });
+    const tw = document.createTreeWalker(root, NodeFilter.SHOW_TEXT); let n;
+    while((n = tw.nextNode())){ if(n.parentElement.matches('span,td') && clAgent(n.nodeValue)) n.nodeValue = n.nodeValue.replace(/[^\s·].*$/, 'Agency team'); }
+    tw.currentNode = root;
+    root.querySelectorAll('[title],[placeholder],[data-tip]').forEach(el => ['title', 'placeholder', 'data-tip'].forEach(k => { const o = el.getAttribute(k); if(o == null) return;
+      const v = CL_RENAME.reduce((t, [re, to]) => t.replace(re, to), o); if(v !== o) el.setAttribute(k, v); }));
+    while((n = tw.nextNode())) CL_RENAME.forEach(([re, to]) => { const v = n.nodeValue.replace(re, to); if(v !== n.nodeValue) n.nodeValue = v; });
   }
   // a control the scrub missed still does nothing for a client
   document.addEventListener('click', e => { if(!isClient()) return; const el = e.target.closest('[data-a]'); if(el && !clAllowed(el.dataset)){ e.stopImmediatePropagation(); e.preventDefault(); } }, true);
+  ['dragstart', 'drop'].forEach(t => document.addEventListener(t, e => { if(isClient()){ e.stopImmediatePropagation(); e.preventDefault(); } }, true));
   document.addEventListener('change', e => { if(!isClient()) return; const el = e.target.closest('[data-ch],[data-in]'); if(el && !clChAllowed(el.dataset)) e.stopImmediatePropagation(); }, true);
   Object.assign(ACT, {
     gqMode: d => setMode(d.x),

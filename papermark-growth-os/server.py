@@ -161,30 +161,88 @@ def _dupes(root):
     return out
 
 @app.post("/api/state")
-async def state_put(req: Request, base: int | None = None):
-    """base = the savedAt this copy was edited from (the server's, from the last read or save). Any other version means
-    someone saved in between, so the save is refused (409) instead of silently undoing their work. The server sets savedAt."""
+async def state_put(req: Request):
+    """Saves one tab's changes, project by project (see _merge). The server sets savedAt and each project's rev."""
     raw = await req.body()
     if len(raw) > STATE_MAX:
         raise HTTPException(413, "Workspace is larger than 50 MB")
     root = json.loads(raw)
     if not isinstance(root, dict) or not isinstance(root.get("agencies"), list):
         raise HTTPException(422, "Not a workspace")
-    return await run_in_threadpool(_state_write, root, base, accounts.current(req))
+    return await run_in_threadpool(_state_write, root, accounts.current(req))
 
 _state_lock = threading.Lock()  # ponytail: one process (the scheduler already needs that); a second needs a DB row lock here
+_STATE_SKIP = ("agencies", "cur", "savedAt", "metaRev", "changes")
 
-def _state_write(root, base, user):
-    with _state_lock:  # the version check and the write are one step, so two tabs can't both pass the check
+def _meta(root):
+    """The company-level part of a workspace: everything but the projects, savedAt and this browser's place (cur)."""
+    return ({k: v for k, v in root.items() if k not in _STATE_SKIP},
+            [{k: v for k, v in a.items() if k != "projects"} for a in root.get("agencies") or []])
+
+def _merge(stored, posted, user, now):
+    """Apply one tab's changes to the stored workspace. posted["changes"] says what the tab changed since it last loaded or
+    saved: {"projects": ["AG::P", ...] changed or new, "deleted": {"AG::P": rev}, "meta": bool}; a page that doesn't say
+    counts as having changed everything. Each project carries rev, the savedAt of the save that last changed it: a change to
+    a project someone else changed since this tab loaded it is refused and reported, never written over their work. People
+    on different projects never clash, and the stale copies of projects a tab didn't touch are ignored.
+    Company-level fields (names, members, plans) are one unit with metaRev. Returns (root, revs of accepted, conflicts)."""
+    pk = lambda a, p: f"{a.get('id')}::{p.get('id')}"  # noqa: E731
+    sent = {pk(a, p): (a.get("id"), p) for a in posted["agencies"] for p in a.get("projects") or []}
+    ch = posted.get("changes") if isinstance(posted.get("changes"), dict) else {"projects": list(sent), "meta": True}
+    changed, deleted, meta = [k for k in ch.get("projects") or [] if k in sent], dict(ch.get("deleted") or {}), bool(ch.get("meta"))
+    if user["role"] == "client":  # only their own projects, never company settings or deletions
+        changed, deleted, meta = [k for k in changed if k in set(user["projects"])], {}, False
+    if not stored:
+        if user["role"] == "client":
+            raise HTTPException(403, "Nothing to save into yet")
+        stored, changed, meta = {"agencies": []}, list(sent), True
+    conflicts, revs = [], {}
+    if meta and _meta(posted) != _meta(stored):
+        if posted.get("metaRev", 0) != stored.get("metaRev", 0):
+            conflicts.append("company settings")
+        else:
+            have = {a.get("id"): a.get("projects") or [] for a in stored["agencies"]}
+            stored = {**_meta(posted)[0], "metaRev": now, "agencies": [
+                {**a, "projects": have.get(a.get("id"), [])} for a in _meta(posted)[1]]}
+    ags = {a.get("id"): a for a in stored["agencies"]}
+    for k in changed:
+        aid, p = sent[k]
+        if aid not in ags:  # its company was removed, or this tab's new company was refused above
+            conflicts.append(k)
+            continue
+        ps = ags[aid].setdefault("projects", [])
+        i = next((i for i, x in enumerate(ps) if pk(ags[aid], x) == k), None)
+        if i is None:
+            ps.append({**p, "rev": now})
+        elif {**p, "rev": 0} == {**ps[i], "rev": 0}:
+            revs[k] = ps[i].get("rev", 0)
+            continue
+        elif p.get("rev", 0) == ps[i].get("rev", 0):
+            ps[i] = {**p, "rev": now}
+        else:
+            conflicts.append(k)
+            continue
+        revs[k] = now
+    for k, rev in deleted.items():
+        a = ags.get(k.partition("::")[0]) or {}
+        ps = a.get("projects") or []
+        i = next((i for i, x in enumerate(ps) if pk(a, x) == k), None)
+        if i is not None and ps[i].get("rev", 0) == rev:
+            ps.pop(i)
+        elif i is not None:
+            conflicts.append(k)  # changed by someone else since this tab saw it: kept
+    cur = stored.get("cur") if user["role"] == "client" else posted.get("cur", stored.get("cur"))
+    return {**stored, "cur": cur, "savedAt": now}, revs, conflicts
+
+def _state_write(posted, user):
+    with _state_lock:  # read, merge and write are one step, so two tabs can't both change the same project version
         current = state_get()
-        stored = current.get("savedAt") or 0
-        if base != stored:
-            raise HTTPException(409, "This workspace was changed in another tab or by someone else. Reload the page to get the latest copy.")
-        if user["role"] == "client":  # only their own projects change
-            root = accounts.merge_root(current.get("root"), root, user)
-        if new := _dupes(root) - _dupes(current.get("root")):  # ones already stored don't block saving everything else
+        stored, at = current.get("root"), current.get("savedAt") or 0
+        old_dupes = _dupes(stored)
+        now = max(int(time.time() * 1000), at + 1)
+        root, revs, conflicts = _merge(stored, posted, user, now)
+        if new := _dupes(root) - old_dupes:  # ones already stored don't block saving everything else
             raise HTTPException(422, f"Two companies or projects share an id ({', '.join(sorted(new))}). Reload the page and create it again.")
-        root["savedAt"] = max(int(time.time() * 1000), stored + 1)
         raw = json.dumps(root).encode()
         if db.enabled():
             db.save("root", root)
@@ -195,7 +253,7 @@ def _state_write(root, base, user):
             tmp = STATE_FILE.with_suffix(".tmp")
             tmp.write_bytes(raw)
             tmp.replace(STATE_FILE)
-        return {"ok": True, "savedAt": root["savedAt"], "bytes": len(raw)}
+        return {"ok": True, "savedAt": now, "metaRev": root.get("metaRev", 0), "revs": revs, "conflicts": conflicts, "bytes": len(raw)}
 
 @app.get("/api/ai-context")
 def ai_context(req: Request):

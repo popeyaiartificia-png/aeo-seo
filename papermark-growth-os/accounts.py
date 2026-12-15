@@ -131,19 +131,6 @@ def scope_root(root: dict | None, user: dict) -> dict | None:
     return {**root, "agencies": ags, "cur": {"a": first["id"], "p": first["projects"][0]["id"]} if first else None}
 
 
-def merge_root(full: dict | None, posted: dict, user: dict) -> dict:
-    """A client's save may only change their own projects; everything else stays as stored."""
-    if user["role"] != "client":
-        return posted
-    if not full:
-        raise HTTPException(403, "Nothing to save into yet")
-    mine = set(user["projects"])
-    sent = {f"{a['id']}::{p['id']}": p for a in posted.get("agencies") or [] for p in a.get("projects") or []}
-    for a in full.get("agencies") or []:
-        a["projects"] = [sent.get(k, p) if (k := f"{a['id']}::{p['id']}") in mine else p for p in a.get("projects") or []]
-    return full  # savedAt: the server sets it
-
-
 # ---------------------------------------------------------------- invites
 def send_invite(k: dict, to: str, name: str, link: str, inviter: str) -> bool:
     if not k.get("SMTP_HOST"):

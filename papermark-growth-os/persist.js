@@ -5,23 +5,25 @@
 // saved in between, the server refuses (409) instead of this tab silently undoing their work.
 (function(){
   const be = () => (typeof gqBackend === 'function' && gqBackend() || (/^https?:$/.test(location.protocol) ? location.origin : '')).replace(/\/+$/, '');
-  const realProjects = r => (r?.agencies || []).reduce((n, a) => n + (a.projects || []).filter(p => !p.placeholder).length, 0);
   const BASE = 'gq_state_base', DIRTY = 'gq_state_dirty'; // the server version this browser's copy came from; it has unsaved edits
   const ls = (k, v) => { try{ v === undefined ? localStorage.removeItem(k) : localStorage.setItem(k, v); }catch(_){} };
   let timer = null, warned = false, ready = false, busy = false, again = false, edits = 0;
-  let base = +(localStorage.getItem(BASE) || 0);
+  let base = +(localStorage.getItem(BASE) || 0), sent = ''; // sent: the workspace as the server has it (minus savedAt)
+  const snap = () => { if(S) curProjectRec().state = S; return JSON.stringify({...ROOT, savedAt: 0}); };
 
   async function push(){
+    clearTimeout(timer); timer = null; // a push with nothing new would still move the version and make other tabs stale
     if(!be() || !ROOT) return;
     if(busy){ again = true; return; } // one save at a time: a second one would still carry the old version
     busy = true;
     const n = edits;
     try{
-      if(S) curProjectRec().state = S;
-      const r = await fetch(be() + '/api/state?base=' + base, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(ROOT)});
+      const now = snap();
+      if(now === sent){ if(edits === n) ls(DIRTY); return; } // nothing changed: saving would only make other tabs stale
+      const r = await fetch(be() + '/api/state?base=' + base, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: now});
       if(r.status === 409){ if(!warned){ warned = true; toast('Someone saved this workspace after you opened it. Reload the page to get the latest copy; changes made here since then are not saved.'); } return; }
       if(!r.ok) throw new Error(r.status === 422 ? (await r.json()).detail : 'HTTP ' + r.status);
-      base = ROOT.savedAt = (await r.json()).savedAt; ls(BASE, base);
+      base = ROOT.savedAt = (await r.json()).savedAt; ls(BASE, base); sent = now;
       if(edits === n) ls(DIRTY); // edits made while this save was in flight still need theirs
       window.__serverSaved = Date.now(); warned = false;
     }catch(e){
@@ -46,9 +48,9 @@
       const res = await fetch(be() + '/api/state');
       if(!res.ok) throw new Error('HTTP ' + res.status);
       const j = await res.json();
-      const server = j.root, local = ROOT, dirty = localStorage.getItem(DIRTY) && realProjects(local);
+      const server = j.root, local = ROOT, dirty = !!localStorage.getItem(DIRTY);
       const mine = dirty && j.role !== 'client' && base === (j.savedAt || 0); // a client never pushes a cached copy
-      const useServer = realProjects(server) > 0 && !mine;
+      const useServer = !!(server?.agencies || []).some(a => a.projects?.length) && !mine; // an empty server takes this browser's copy
       if(useServer && dirty){ // edited on an older version: someone saved since. Keep this browser's copy, don't overwrite theirs.
         ls('gq_state_conflict', JSON.stringify(local));
         toast('Someone saved this workspace after your last changes here. Theirs is loaded; your unsaved copy is kept in this browser as a backup.');
@@ -62,6 +64,7 @@
         S.view = 'home';
         try{ localStorage.setItem(ROOT_KEY, JSON.stringify(ROOT)); }catch(_){}
         render();
+        sent = snap();
       }
       ready = true;
       if(!useServer) push(); // first run on this server, or this browser's unsaved edits: upload them
