@@ -34,6 +34,10 @@ CLIENT_PATHS = {"/api/state", "/api/me"}
 CLIENT_OAUTH = "/api/google/callback"  # Google's redirect: the project was checked at /api/google/connect and rides in its nonce
 # Client portal → Connections and Content: these act on one project, which must be one of the client's own.
 CLIENT_PROJECT_PATHS = {"/api/keys", "/api/keys/status", "/api/keys/test", "/api/google/connect", "/api/google/status", "/api/google/disconnect"}
+# The tools a client connects in the portal (portal.js CL_TOOLS): the only keys a client may set, and the only key tests
+CLIENT_TOOLS = {"semrush": ("SEMRUSH_KEY",), "ahrefs": ("AHREFS_KEY",), "moz": ("MOZ_ACCESS_ID", "MOZ_SECRET"),
+                "bing": ("BING_API_KEY",), "wordpress": ("WP_URL", "WP_USER", "WP_APP_PASSWORD")}
+CLIENT_KEYS = {k for ks in CLIENT_TOOLS.values() for k in ks}
 CLIENT_READ = re.compile(r"^/api/blogs(/[^/]+/posts)?$")  # GET only: published posts in the client's Content page
 _cache: dict = {"at": 0.0, "doc": None}
 

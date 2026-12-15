@@ -1,6 +1,7 @@
 """Run: .venv\\Scripts\\python -m pytest test_accounts.py -q   (no email is sent)"""
 import json
 
+import httpx
 from fastapi.testclient import TestClient
 
 import accounts
@@ -57,6 +58,24 @@ def test_accounts(tmp_path, monkeypatch):
     assert c.get("/api/blogs", auth=ana, headers=mine).status_code != 403
     assert c.post("/api/blogs", auth=ana, headers=mine, json={"name": "x"}).status_code == 403  # read only
     assert c.get("/api/positions", auth=ana, headers=mine).status_code == 403  # every other API stays closed
+
+    # key tests use only the client's own project keys, and the agency's WordPress login can't be sent to a new address
+    sent = []
+    monkeypatch.setattr(server.httpx, "get", lambda url, **kw: sent.append((url, kw.get("auth"))) or httpx.Response(
+        200, json={"name": "wp"}, request=httpx.Request("GET", url)))
+    c.post("/api/keys", auth=owner, headers=mine, json={"level": "project", "keys": {
+        "WP_URL": "https://client.example", "WP_USER": "agency-admin", "WP_APP_PASSWORD": "agency-wp-secret"}})
+    assert c.post("/api/keys", auth=ana, headers=mine, json={"level": "project", "keys": {"WP_URL": "https://evil.example"}}).status_code == 422
+    assert c.post("/api/keys", auth=ana, headers=mine, json={"level": "project", "keys": {"LLM_DAILY_TOKENS": "0"}}).status_code == 403
+    assert c.post("/api/keys/test", auth=ana, headers=mine, json={"provider": "semrush"}).json()["ok"] is False  # agency's company key unused
+    assert c.post("/api/keys/test", auth=ana, headers=mine, json={"provider": "openai"}).json()["ok"] is False
+    assert sent == []
+    assert c.post("/api/keys/test", auth=ana, headers=mine, json={"provider": "wordpress"}).json()["ok"]
+    assert sent[-1][0].startswith("https://client.example/")
+    assert c.post("/api/keys", auth=ana, headers=mine, json={"level": "project", "keys": {
+        "WP_URL": "https://new.example", "WP_USER": "ana", "WP_APP_PASSWORD": "ana-secret"}}).status_code == 200
+    c.post("/api/keys/test", auth=ana, headers=mine, json={"provider": "wordpress"})
+    assert sent[-1] == ("https://new.example/wp-json/wp/v2/users/me", ("ana", "ana-secret"))
 
     # a client save changes only their project, even if they send changes to another one
     root["savedAt"] = 2

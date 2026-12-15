@@ -53,6 +53,10 @@ def keys_for(req: Request):
     s = store()
     return {**env_keys(), **s["company"].get(co, {}), **s["project"].get(pr, {})}
 
+def client_keys(req: Request):
+    """A client login's keys: only their project's own, never the company's or the server's."""
+    return store()["project"].get(ids(req)[1], {})
+
 def need(k, name):
     if not k.get(name):
         raise HTTPException(400, f"{name} is not set — add it in API keys")
@@ -90,6 +94,11 @@ async def keys_save(req: Request):
         keys = {ONBOARD_MAP[k]: v for k, v in (body.get("keys") or {}).items() if k in ONBOARD_MAP and v}
     if accounts.current(req)["role"] == "client":  # only the project in the (already checked) X-Project header
         level, pr = "project", ids(req)[1]
+        if bad := sorted(set(keys) - accounts.CLIENT_KEYS):
+            raise HTTPException(403, "Not available on a client login: " + ", ".join(bad))
+        # a new site address with the old login would send that login (maybe the agency's) to the new address
+        if keys.get("WP_URL") and str(keys["WP_URL"]).strip() != client_keys(req).get("WP_URL") and not (keys.get("WP_USER") and keys.get("WP_APP_PASSWORD")):
+            raise HTTPException(422, "Enter the username and application password again when you change the site address")
     owner = co if level == "company" else pr
     if not owner:
         raise HTTPException(400, "no company/project id")
@@ -159,7 +168,12 @@ def ai_context(req: Request):
 @app.post("/api/keys/test")
 async def keys_test(req: Request):
     prov = (await req.json()).get("provider", "")
-    k = keys_for(req)
+    if accounts.current(req)["role"] == "client":  # the client's own tools only: never the agency's or the server's keys
+        if prov not in accounts.CLIENT_TOOLS:
+            return {"ok": False, "error": f"no test for {prov}"}
+        k = {n: v for n, v in client_keys(req).items() if n in accounts.CLIENT_KEYS}
+    else:
+        k = keys_for(req)
     try:
         if prov == "semrush":
             r = httpx.get("https://www.semrush.com/users/countapiunits.html", params={"key": need(k, "SEMRUSH_KEY")}, timeout=20)
@@ -486,7 +500,7 @@ def google_callback(req: Request, state: str = "", code: str = "", error: str = 
 
 @app.get("/api/google/status")
 def google_status(req: Request):
-    k = store()["project"].get(ids(req)[1], {}) if accounts.current(req)["role"] == "client" else keys_for(req)  # not the agency's Google
+    k = client_keys(req) if accounts.current(req)["role"] == "client" else keys_for(req)  # not the agency's Google
     return {"setup": bool(env_keys().get("GOOGLE_CLIENT_ID")), "connected": bool(k.get("GOOGLE_REFRESH_TOKEN")),
             "service_account": bool(k.get("GSC_SERVICE_ACCOUNT")), "email": k.get("GOOGLE_EMAIL", ""),
             "gsc": k.get("GSC_SITE", ""), "ga4": k.get("GA4_PROPERTY", "")}
