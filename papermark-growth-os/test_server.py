@@ -93,6 +93,31 @@ def test_project_keys_are_per_company_and_ids_stay_unique(tmp_path, monkeypatch)
     assert c.post("/api/state?base=2", json=dup_co).status_code == 200
 
 
+def test_free_audit_lead_page_only_by_its_random_slug(tmp_path, monkeypatch):
+    """Audit C3: the public lead page takes leads only for a workspace's random slug; guesses never write or create anything."""
+    import sve_routes
+
+    monkeypatch.setattr(sve_routes, "STATE_FILE", tmp_path / "gov.json")
+    crawled = []
+    page = type("Page", (), {"status": 200, "body": b"<title>Home</title>", "url": "https://example.com/", "headers": {}, "charset": "utf-8"})
+    monkeypatch.setattr(sve_routes, "_fx", lambda: type("F", (), {"follow": lambda self, u, **kw: crawled.append(u) or page})())
+    c = TestClient(server.app)
+    form = {"name": "Lee", "email": "Lead@X.test", "website": "https://example.com", "consent": "yes"}
+    for guess in ("co1::p1", "p1", "brand-new"):
+        assert c.get(f"/free-audit/{guess}").status_code == 404
+        assert c.post(f"/free-audit/{guess}", data=form).status_code == 404
+    assert crawled == [] and not (tmp_path / "gov.json").exists()
+
+    slug = c.get("/api/sve/leads", headers=H).json()["free_audit_slug"]
+    assert len(slug) >= 16 and c.get("/api/sve/leads", headers=H).json()["free_audit_slug"] == slug  # minted once
+    assert c.get(f"/free-audit/{slug}").status_code == 200
+    assert c.post(f"/free-audit/{slug}", data=form).status_code == 200
+    assert [x["email"] for x in c.get("/api/sve/leads", headers=H).json()["leads"]] == ["lead@x.test"]
+    assert list(json.loads((tmp_path / "gov.json").read_text())["workspaces"]) == ["co1::p1"]
+    c.post("/api/sve/lead-policy", headers=H, json={"capture_enabled": False})  # capture off: the page is gone
+    assert c.post(f"/free-audit/{slug}", data=form).status_code == 404
+
+
 def test_search_console_connection(tmp_path, monkeypatch):
     monkeypatch.setattr(server, "KEYS_FILE", tmp_path / "keys.json")
     monkeypatch.setattr(server, "env_keys", lambda: {})
