@@ -204,14 +204,19 @@ def _merge(stored, posted, user, now):
             have = {a.get("id"): a.get("projects") or [] for a in stored["agencies"]}
             stored = {**_meta(posted)[0], "metaRev": now, "agencies": [
                 {**a, "projects": have.get(a.get("id"), [])} for a in _meta(posted)[1]]}
-    ags = {a.get("id"): a for a in stored["agencies"]}
+    where, first = {}, {}  # project key -> its company; company id -> the first company with it (ids may repeat in old data)
+    for a in stored["agencies"]:
+        first.setdefault(a.get("id"), a)
+        for x in a.get("projects") or []:
+            where.setdefault(pk(a, x), a)
     for k in changed:
         aid, p = sent[k]
-        if aid not in ags:  # its company was removed, or this tab's new company was refused above
+        a = where.get(k) or first.get(aid)
+        if a is None:  # its company was removed, or this tab's new company was refused above
             conflicts.append(k)
             continue
-        ps = ags[aid].setdefault("projects", [])
-        i = next((i for i, x in enumerate(ps) if pk(ags[aid], x) == k), None)
+        ps = a.setdefault("projects", [])
+        i = next((i for i, x in enumerate(ps) if pk(a, x) == k), None)
         if i is None:
             ps.append({**p, "rev": now})
         elif {**p, "rev": 0} == {**ps[i], "rev": 0}:
@@ -224,7 +229,7 @@ def _merge(stored, posted, user, now):
             continue
         revs[k] = now
     for k, rev in deleted.items():
-        a = ags.get(k.partition("::")[0]) or {}
+        a = where.get(k) or {}
         ps = a.get("projects") or []
         i = next((i for i, x in enumerate(ps) if pk(a, x) == k), None)
         if i is not None and ps[i].get("rev", 0) == rev:
