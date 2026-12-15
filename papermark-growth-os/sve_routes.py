@@ -1302,7 +1302,10 @@ def leads_list(req: Request):
     with _LOCK:
         state = _load_state()
         ws = _ws(state, _ws_key(req))
-        return {"policy": ws["lead_policy"], "leads": ws["leads"]}
+        if not ws.get("free_audit_slug"):  # the public lead page's address: random, so no one can guess a workspace's page
+            ws["free_audit_slug"] = secrets.token_urlsafe(12)
+            _save_state(state)
+        return {"policy": ws["lead_policy"], "leads": ws["leads"], "free_audit_slug": ws["free_audit_slug"]}
 
 
 @router.post("/api/sve/lead-policy")
@@ -1351,8 +1354,18 @@ def lead_suppress(req: Request, lid: str):
         return lead
 
 
+def _free_audit_target(state: dict, slug: str) -> str | None:
+    """The workspace a public lead page belongs to: only by the random slug it was given (never its internal key, which is
+    guessable), and only while it captures leads. Unknown slugs never create a workspace."""
+    return next((k for k, w in state["workspaces"].items()
+                 if slug and w.get("free_audit_slug") == slug and (w.get("lead_policy") or {}).get("capture_enabled", True)), None)
+
+
 @router.get("/free-audit/{ws_id}", response_class=HTMLResponse)
 def free_audit_page(ws_id: str):
+    with _LOCK:
+        if not _free_audit_target(_load_state(), ws_id):
+            raise HTTPException(404, "This audit page doesn't exist")
     return f"""<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Free Website SEO &amp; AI Visibility Audit</title></head>
 <body style="font-family:system-ui,sans-serif;background:#f2f3f7;margin:0;padding:32px 16px;color:#0e1330">
 <main style="max-width:520px;margin:0 auto;background:#fff;border:1px solid #e3e5ee;border-radius:14px;padding:28px">
@@ -1381,6 +1394,9 @@ def free_audit_submit(
     u = normalize_url(website)
     if not u:
         raise HTTPException(422, "Enter a valid http(s) website URL")
+    with _LOCK:  # before the crawl, so an unknown page costs nothing
+        if not _free_audit_target(_load_state(), ws_id):
+            raise HTTPException(404, "This audit page doesn't exist")
     r = _fx().follow(u, max_bytes=1_000_000)
     parsed = sve_parse.extract(r.body, r.url, r.headers, r.charset) if r.status == 200 else {}
     score = 100
@@ -1403,7 +1419,8 @@ def free_audit_submit(
     email_norm = email.strip().lower()
     with _LOCK:
         state = _load_state()
-        target_key = ws_id if "::" in ws_id else next((k_ for k_ in state["workspaces"] if k_.endswith("::" + ws_id)), f"default::{ws_id}")
+        if not (target_key := _free_audit_target(state, ws_id)):  # turned off or removed during the crawl
+            raise HTTPException(404, "This audit page doesn't exist")
         ws = _ws(state, target_key)
         existing = next((x for x in ws["leads"] if x.get("email") == email_norm and x.get("website") == r.url), None)
         if not existing:
