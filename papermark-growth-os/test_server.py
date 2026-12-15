@@ -273,7 +273,8 @@ def test_sve_parity_routes(tmp_path, monkeypatch):
     assert guard["passed"] is False and len(guard["prohibited_hits"]) == 1 and "-Founded in 2012." in guard["diff"]
 
     # 11. Free-audit lead capture & routing
-    fa = c.post("/free-audit/p1", data={"name": "Jane", "email": "jane@example.com", "website": "https://x.com.au/", "consent": "yes"})
+    slug = c.get("/api/sve/leads", headers=H).json()["free_audit_slug"]
+    fa = c.post(f"/free-audit/{slug}", data={"name": "Jane", "email": "jane@example.com", "website": "https://x.com.au/", "consent": "yes"})
     assert fa.status_code == 200
     leads = c.get("/api/sve/leads", headers=H).json()["leads"]
     assert len(leads) == 1 and leads[0]["email"] == "jane@example.com"
