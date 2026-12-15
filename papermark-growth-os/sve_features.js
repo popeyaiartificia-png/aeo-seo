@@ -402,6 +402,7 @@
       const [l, d, f] = await Promise.all([sveApi('/api/sve/leads'), sveApi('/api/sve/directory'), sveApi('/api/sve/social-feeds')]);
       st().leads = l.leads || [];
       st().leadPolicy = l.policy || {};
+      st().freeAuditSlug = l.free_audit_slug || '';
       st().dirMine = d.mine || {};
       st().socialFeeds = f.feeds || [];
       st().leadsLoaded = true;
@@ -416,7 +417,7 @@
     const leads = st().leads || [];
     const dir = st().dirMine || {};
     const feeds = st().socialFeeds || [];
-    const faUrl = `${beUrl()}/free-audit/${encodeURIComponent(ROOT?.cur?.p || 'default')}`;
+    const faUrl = st().freeAuditSlug ? `${beUrl()}/free-audit/${encodeURIComponent(st().freeAuditSlug)}` : ''; // random per project, from the server
     const dirUrl = `${beUrl()}/directory`;
 
     return `${pageHead('Leads, Directory & Social Feeds', 'Public consent-based free-audit lead capture, CRM routing & suppression, opt-in public agency directory, and authorized RSS/Atom/JSON social embeds.')}
@@ -425,8 +426,8 @@
     </div>
     ${tab === 'leads' ? `<div class="col" style="gap:12px">
       <div class="card row" style="justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
-        <div><b>Public Free-Audit Lead Page</b><div class="mono faint" style="font-size:11.5px">${esc(faUrl)}</div></div>
-        <div class="row" style="gap:6px">${copyBtn(faUrl, 'Copy URL')}<a class="btn sm pri" href="${esc(faUrl)}" target="_blank" rel="noopener">Open page ↗</a>${busyBtn('sveLeadsReload', 'Refresh', 'ghost')}</div>
+        <div><b>Public Free-Audit Lead Page</b><div class="mono faint" style="font-size:11.5px">${esc(faUrl || 'Loading…')}</div></div>
+        <div class="row" style="gap:6px">${faUrl ? `${copyBtn(faUrl, 'Copy URL')}<a class="btn sm pri" href="${esc(faUrl)}" target="_blank" rel="noopener">Open page ↗</a>` : ''}${busyBtn('sveLeadsReload', 'Refresh', 'ghost')}</div>
       </div>
       <div class="tbl"><table><thead><tr><th>Lead</th><th>Website</th><th>Score</th><th>Consent</th><th>CRM status</th><th></th></tr></thead><tbody>${leads.map(l => `<tr><td><b>${esc(l.name)}</b><div class="faint" style="font-size:11.5px">${esc(l.email)}</div></td><td class="mono">${esc(l.website)}</td><td><b>${l.score}</b></td><td class="mono" style="font-size:11px">${fmtT(l.consent_at)}</td><td>${l.suppressed ? pill('Suppressed', 'bad') : pill(l.crm_status, l.crm_status === 'queued_for_crm' ? 'ok' : '')}</td><td class="row" style="gap:4px">${!l.suppressed && l.crm_status !== 'queued_for_crm' ? busyBtn('sveLeadRoute', 'Route to CRM', 'pri', `data-x="${esc(l.id)}"`) : ''}${!l.suppressed ? busyBtn('sveLeadSuppress', 'Suppress', 'ghost', `data-x="${esc(l.id)}"`) : ''}</td></tr>`).join('') || '<tr><td colspan="6" class="faint">No leads captured yet. Share the Free Audit page above.</td></tr>'}</tbody></table></div>
     </div>` : ''}
