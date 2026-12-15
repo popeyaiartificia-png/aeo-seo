@@ -170,7 +170,13 @@ dialog::backdrop{background:rgba(11,18,56,.62);backdrop-filter:blur(3px)}
 .credentials textarea{display:block;width:100%;margin-top:10px;border:1.5px solid var(--rule);border-radius:9px;padding:10px 12px;font:500 14px/1.5 var(--fb);color:var(--ink);background:#fff;resize:vertical}
 .credentials textarea:focus{outline:none;border-color:var(--cobalt);box-shadow:0 0 0 3px var(--blueSoft)}
 .from{display:block;font:400 11.5px var(--fm);color:var(--ink3);margin-top:5px}
-#detailsDialog .credentials[aria-busy=true]{opacity:.45;pointer-events:none}
+#detailsDialog .credentials[aria-busy=true]{opacity:.75;pointer-events:none}
+#detailsDialog .credentials[aria-busy=true] :is(input,textarea){background:linear-gradient(90deg,#F3F4F6 25%,#ECE8FF 50%,#F3F4F6 75%) 0 0/200% 100%;animation:shimmer 1.4s linear infinite}
+@keyframes shimmer{to{background-position:-200% 0}}
+.ai-fill{display:flex;align-items:center;gap:14px;margin-top:16px;background:#fff;border-radius:18px;padding:12px 16px;box-shadow:0 1px 2px rgba(20,20,20,.05)}
+.ai-orb{width:34px;height:34px;flex:none;border-radius:50%;background:conic-gradient(from 0deg,#1F6BFF,#7C5CFF,#E0338A,#1F6BFF);-webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 4px),#000 calc(100% - 3.5px));mask:radial-gradient(farthest-side,transparent calc(100% - 4px),#000 calc(100% - 3.5px));animation:spin 1s linear infinite}
+.ai-fill b{display:block;font-size:14.5px;font-weight:600}
+.ai-fill small{display:block;font-size:13px;color:#5B3FD6}
 #queuedWrap{min-height:calc(100vh - 140px);padding-top:56px;padding-bottom:72px;max-width:720px}
 .qcard{background:var(--card);border:1px solid var(--rule);border-radius:16px;box-shadow:var(--lift);padding:28px}
 .qcard .ready{font-size:clamp(30px,4vw,44px);font-weight:500;letter-spacing:-.02em;margin:6px 0 10px}
@@ -318,6 +324,7 @@ details.issue summary::-webkit-details-marker{display:none}
 .field{background:var(--paper);border-radius:10px;padding:14px 16px}.field.wide{grid-column:1/-1;background:var(--blueSoft)}
 .field h5{margin:0 0 6px;font:500 10.5px var(--fm);text-transform:uppercase;letter-spacing:.1em;color:var(--ink3)}
 .field.wide h5{color:var(--cobaltDeep)}
+.field.wide p{white-space:pre-line}  /* the full audit's fixes: numbered steps, an example, a check */
 .field p{margin:0;font-size:14px;word-break:break-word}
 .field ul{margin:0;padding-left:18px;font:12.5px/1.7 var(--fm);word-break:break-all}
 .tech{font:400 11.5px var(--fm);color:var(--ink3);grid-column:1/-1}
@@ -838,6 +845,7 @@ footer.site .wrap{display:flex;justify-content:space-between;gap:12px;flex-wrap:
       <p class="eyebrow">Before we start</p>
       <h2 id="detailsTitle">Confirm your business details</h2>
       <p class="sub" id="detailsSub">An AI agent is reading your site and filling these in…</p>
+      <div class="ai-fill" id="aiFill" role="status" aria-live="polite" hidden><span class="ai-orb" aria-hidden="true"></span><span><b>AI agent is filling in your details</b><small id="aiFillStep">Reading your website…</small></span></div>
       <div class="target"><span id="dLogo"></span><span id="dUrl"></span></div>
     </div>
     <div class="credentials" id="detailsFields"></div>
@@ -1023,6 +1031,9 @@ const SRC = {crawl:'Site crawl', search_console:'Search Console', analytics:'Goo
 const color = s => s == null ? 'var(--ink3)' : s >= 75 ? 'var(--ok)' : s >= 50 ? 'var(--warn)' : 'var(--bad)';
 const fill = s => s >= 50 && s < 75 ? 'var(--amber)' : color(s);  // bars and the gauge: bright amber; text keeps --warn for contrast
 const TIER = new URLSearchParams(location.search).get('tier');
+const DETAILS_LABEL = TIER === 'paid' ? 'Next: connect your data' : 'Confirm and start audit';
+const RUN_LABEL = TIER === 'paid' ? 'Run full audit' : 'Run audit';
+let PAID_DETAILS = null;  // the full audit's confirmed details, carried into the data-sources step
 // [field, label, multi-line]
 const DETAILS = [['name','Business name'],['industry','Industry'],['desc','What you do',1],['country','Country'],['locations','Areas you serve'],
   ['services','Products and services',1],['audience','Who buys from you'],['competitors','Main competitors (one per line)',1],['seeds','Searches you want to be found for',1]];
@@ -1074,7 +1085,8 @@ $('url').addEventListener('input', specimen);
 function connectGoogle(url, rerun){
   sessionStorage.setItem('fa_url', url || '');
   sessionStorage.setItem('fa_rerun', rerun ? '1' : '');
-  location.href = '/api/free-audit/google/signin';
+  if(TIER === 'paid') sessionStorage.setItem('fa_details', JSON.stringify(PAID_DETAILS || {}));
+  location.href = '/api/free-audit/google/signin?next=' + encodeURIComponent(TIER === 'paid' ? '/audit?tier=paid' : '/audit');
 }
 
 async function init(){
@@ -1082,9 +1094,15 @@ async function init(){
   if(TIER === 'free' || TIER === 'paid'){
     if(!SESSION.signed_in && !SESSION.demo && !location.hash.includes('run=')) return location.replace('/welcome');  // sign-in lives on the landing page
     $('toptag').textContent = TIER === 'paid' ? 'Full audit' : 'Free audit';
+    if(TIER === 'free' && SESSION.demo) $('detailsNote').textContent = 'Demo: your report opens on this page as soon as the audit finishes.';
     document.querySelector('#stepper li:nth-child(2) span').textContent = 'Confirm details';
     if(TIER === 'paid'){
-      $('detailsNote').textContent = 'Next we crawl up to 100 pages and an AI agent reviews them for SEO, AEO and GEO issues. It takes a few minutes.';
+      $('detailsNote').textContent = 'Next you can connect Search Console, Analytics and your SEO tools. Then we crawl up to 100 pages and a strict AI auditor reviews them.';
+      document.querySelector('#stepper li:nth-child(2) span').textContent = 'Details & data';
+      document.querySelector('#sourceDialog .dlg-h .eyebrow').textContent = 'Full audit only';
+      $('sourceTitle').textContent = 'Connect your data';
+      document.querySelector('#sourceDialog .dlg-h .sub').textContent = 'Optional and read-only. Each source gives the strict AI auditor more evidence: the searches you appear for, which pages Google indexes, how visitors engage and who links to you. It reads them for this report only.';
+      $('sourceRun').textContent = RUN_LABEL;
       $('lNote').textContent = 'The full audit takes a few minutes. You can leave this tab open.';
       if(SESSION.signed_in && !SESSION.paid){
         document.querySelector('[data-scan] .btn').disabled = true;
@@ -1108,7 +1126,8 @@ async function init(){
   const gm = location.hash.match(/google=(\w+)/);
   const googleError = gm ? {cancelled:'Google connection cancelled. You can still run the audit.', error:"Google didn't connect. Please try again.", expired:'That took too long. Please click Connect Google again.'}[gm[1]] : '';
   const saved = sessionStorage.getItem('fa_url'), rerun = sessionStorage.getItem('fa_rerun');
-  sessionStorage.removeItem('fa_url'); sessionStorage.removeItem('fa_rerun');
+  if(TIER === 'paid' && sessionStorage.getItem('fa_details')) PAID_DETAILS = JSON.parse(sessionStorage.getItem('fa_details'));
+  sessionStorage.removeItem('fa_url'); sessionStorage.removeItem('fa_rerun'); sessionStorage.removeItem('fa_details');
   const params = new URLSearchParams(location.search);
   const projectUrl = params.get('site');
   if(saved || projectUrl) $('url').value = saved || projectUrl;
@@ -1153,6 +1172,7 @@ sourceForm.onsubmit = async e => {
   $('sourceRun').textContent = Object.values(credentials).some(Boolean) ? 'Checking sources…' : 'Starting audit…';
   try {
     const run = await api('/api/free-audit', {body:{url:auditUrl, credentials, use_google:Boolean(SESSION?.signed_in && $('includeGoogle').checked),
+      ...(TIER === 'paid' ? {tier:'paid', details:PAID_DETAILS || {}} : {}),
       gsc_property:sourceForm.elements.gsc_property.value.trim(), ga4_property:sourceForm.elements.ga4_property.value.trim()}});
     dialog.close();
     location.hash = 'run=' + run.id;
@@ -1165,7 +1185,7 @@ sourceForm.onsubmit = async e => {
     field?.focus();
   } finally {
     $('sourceRun').disabled = $('sourceCancel').disabled = $('sourceConnect').disabled = false;
-    $('sourceRun').textContent = 'Run audit';
+    $('sourceRun').textContent = RUN_LABEL;
   }
 };
 
@@ -1183,7 +1203,10 @@ async function openDetails(url){
     ${multi ? `<textarea id="d_${k}" name="${k}" rows="3" maxlength="1000"></textarea>` : `<input type="text" id="d_${k}" name="${k}" maxlength="300">`}
     <span class="from" id="from_${k}"></span></div>`).join('');
   $('detailsFields').setAttribute('aria-busy', 'true'); $('detailsRun').disabled = true;
-  $('detailsSub').textContent = 'An AI agent is reading your site and filling these in. This takes about 20 seconds.';
+  $('detailsSub').textContent = 'This takes about 20 seconds. You can edit every field afterwards.';
+  const steps = ['Reading your website…', 'Finding what you sell, and where…', 'Working out who buys from you…', 'Looking up your competitors…', 'Almost done…'];
+  let step = 0; $('aiFillStep').textContent = steps[0]; $('aiFill').hidden = false; $('detailsRun').textContent = 'AI is filling in…';
+  const ticker = setInterval(() => { $('aiFillStep').textContent = steps[step = Math.min(step + 1, steps.length - 1)]; }, 5000);
   setStep(2); setSite(host(auditUrl));
   detailsDialog.showModal();
   try {
@@ -1200,6 +1223,7 @@ async function openDetails(url){
     $('detailsSub').textContent = 'Fill in what you can. Every field is optional.';
     $('detailsError').textContent = `The AI agent couldn't fill these in: ${x.message}`; $('detailsError').hidden = false;
   }
+  clearInterval(ticker); $('aiFill').hidden = true; $('detailsRun').textContent = DETAILS_LABEL;
   $('detailsFields').removeAttribute('aria-busy'); $('detailsRun').disabled = false;
 }
 detailsDialog.onclose = () => { if(!RID){ setStep(1); setSite(''); } };
@@ -1207,14 +1231,15 @@ $('detailsCancel').onclick = () => detailsDialog.close();
 detailsForm.onsubmit = async e => {
   e.preventDefault();
   const details = Object.fromEntries(DETAILS.map(([k]) => [k, detailsForm.elements[k].value.trim()]));
+  if(TIER === 'paid'){ PAID_DETAILS = details; detailsDialog.close(); return openSources(auditUrl); }  // next: connect data
   $('detailsRun').disabled = true; $('detailsRun').textContent = 'Starting audit…'; $('detailsError').hidden = true;
   try {
-    const run = await api('/api/free-audit', {body:{url:auditUrl, tier:TIER, details, use_google:true}});
+    const run = await api('/api/free-audit', {body:{url:auditUrl, tier:TIER, details, use_google:false}});
     detailsDialog.close();
     location.hash = 'run=' + run.id;
     follow(run.id);
   } catch(x){ $('detailsError').textContent = x.message; $('detailsError').hidden = false; }
-  finally { $('detailsRun').disabled = false; $('detailsRun').textContent = 'Confirm and start audit'; }
+  finally { $('detailsRun').disabled = false; $('detailsRun').textContent = DETAILS_LABEL; }
 };
 
 function showQueued(r){

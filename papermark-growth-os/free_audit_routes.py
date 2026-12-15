@@ -1,8 +1,10 @@
 """Free pre-purchase website health check at /audit: public and rule-based.
 
 The free tier (signed in with Google) adds one LLM call that fills in the business details from the site, and holds the
-report for 1-1.5 hours, then emails a link to it. The paid tier crawls more pages and adds an AI review of them for SEO,
-AEO and GEO issues, merged into the same report (the score stays rule-based, so it is reproducible and signed).
+report for 1-1.5 hours, then emails a link to it. The paid tier crawls more pages, lets the owner connect data sources
+(Search Console, Analytics, PageSpeed, Bing, Ahrefs or Semrush), and adds a strict AI review of the pages and that data
+for SEO, AEO and GEO issues, each with its full fix, merged into the same report (the score stays rule-based, so it is
+reproducible and signed).
 
 The public crawl and PageSpeed can be supplemented with authorized provider data.
 """
@@ -11,6 +13,7 @@ from __future__ import annotations
 import hmac
 import json
 import random
+import re
 import secrets
 import threading
 import time
@@ -48,21 +51,41 @@ PAID_AI_PAGES = 15  # ponytail: one LLM call over the first 15 crawled pages; ba
 _REVIEWS: set[str] = set()  # paid runs whose AI review is in flight in this process
 LENSES = {"seo": "SEO", "aeo": "Answer engine (AEO)", "geo": "Generative engine (GEO)"}
 
-REVIEW_SYSTEM = """You are a senior SEO and AI-search auditor. Read the pages below and find what stops this site from ranking on
-Google and from being used and cited by AI assistants (ChatGPT, Perplexity, Gemini, Google AI Overviews). Use three lenses:
-- seo: search intent match, thin or duplicate content, weak titles and headings, missing internal links, unclear offers.
-- aeo: answer-ready content: direct answers near the top, question headings, FAQs, steps, definitions, FAQ/HowTo schema.
-- geo: whether an AI can understand, trust and cite the business: clear entity facts (who, what, where), named authors,
-  sources, specific numbers and unique data, consistent business details, about and contact signals.
+REVIEW_SYSTEM = """You are a strict senior SEO and AI-search auditor. The owner is paying you to find every problem on this site
+before they pay anyone to fix it. You find faults; you do not reassure. Nothing is fine until the evidence proves it.
+
+Audit every page in PAGES through three lenses:
+- seo: search intent match; thin, vague or duplicate content; titles and meta descriptions (missing, generic, too long,
+  duplicated); one clear H1 and logical H2s; internal links and anchor text; image alt text; unclear offers or calls to action;
+  missing location signals for a local business.
+- aeo (answer engines): does each key page answer the buyer's real questions directly in its first lines; question headings;
+  FAQs, steps, definitions, comparison tables; FAQPage, HowTo, Product, LocalBusiness or Organization schema that matches the text.
+- geo (ChatGPT, Perplexity, Gemini, Google AI Overviews): can an AI say from the text alone who this business is, what it sells,
+  where, for whom and why to trust it; named authors and credentials; sources, specific numbers, prices, unique data or first-hand
+  experience; consistent name, address and phone; about, contact, policy and review signals; passages an AI could quote.
+DATA holds what the owner connected (Search Console, Analytics, Bing, backlinks). When present, use it as evidence and quote the
+numbers: searches with impressions but few clicks, pages Google does not index or show, pages with weak engagement, thin authority.
+
 RULES
-1. Every issue names pages from PAGES in "urls" and says what is (or is not) on them. Never invent numbers, pages or facts.
-2. CRAWL_FINDINGS are already in the report: do not repeat them.
-3. 5 to 15 issues, worst first. severity: critical | high | medium | low. effort: low | medium | high.
-4. area: found (indexing), click (search result appeal and content), trust (speed, safety, mobile), ai (AI answers).
-5. Write for the business owner: plain words, the concrete fix, no hype, no promises of rankings or citations.
-6. Respond with ONE JSON object only, exactly in the OUTPUT SCHEMA."""
-REVIEW_SCHEMA = """{"summary": "2-3 sentences: the biggest gaps", "issues": [{"title": "", "lens": "seo|aeo|geo",
- "area": "found|click|trust|ai", "severity": "high", "found": "what we saw, on which pages", "fix": "", "effort": "low", "urls": [""]}]}"""
+1. Be strict. Report every problem you can evidence, small ones too (as low). No praise, no softening, and no generic advice that
+   would fit any website. When unsure between two severities, pick the higher one.
+2. Evidence only. Every issue lists the affected pages from PAGES in "urls" and says exactly what is wrong or missing on them,
+   quoting the current text where it helps. Never invent pages, numbers or facts: if you cannot evidence it, leave it out.
+3. CRAWL_FINDINGS are already in the report. Never repeat one, even reworded (a missing H1, title, description, schema or
+   security header listed there is covered). Spend your effort on what a rule cannot see: content, answers, entities and trust.
+4. 10 to 30 issues, worst first. severity: critical (stops the page ranking or being cited at all) | high | medium | low.
+   effort: low | medium | high. area: found (indexing) | click (search result appeal and content) | trust (speed, safety,
+   mobile) | ai (AI answers).
+5. Every issue carries the full rectification, specific to this site: "steps" are the exact actions in order (which page,
+   which element, what to write); "example" is the ready-to-use fix (the rewritten title or description, the heading, the
+   answer paragraph, or the JSON-LD) using this business's real details; "verify" says how the owner checks it is fixed.
+6. Write for the business owner: plain words, no hype, no promise of rankings or citations.
+7. Respond with ONE JSON object only, exactly in the OUTPUT SCHEMA."""
+REVIEW_SCHEMA = """{"summary": "3-4 blunt sentences: the verdict and the biggest gaps", "issues": [{"title": "", "lens": "seo|aeo|geo",
+ "area": "found|click|trust|ai", "severity": "high", "found": "what is wrong, on which pages, with the evidence",
+ "steps": ["first action", "next action"], "example": "the ready-to-use fix", "verify": "how to check it is fixed",
+ "effort": "low", "urls": [""]}]}"""
+DATA_CHARS = 15000  # ponytail: connected data is cut at this length; summarise it per source if the model needs more of it
 
 DETAILS_SYSTEM = """You fill in a short business profile for a free website audit, from the pages below only.
 Facts (name, what they sell, where) must appear in WEBSITE or DETECTED; never invent them. Audience, competitors and keywords
@@ -234,26 +257,42 @@ def _clean_details(details: object) -> dict:
     return {k: tidy(details[k]) for k in DETAIL_FIELDS if isinstance(details.get(k), str) and details[k].strip()}
 
 
+def _lines(v, n: int) -> str:
+    """Model text that keeps its line breaks (an answer paragraph, a JSON-LD snippet), each line tidied."""
+    return "\n".join(" ".join(line.split()) for line in str(v or "").splitlines() if line.strip())[:n]
+
+
+def rectification(x: dict) -> str:
+    """The full fix for one issue: numbered steps, the ready-to-use example, and how to check it worked."""
+    raw = x.get("steps")
+    steps = [re.sub(r"^\s*(\d+[.)]|[-*\u2022])\s*", "", onboard._s(t, 400)) for t in (raw if isinstance(raw, list) else str(raw or "").splitlines())]
+    parts = ["\n".join(f"{i}. {t}" for i, t in enumerate([t for t in steps if t][:8], 1)) or onboard._s(x.get("fix"), 800)]
+    if x.get("example"):
+        parts.append("Example:\n" + _lines(x["example"], 1500))
+    if x.get("verify"):
+        parts.append("Check it's fixed: " + onboard._s(x["verify"], 400))
+    return "\n\n".join(t for t in parts if t)
+
+
 def clean_review(raw: dict, domain: str) -> tuple[str, list[dict]]:
     """The model's review -> report issues (same shape as the rule findings). Anything malformed is dropped."""
     out = []
-    for n, x in enumerate([x for x in raw.get("issues") or [] if isinstance(x, dict) and x.get("title")][:15], 1):
+    for n, x in enumerate([x for x in raw.get("issues") or [] if isinstance(x, dict) and x.get("title")][:30], 1):
         lens = onboard._pick(x.get("lens"), list(LENSES)) or "seo"
         urls = [u for u in onboard._lst(x.get("urls"), 20) if g._domain(u) == domain]
         out.append(rpt.issue(f"AI-{lens.upper()}-{n:02d}", source="ai_review", severity=onboard._pick(x.get("severity"), ["critical", "high", "medium", "low"]) or "medium",
                              area=onboard._pick(x.get("area"), ["found", "click", "trust", "ai"]) or ("ai" if lens != "seo" else "click"),
                              headline=onboard._s(x.get("title"), 140), technical=f"{LENSES[lens]} review", found=onboard._s(x.get("found"), 800),
-                             fix=onboard._s(x.get("fix"), 800), effort=onboard._pick(x.get("effort"), ["low", "medium", "high"]) or "medium",
+                             fix=rectification(x), effort=onboard._pick(x.get("effort"), ["low", "medium", "high"]) or "medium",
                              count=max(1, len(urls)), examples=urls))
     return onboard._s(raw.get("summary"), 600), out
 
 
 def ai_review(run_id: str, start_url: str, details: dict) -> None:
-    """Paid tier: after the crawl, one LLM pass reads the crawled pages and returns SEO, AEO and GEO issues."""
+    """Paid tier: after the crawl and the data collection, one strict LLM pass reads the crawled pages and the connected
+    data and returns SEO, AEO and GEO issues, each with its full fix."""
     try:
         crawled = _wait_crawl(run_id) or [start_url]
-        run = _find(g._read(KEY), run_id)["runs"][run_id]
-        known = sorted({rpt.PLAIN.get(f["rule_id"], f["rule_id"]) for f in run.get("report_findings", [])})
         pages = []
         for u in crawled[:PAID_AI_PAGES]:
             try:
@@ -262,15 +301,27 @@ def ai_review(run_id: str, start_url: str, details: dict) -> None:
                 pass
         if not pages:
             raise RuntimeError("no page could be read")
+        deadline = time.time() + CRAWL_WAIT_S
+        while run_id in _EXTRAS and time.time() < deadline:  # Search Console and the other connected data are evidence
+            time.sleep(1)
+        run = _find(g._read(KEY), run_id)["runs"][run_id]
+        known = sorted({rpt.PLAIN.get(f["rule_id"], f["rule_id"]) for f in run.get("report_findings", [])})
+        gd = run.get("google") or {}
+        connected = {"search_console": gd.get("search_console"), "analytics": gd.get("analytics"),
+                     **((run.get("authorized_sources") or {}).get("data") or {})}
+        connected = {name: v for name, v in connected.items() if isinstance(v, dict) and v.get("status", "ok") == "ok"}
         k = g.srv.env_keys()
         provider, model = onboard.pick_llm(k, None)
         user = (f"BUSINESS (confirmed by the owner):\n{json.dumps(details, ensure_ascii=False)}\n\n"
-                f"CRAWL_FINDINGS:\n{json.dumps(known, ensure_ascii=False)}\n\nPAGES:\n{json.dumps(pages, ensure_ascii=False)}\n\n"
+                f"CRAWL_FINDINGS:\n{json.dumps(known, ensure_ascii=False)}\n\n"
+                f"DATA:\n{json.dumps(connected, ensure_ascii=False, default=str)[:DATA_CHARS] if connected else 'none connected'}\n\n"
+                f"PAGES:\n{json.dumps(pages, ensure_ascii=False)}\n\n"
                 f"OUTPUT SCHEMA:\n{REVIEW_SCHEMA}")
         out = g.llm_complete(k, provider, [{"role": "system", "content": REVIEW_SYSTEM}, {"role": "user", "content": user}], model,
-                             max_tokens=6000, task="paid_audit_review")
+                             max_tokens=16000, task="paid_audit_review")
         summary, issues = clean_review(onboard.parse_json(out["text"]), run["domain"])
-        review = {"summary": summary, "issues": issues, "pages_read": [p["url"] for p in pages]}
+        # private: it quotes the owner's connected data, so only the browser that connected it may see it (like the data)
+        review = {"summary": summary, "issues": issues, "pages_read": [p["url"] for p in pages], "private": bool(connected)}
         _patch(run_id, lambda r: (r.__setitem__("ai_review", review), r["sources"].__setitem__("ai_review", "ok")))
     except Exception:  # noqa: BLE001  the rule-based report still ships; the review shows as unavailable
         g.log.exception("paid audit AI review %s failed", run_id)
@@ -371,6 +422,8 @@ def start(req: Request, response: Response, url: str = Body(...), credentials: o
     if tier not in ("", "free", "paid"):
         raise HTTPException(422, "Unknown audit type.")
     free, paid = tier == "free", tier == "paid"
+    if free:  # connecting Search Console, Analytics and API tools is a full-audit feature
+        credentials, use_google, gsc_property, ga4_property = {}, False, "", ""
     demo = google.demo()
     email = ((google.session(req) or {}).get("email") or None) if tier else None
     if tier and not email and not demo:
@@ -404,7 +457,7 @@ def start(req: Request, response: Response, url: str = Body(...), credentials: o
             r["sources"]["ai_review"] = "pending"
         if free:
             r["tier"] = "free"
-            r["release_at"] = time.time() + random.randint(*FREE_DELAY_S)
+            r["release_at"] = time.time() + (0 if demo else random.randint(*FREE_DELAY_S))  # demo: no hold, the report opens when done
             r["notify"] = email  # None in a signed-out demo: nothing is emailed
             r["details"] = _clean_details(details)
             r["link"] = f"{(g.srv.env_keys().get('PUBLIC_URL') or str(req.base_url)).rstrip('/')}/audit#run={rid}"
@@ -413,9 +466,10 @@ def start(req: Request, response: Response, url: str = Body(...), credentials: o
     _EXTRAS.add(rid)
     if paid:
         _REVIEWS.add(rid)
-        _spawn(ai_review, rid, start_url, _clean_details(details))
     _spawn(collect_extras, rid, start_url, run["domain"], s["token"] if s else None, owner, "speed" in data,
            gsc_property, ga4_property)
+    if paid:  # started after the data collection: the review waits for that data and uses it as evidence
+        _spawn(ai_review, rid, start_url, _clean_details(details))
     return run
 
 
@@ -449,6 +503,9 @@ def report(req: Request, response: Response, run_id: str):
     if found is None:  # Compatibility with runs created before per-run findings were saved.
         found = [f for f in site["findings"].values() if f.get("last_seen_run") == run_id]
     review = run.get("ai_review")
+    if review and review.get("private") and not (mine or authorized):
+        review = None  # it quotes the owner's Search Console, Analytics or API data: hidden from anyone else with the link
+        sources["ai_review"] = "skipped"
     out = rpt.build_report(run, found, mine, data.get("speed", run.get("speed")), sources, limit, data=data,
                            extra_issues=review["issues"] if review else ())  # listed and counted, never scored
     if review:

@@ -33,7 +33,7 @@ TRANSPORT: httpx.BaseTransport | None = None  # tests swap in a MockTransport
 # ponytail: sessions and OAuth state are in memory, so sign-in and audits must hit the same process; move to Redis when scaling out
 _sessions: dict[str, dict] = {}  # browser id -> {"token", "email", "exp"}
 _pending: dict[str, tuple[float, str, str]] = {}  # nonce -> expiry, browser ID, page to return to
-RETURN_PAGES = ("/audit", "/welcome")  # sign-in only ever returns to these, so it can't be an open redirect
+RETURN_PAGES = ("/audit", "/audit?tier=paid", "/welcome")  # sign-in only ever returns to these, so it can't be an open redirect
 _lock = threading.Lock()
 
 

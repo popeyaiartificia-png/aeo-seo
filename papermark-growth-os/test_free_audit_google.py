@@ -1,7 +1,7 @@
 """Sign-in-first free audit with Search Console + GA4. Run: ..\\.venv\\Scripts\\python -m pytest test_free_audit_google.py -q
 Google is mocked end to end: OAuth, userinfo, Search Console, URL Inspection, GA4 Admin and Data APIs."""
 import json
-from urllib.parse import parse_qs, urlsplit
+from urllib.parse import parse_qs, quote, urlsplit
 
 import free_audit_google as fg
 import free_audit_report as rpt
@@ -168,8 +168,9 @@ def test_sign_in_returns_only_to_known_pages(c, monkeypatch):  # noqa: F811
     monkeypatch.setattr(server, "env_keys", lambda: {**KEYS, "GOOGLE_CLIENT_ID": "cid", "GOOGLE_CLIENT_SECRET": "cs"})
     monkeypatch.setattr(fg, "TRANSPORT", httpx.MockTransport(google_api([])))
     monkeypatch.setattr(fg, "_sessions", {})
-    for asked, back in (("/welcome", "/welcome"), ("https://evil.example/", "/audit"), ("//evil.example", "/audit")):
-        q = parse_qs(urlsplit(c.get(f"/api/free-audit/google/signin?next={asked}", follow_redirects=False).headers["location"]).query)
+    for asked, back in (("/welcome", "/welcome"), ("/audit?tier=paid", "/audit?tier=paid"), ("https://evil.example/", "/audit"),
+                        ("//evil.example", "/audit")):
+        q = parse_qs(urlsplit(c.get(f"/api/free-audit/google/signin?next={quote(asked, safe='')}", follow_redirects=False).headers["location"]).query)
         r = c.get(f"/api/free-audit/google/callback?state={q['state'][0]}&code=abc", follow_redirects=False)
         assert r.headers["location"] == f"{back}#signedin"
     assert c.get("/welcome").status_code == 200
@@ -262,10 +263,13 @@ def test_demo_mode_opens_both_tiers_without_sign_in(c, monkeypatch):  # noqa: F8
     monkeypatch.setattr(fa.g, "llm_complete", lambda *a, **kw: {"text": json.dumps({"fields": {"name": "Site Co"}, "meta": {}})})
     assert c.post("/api/free-audit/details", json={"url": "site.example.com"}).json()["fields"]["name"] == "Site Co"
     rid = c.post("/api/free-audit", json={"url": "site.example.com", "tier": "free", "use_google": False,
+                                           "credentials": {"bing": "a-key"},  # connections are full-audit only: ignored, not checked
                                            "details": {"competitors": "rival.com\n\n  other.com  "}}).json()["id"]
     r = c.get(f"/api/free-audit/{rid}").json()
-    assert r["state"] == "queued" and not r["email_enabled"]  # no address, so nothing is emailed
-    assert r["details"]["competitors"] == "rival.com\nother.com"  # one per line, as typed
+    assert r["state"] == "completed" and r["tier"] == "free"  # demo: no 1-1.5 hour hold, the report opens when the audit is done
+    run = fa._site(rid)["runs"][rid]
+    assert run["details"]["competitors"] == "rival.com\nother.com" and not run["notify"]  # one per line; no address, no email
+    assert "authorized_sources" not in run
 
     # the site named no rivals: they are looked up on the live web instead
     def model(k, prov, msgs, *a, **kw):
@@ -276,3 +280,32 @@ def test_demo_mode_opens_both_tiers_without_sign_in(c, monkeypatch):  # noqa: F8
     d = c.post("/api/free-audit/details", json={"url": "site.example.com"}).json()
     assert d["fields"]["competitors"] == "rival.com" and d["meta"]["competitors"]["source"] == "Live web search"
     assert c.post("/api/free-audit", json={"url": "site.example.com", "tier": "paid", "use_google": False}).status_code == 200
+
+
+def test_strict_paid_review_uses_connected_data_gives_full_fix_and_stays_private(c, monkeypatch):  # noqa: F811
+    import time
+
+    import free_audit_routes as fa
+    wire(monkeypatch)
+    monkeypatch.setattr(server, "env_keys", lambda: {**KEYS, "GOOGLE_CLIENT_ID": "cid", "GOOGLE_CLIENT_SECRET": "cs",
+                                                     "PAID_AUDIT_EMAILS": "owner@site.example.com"})
+    monkeypatch.setattr(fg, "TRANSPORT", httpx.MockTransport(google_api([])))
+    monkeypatch.setattr(fg, "_sessions", {"b1": {"token": "tok-secret", "email": "owner@site.example.com", "exp": time.time() + 600}})
+    c.cookies.set(fg.COOKIE, "b1")
+    monkeypatch.setattr(fa.onboard, "read_page", lambda u, n: ({"url": u, "title": "t", "text": "page text"}, [], ""))
+    review = {"summary": "Weak.", "issues": [{
+        "title": "Homepage title wastes the top search", "lens": "seo", "area": "click", "severity": "high",
+        "found": "'dental implants' shows the site 1,000 times for 2 clicks", "steps": ["1. Rewrite the homepage title", "Put the search in the H1"],
+        "example": "<title>Dental implants in Pune | Site Co</title>", "verify": "Clicks rise in Search Console within 4 weeks",
+        "effort": "low", "urls": ["https://site.example.com/"]}]}
+    prompts = []
+    monkeypatch.setattr(fa.g, "llm_complete", lambda k, prov, msgs, *a, **kw: prompts.append(msgs) or {"text": json.dumps(review)})
+    rid = c.post("/api/free-audit", json={"url": "site.example.com", "tier": "paid", "use_google": True}).json()["id"]
+    assert "strict" in prompts[0][0]["content"] and "dental implants" in prompts[0][1]["content"]  # Search Console data is evidence
+    ai = [i for i in c.get(f"/api/free-audit/{rid}").json()["issues"] if i["source"] == "ai_review"]
+    assert ai[0]["how_to_fix"] == ("1. Rewrite the homepage title\n2. Put the search in the H1\n\n"
+                                   "Example:\n<title>Dental implants in Pune | Site Co</title>\n\n"
+                                   "Check it's fixed: Clicks rise in Search Console within 4 weeks")
+    with TestClient(server.app) as other:  # someone else with the link never sees a review built on the owner's data
+        r = other.get(f"/api/free-audit/{rid}").json()
+        assert not any(i["source"] == "ai_review" for i in r["issues"]) and r["sources"]["ai_review"] == "skipped"
