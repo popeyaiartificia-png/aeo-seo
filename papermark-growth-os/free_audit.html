@@ -1191,7 +1191,9 @@ async function openDetails(url){
     for(const [k] of DETAILS){
       detailsForm.elements[k].value = d.fields[k] || '';
       const m = d.meta[k];
-      $('from_' + k).textContent = m && m.confidence !== 'none' ? `${m.source || 'From your site'} · ${m.confidence} confidence` : d.fields[k] ? '' : 'Not found on your site';
+      // competitors and searches are suggested by the AI, not read from the site, so an empty one isn't "not found"
+      const none = k === 'competitors' || k === 'seeds' ? "The AI couldn't suggest any for this site. Add your own, or leave it empty." : 'Not found on your site';
+      $('from_' + k).textContent = m && m.confidence !== 'none' ? `${m.source || 'From your site'} · ${m.confidence} confidence` : d.fields[k] ? '' : none;
     }
     $('detailsSub').textContent = 'Check what the AI agent found and correct anything it got wrong.';
   } catch(x){

@@ -227,10 +227,11 @@ def plans():
 
 
 def _clean_details(details: object) -> dict:
-    """What the visitor confirmed: known fields only, as short plain strings."""
+    """What the visitor confirmed: known fields only, as short plain strings. Line breaks stay (competitors are one per line)."""
     if not isinstance(details, dict):
         return {}
-    return {k: " ".join(str(details[k]).split())[:1000] for k in DETAIL_FIELDS if isinstance(details.get(k), str) and details[k].strip()}
+    tidy = lambda v: "\n".join(" ".join(line.split()) for line in v.splitlines() if line.strip())[:1000]  # noqa: E731
+    return {k: tidy(details[k]) for k in DETAIL_FIELDS if isinstance(details.get(k), str) and details[k].strip()}
 
 
 def clean_review(raw: dict, domain: str) -> tuple[str, list[dict]]:
@@ -334,6 +335,16 @@ def details(req: Request, url: str = Body(..., embed=True)):
                                         f"{json.dumps(detected, ensure_ascii=False)}\n\nOUTPUT SCHEMA:\n{DETAILS_SCHEMA}"}]
     out = g.llm_complete(k, provider, msgs, model, max_tokens=2000, task="free_audit_details")
     fields, meta = onboard.clean(onboard.parse_json(out["text"]), own, detected)
+    if not fields.get("competitors"):  # the site alone rarely names rivals: look them up on the live web, as onboarding does
+        home = pages[0] if pages else {}
+        try:
+            found = onboard.web_competitors(k, provider, model, own, fields.get("desc") or home.get("meta") or home.get("title") or "",
+                                            f"{fields.get('locations') or ''} {fields.get('country') or ''}", "free_audit_details")
+            if found:
+                fields["competitors"] = found
+                meta["competitors"] = {"source": "Live web search", "confidence": "low"}
+        except HTTPException:
+            pass  # the visitor can still type them in
     return {"fields": {f: fields[f] for f in DETAIL_FIELDS if f in fields},
             "meta": {f: meta[f] for f in DETAIL_FIELDS if f in meta}, "pages": [p["url"] for p in pages]}
 

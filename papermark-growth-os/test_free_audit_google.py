@@ -261,7 +261,18 @@ def test_demo_mode_opens_both_tiers_without_sign_in(c, monkeypatch):  # noqa: F8
     monkeypatch.setattr(fa.onboard, "read_site", lambda site: ([{"url": "https://site.example.com/"}], {}, "site.example.com"))
     monkeypatch.setattr(fa.g, "llm_complete", lambda *a, **kw: {"text": json.dumps({"fields": {"name": "Site Co"}, "meta": {}})})
     assert c.post("/api/free-audit/details", json={"url": "site.example.com"}).json()["fields"]["name"] == "Site Co"
-    rid = c.post("/api/free-audit", json={"url": "site.example.com", "tier": "free", "use_google": False}).json()["id"]
+    rid = c.post("/api/free-audit", json={"url": "site.example.com", "tier": "free", "use_google": False,
+                                           "details": {"competitors": "rival.com\n\n  other.com  "}}).json()["id"]
     r = c.get(f"/api/free-audit/{rid}").json()
     assert r["state"] == "queued" and not r["email_enabled"]  # no address, so nothing is emailed
+    assert r["details"]["competitors"] == "rival.com\nother.com"  # one per line, as typed
+
+    # the site named no rivals: they are looked up on the live web instead
+    def model(k, prov, msgs, *a, **kw):
+        if kw.get("web_search"):
+            return {"text": '{"competitors": ["https://www.rival.com/", "site.example.com", "google.com"]}'}
+        return {"text": json.dumps({"fields": {"name": "Site Co", "competitors": []}, "meta": {}})}
+    monkeypatch.setattr(fa.g, "llm_complete", model)
+    d = c.post("/api/free-audit/details", json={"url": "site.example.com"}).json()
+    assert d["fields"]["competitors"] == "rival.com" and d["meta"]["competitors"]["source"] == "Live web search"
     assert c.post("/api/free-audit", json={"url": "site.example.com", "tier": "paid", "use_google": False}).status_code == 200

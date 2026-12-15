@@ -284,6 +284,16 @@ def read_site(site: str) -> tuple[list[dict], dict, str]:
     return pages, detect(raw, links, home), own
 
 
+def web_competitors(k: dict, provider: str, model: str | None, own: str, about: str, market: str, task: str) -> str:
+    """Competitors found by a live web search, one domain per line ("" if none), for when the site gave the AI none."""
+    ask = (f"Search the web for the direct competitors of {own}: {about} "
+           f"Market: {market}. "
+           "List companies a buyer would hire instead of them (not software or platforms they use). "
+           'Return ONLY JSON {"competitors":["domain.com"]}, up to 8 real domains you found.')
+    web = growth_routes.llm_complete(k, provider, [{"role": "user", "content": ask}], model, max_tokens=1500, task=task, web_search=True)
+    return clean({"fields": {"competitors": parse_json(web["text"]).get("competitors")}}, own, {})[0].get("competitors", "")
+
+
 # ---------------------------------------------------------------- route
 @router.post("/api/onboard/autofill")
 def autofill(req: Request, body: dict = Body(...)):
@@ -304,14 +314,10 @@ def autofill(req: Request, body: dict = Body(...)):
     fields, meta = clean(parse_json(out["text"]), own, detected)
     if not fields.get("competitors"):  # no tool data to take them from: look them up on the live web instead
         try:
-            ask = (f"Search the web for the direct competitors of {own}: {fields.get('desc') or home['meta'] or home['title']} "
-                   f"Market: {fields.get('locations') or ''} {fields.get('country') or client.get('country') or ''}. "
-                   "List companies a buyer would hire instead of them (not software or platforms they use). "
-                   'Return ONLY JSON {"competitors":["domain.com"]}, up to 8 real domains you found.')
-            web = growth_routes.llm_complete(k, provider, [{"role": "user", "content": ask}], model, max_tokens=1500, task="onboard", web_search=True)
-            found, _ = clean({"fields": {"competitors": parse_json(web["text"]).get("competitors")}}, own, {})
-            if found.get("competitors"):
-                fields["competitors"] = found["competitors"]
+            found = web_competitors(k, provider, model, own, fields.get("desc") or home["meta"] or home["title"],
+                                    f"{fields.get('locations') or ''} {fields.get('country') or client.get('country') or ''}", "onboard")
+            if found:
+                fields["competitors"] = found
                 meta["competitors"] = {"source": "Live web search", "confidence": "low"}
                 used.append("Web search (competitors)")
         except HTTPException as ex:
