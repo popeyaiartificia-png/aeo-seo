@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Papermark | SEO & AI search audit</title>
+<meta name="description" content="See your website the way Google and AI answers see it. Sign in, choose a free or full audit, and get a report with the fix for every issue.">
+<meta name="theme-color" content="#F2F3F5">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Urbanist:wght@300..700&family=Geist+Mono:wght@400;500&family=Newsreader:ital,opsz,wght@1,6..72,400&display=swap">
+<style>
+:root{
+  --ink:#141414;--ink2:#5F636B;--ink3:#9A9FA8;--line:#ECEDF0;--soft:#F3F4F6;--canvas:#F2F3F5;--card:#fff;
+  --blue:#1F6BFF;--pink:#FF4FA0;--green:#0F8A3C;--grey:#B8BEC8;
+  --r:28px;--r-sm:18px;--pill:999px;--lift:0 1px 2px rgba(20,20,20,.05);
+  --f:"Urbanist",system-ui,sans-serif;--fm:"Geist Mono",ui-monospace,Consolas,monospace;--fs:"Newsreader",Georgia,serif}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:84px}
+body{margin:0;background:var(--canvas);color:var(--ink);font:500 15px/1.6 var(--f);-webkit-font-smoothing:antialiased}
+h1,h2,h3{margin:0;font-weight:400;letter-spacing:-.025em;line-height:1.08;text-wrap:balance}
+p{margin:0}
+a{color:inherit}
+[hidden]{display:none!important}
+:focus-visible{outline:2px solid var(--ink);outline-offset:2px;border-radius:6px}
+.wrap{max-width:1180px;margin:0 auto;padding:0 28px}
+.serif{font-family:var(--fs);font-style:italic;font-weight:400;letter-spacing:-.01em}
+.mono{font-family:var(--fm);font-weight:400}
+
+/* buttons */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;border-radius:var(--pill);padding:14px 24px;font:600 15px var(--f);
+  text-decoration:none;cursor:pointer;border:1px solid var(--line);background:var(--card);color:var(--ink);transition:background .15s,color .15s,border-color .15s;white-space:nowrap}
+.btn:hover{border-color:var(--ink)}
+.btn.pri{background:var(--ink);color:#fff;border-color:var(--ink)}
+.btn.pri:hover{background:#000}
+.btn.inv{background:#fff;color:var(--ink);border-color:#fff}
+.btn.inv:hover{background:var(--soft)}
+.btn svg{width:18px;height:18px;flex:none}
+.link{font-weight:600;text-decoration:none;color:var(--ink2);transition:color .15s}
+.link:hover{color:var(--ink)}
+
+/* nav */
+header{position:sticky;top:0;z-index:10;background:rgba(242,243,245,.82);backdrop-filter:saturate(1.4) blur(14px)}
+header .wrap{display:flex;align-items:center;gap:32px;height:72px}
+.brand{font:600 20px var(--f);letter-spacing:-.03em;text-decoration:none}
+nav{display:flex;gap:26px;margin-left:12px}
+nav a{font-size:14.5px}
+.acct{margin-left:auto;display:flex;align-items:center;gap:14px}
+.acct .btn{padding:10px 18px;font-size:14px}
+.who{font:400 12.5px var(--fm);color:var(--ink2)}
+.signout{all:unset;cursor:pointer;font-weight:600;font-size:14px;color:var(--ink2)}
+.signout:hover{color:var(--ink)}
+
+/* hero */
+.hero{padding:56px 0 88px}
+.hero .wrap{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);gap:64px;align-items:center}
+.tag{display:inline-flex;align-items:center;gap:8px;background:var(--card);border-radius:var(--pill);padding:7px 14px 7px 8px;font-size:13px;color:var(--ink2)}
+.tag i{width:22px;height:22px;border-radius:50%;background:var(--ink);display:grid;place-items:center}
+.tag i svg{width:12px;height:12px;color:#fff}
+h1{font-size:clamp(40px,5vw,66px);font-weight:300;letter-spacing:-.035em;margin:26px 0 22px;line-height:1.02}
+h1 .serif{font-size:1.04em}
+.lead{font-size:18.5px;line-height:1.55;color:var(--ink2);max-width:540px}
+.cta-row{display:flex;flex-wrap:wrap;align-items:center;gap:22px;margin-top:34px}
+.facts{display:flex;flex-wrap:wrap;gap:8px 22px;list-style:none;margin:28px 0 0;padding:0;font-size:13.5px;color:var(--ink2)}
+.facts li{display:flex;align-items:center;gap:8px}
+.facts svg{width:15px;height:15px;color:var(--green)}
+.msg{margin-top:16px;font-size:14px;color:var(--ink2)}
+.msg:empty{display:none}
+
+/* signed-in choice */
+.choose h1{font-size:clamp(36px,4.4vw,56px)}
+.choices{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:30px;max-width:600px}
+.choice{display:flex;flex-direction:column;gap:6px;background:var(--card);border-radius:var(--r-sm);padding:22px;text-decoration:none;border:1px solid transparent;transition:border-color .15s}
+.choice:hover{border-color:var(--ink)}
+.choice.dark{background:var(--ink);color:#fff}
+.choice.dark:hover{border-color:var(--ink);background:#000}
+.choice b{font-size:19px;font-weight:600;letter-spacing:-.01em}
+.choice span{font-size:14px;color:var(--ink2)}
+.choice.dark span{color:rgba(255,255,255,.7)}
+.choice em{font-style:normal;margin-top:14px;font-weight:600;font-size:14px}
+
+/* report preview */
+.preview{background:var(--card);border-radius:var(--r);padding:26px;box-shadow:var(--lift),0 40px 80px -48px rgba(20,20,20,.28);position:relative}
+.pv-top{display:flex;align-items:center;gap:10px;padding-bottom:18px;border-bottom:1px solid var(--line)}
+.fav{width:30px;height:30px;border-radius:50%;background:var(--soft);display:grid;place-items:center;font-weight:700;font-size:13px}
+.pv-top .mono{font-size:12.5px}
+.chip{margin-left:auto;font-size:12px;font-weight:600;background:var(--soft);border-radius:var(--pill);padding:4px 11px;color:var(--ink2)}
+.score{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;padding:20px 0 18px}
+.score small{display:block;font-size:14px;font-weight:600;color:var(--ink2)}
+.score b{font-size:64px;font-weight:300;line-height:1;letter-spacing:-.04em;font-variant-numeric:tabular-nums}
+.score sup{font-size:15px;font-weight:500;color:var(--ink3);margin-left:4px;letter-spacing:0;vertical-align:28px}
+.score .note{font-size:13px;color:var(--ink2);text-align:right}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.stat{background:var(--canvas);border-radius:var(--r-sm);padding:14px 16px;display:grid;grid-template-columns:auto 1fr;gap:4px 12px;align-items:center}
+.dot{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;grid-row:1/3}
+.dot svg{width:15px;height:15px;color:#fff}
+.dot.green{background:var(--green)}.dot.blue{background:var(--blue)}.dot.pink{background:var(--pink)}.dot.ink{background:var(--ink)}
+.stat span{font-size:12.5px;color:var(--ink2);line-height:1.2}
+.stat b{font-size:22px;font-weight:500;line-height:1;font-variant-numeric:tabular-nums}
+.stat b sup{font-size:12px;color:var(--ink3);font-weight:500}
+.track{margin-top:18px}
+.track .row{display:flex;justify-content:space-between;font-size:13px;color:var(--ink2);margin-bottom:8px}
+.track .row b{color:var(--ink);font-weight:600}
+.bar{height:12px;border-radius:var(--pill);background:var(--soft);overflow:hidden}
+.bar i{display:block;height:100%;width:22%;border-radius:var(--pill);background:repeating-linear-gradient(135deg,var(--green) 0 4px,#7DC59A 4px 8px)}
+.finding{margin-top:16px;display:flex;align-items:center;gap:12px;border-top:1px solid var(--line);padding-top:16px;font-size:14px}
+.finding .sev{font-size:11.5px;font-weight:700;border-radius:var(--pill);padding:3px 10px;background:#FFE6F2;color:#B0105E;flex:none}
+.pv-cap{text-align:center;font-size:12.5px;color:var(--ink3);margin-top:14px}
+
+/* sections */
+section.s{padding:96px 0}
+section.s.white{background:var(--card)}
+.sh{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.8fr);gap:24px 64px;align-items:end;margin-bottom:48px}
+.label{font:500 12px var(--fm);color:var(--ink2);margin-bottom:16px;display:block}
+h2{font-size:clamp(32px,3.8vw,48px);font-weight:300;letter-spacing:-.03em}
+.sh p{color:var(--ink2);font-size:16.5px}
+
+.checks{display:grid;grid-template-columns:repeat(5,1fr);gap:14px}
+.check{background:var(--canvas);border-radius:var(--r-sm);padding:24px 22px 26px;display:flex;flex-direction:column;gap:10px}
+.s:not(.white) .check{background:var(--card)}
+.ic{width:42px;height:42px;border-radius:50%;background:var(--card);display:grid;place-items:center;margin-bottom:14px}
+.s.white .ic{background:var(--card)}
+.ic svg{width:20px;height:20px}
+.check h3{font-size:19px;font-weight:500;letter-spacing:-.015em;line-height:1.25}
+.check p{font-size:14px;color:var(--ink2)}
+.check .k{font:500 11.5px var(--fm);color:var(--ink3)}
+
+.steps{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;list-style:none;margin:0;padding:0;counter-reset:s}
+.steps li{counter-increment:s;background:var(--card);border-radius:var(--r-sm);padding:26px 24px}
+.steps li::before{content:"0" counter(s);display:block;font:400 13px var(--fm);color:var(--ink3);margin-bottom:46px}
+.steps h3{font-size:20px;font-weight:500;letter-spacing:-.015em;margin-bottom:8px}
+.steps p{font-size:14px;color:var(--ink2)}
+
+/* plans */
+.plans{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.plan{border-radius:var(--r);padding:36px;display:flex;flex-direction:column;background:var(--canvas)}
+.plan.dark{background:var(--ink);color:#fff}
+.plan .top{display:flex;justify-content:space-between;align-items:center}
+.plan h3{font-size:26px;font-weight:500;letter-spacing:-.02em}
+.plan .badge{font-size:12px;font-weight:600;border-radius:var(--pill);padding:5px 12px;background:var(--card);color:var(--ink)}
+.plan.dark .badge{background:rgba(255,255,255,.12);color:#fff}
+.price{margin:26px 0 6px;font-size:56px;font-weight:300;letter-spacing:-.04em;line-height:1}
+.price small{font-size:15px;font-weight:500;letter-spacing:0;color:var(--ink2);margin-left:8px}
+.plan.dark .price small,.plan.dark .sub{color:rgba(255,255,255,.66)}
+.plan .sub{color:var(--ink2);font-size:15px}
+.plan ul{list-style:none;margin:28px 0 34px;padding:28px 0 0;border-top:1px solid var(--line);display:grid;gap:14px;flex:1}
+.plan.dark ul{border-color:rgba(255,255,255,.14)}
+.plan li{display:grid;grid-template-columns:20px 1fr;gap:12px;font-size:15px}
+.plan li svg{width:18px;height:18px;margin-top:2px;color:var(--green)}
+.plan.dark li svg{color:#7DDB9E}
+.plan .btn{align-self:flex-start}
+.plan-note{margin-top:22px;font-size:13.5px;color:var(--ink2);text-align:center}
+
+/* faq */
+.faq{max-width:820px}
+.faq details{border-top:1px solid var(--line)}
+.faq details:last-child{border-bottom:1px solid var(--line)}
+.faq summary{list-style:none;cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:20px;padding:24px 0;font-size:19px;font-weight:500;letter-spacing:-.01em}
+.faq summary::-webkit-details-marker{display:none}
+.faq summary::after{content:"";width:34px;height:34px;flex:none;border-radius:50%;background:var(--soft) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23141414' stroke-width='1.8' stroke-linecap='round'%3E%3Cpath d='M12 6v12M6 12h12'/%3E%3C/svg%3E") center/16px no-repeat;transition:transform .15s}
+.faq details[open] summary::after{transform:rotate(45deg)}
+.faq details p{padding:0 54px 26px 0;color:var(--ink2);font-size:15.5px}
+
+/* closing */
+.closing{padding:0 0 96px}
+.band{background:var(--ink);color:#fff;border-radius:var(--r);padding:72px 64px;display:grid;grid-template-columns:1fr auto;gap:40px;align-items:center}
+.band h2{font-size:clamp(32px,4vw,52px)}
+.band p{color:rgba(255,255,255,.66);font-size:17px;margin-top:14px;max-width:520px}
+footer{border-top:1px solid var(--line);padding:28px 0 36px;font-size:13.5px;color:var(--ink2)}
+footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
+
+@media (max-width:1060px){
+  .checks{grid-template-columns:repeat(3,1fr)}
+  .steps{grid-template-columns:1fr 1fr}
+}
+@media (max-width:960px){
+  nav{display:none}
+  .hero .wrap{grid-template-columns:1fr;gap:48px}
+  .preview{max-width:560px}
+  .sh{grid-template-columns:1fr;gap:16px}
+  .plans{grid-template-columns:1fr}
+  .band{grid-template-columns:1fr;padding:48px 36px}
+}
+@media (max-width:640px){
+  .wrap{padding:0 20px}
+  .who{display:none}
+  .hero{padding:28px 0 64px}
+  section.s{padding:64px 0}
+  .checks,.steps,.choices{grid-template-columns:1fr}
+  .stats{grid-template-columns:1fr}
+  .plan{padding:28px 24px}
+  .cta-row .btn{width:100%}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="g" viewBox="0 0 48 48"><path fill="#FFC107" d="M43.6 20.1H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.6-.4-3.9z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.1H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.6-.4-3.9z"/></symbol>
+  <symbol id="ok" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+</svg>
+
+<header><div class="wrap">
+  <a class="brand" href="/welcome">Papermark.</a>
+  <nav aria-label="Page sections"><a class="link" href="#checks">What we check</a><a class="link" href="#how">How it works</a><a class="link" href="#plans">Free or full</a><a class="link" href="#faq">Questions</a></nav>
+  <div class="acct">
+    <span data-out><a class="btn" data-signin href="/api/free-audit/google/signin?next=/welcome"><svg><use href="#g"/></svg>Sign in</a></span>
+    <span data-in hidden><span class="who" id="who"></span> <button class="signout" id="signout" type="button">Sign out</button></span>
+  </div>
+</div></header>
+
+<main>
+<section class="hero"><div class="wrap">
+  <div data-out>
+    <span class="tag"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="11" cy="11" r="6"/><path d="m20 20-4.2-4.2"/></svg></i>SEO &amp; AI search audit</span>
+    <h1>See your website the way Google and <span class="serif">AI&nbsp;answers</span> see it.</h1>
+    <p class="lead">Papermark reads your site the way search engines and AI assistants do, finds what holds it back, and gives you the fix for every issue. Start free. Go deeper when you're ready.</p>
+    <div class="cta-row">
+      <a class="btn pri" data-signin href="/api/free-audit/google/signin?next=/welcome"><svg><use href="#g"/></svg>Sign in with Google</a>
+      <a class="link" href="#plans">Compare free and full →</a>
+    </div>
+    <p class="msg" data-msg role="status"></p>
+    <ul class="facts">
+      <li><svg><use href="#ok"/></svg>Read-only access</li>
+      <li><svg><use href="#ok"/></svg>No card for the free audit</li>
+      <li><svg><use href="#ok"/></svg>Report sent to your inbox</li>
+    </ul>
+  </div>
+
+  <div class="choose" id="choose" data-in hidden>
+    <span class="tag"><i><svg viewBox="0 0 24 24"><use href="#ok"/></svg></i><span id="hello">You're signed in</span></span>
+    <h1>Which audit would you like?</h1>
+    <p class="lead">Both start the same way: an AI agent reads your site and fills in your business details, and you confirm them. The full audit then reviews every page.</p>
+    <div class="choices">
+      <a class="choice" href="/audit?tier=free"><b>Free audit</b><span>Rule-based checks on up to 25 pages. Report in about 1–1.5 hours.</span><em>Start free audit →</em></a>
+      <a class="choice dark" href="/audit?tier=paid"><b>Full audit</b><span>An AI agent reviews every page for SEO and AI search issues.</span><em>Start full audit →</em></a>
+    </div>
+  </div>
+
+  <aside class="preview-wrap" aria-label="Example report">
+    <div class="preview">
+      <div class="pv-top"><span class="fav" aria-hidden="true">Y</span><span class="mono">yourwebsite.com</span><span class="chip">Example report</span></div>
+      <div class="score">
+        <div><small>Search health</small><b>68<sup>/100</sup></b></div>
+        <p class="note">14 issues found<br>3 need you</p>
+      </div>
+      <div class="stats">
+        <div class="stat"><span class="dot green"><svg viewBox="0 0 24 24"><use href="#ok"/></svg></span><span>Pages crawled</span><b>25<sup> /25</sup></b></div>
+        <div class="stat"><span class="dot blue"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 12h16M14 6l6 6-6 6"/></svg></span><span>Issues to fix</span><b>14</b></div>
+        <div class="stat"><span class="dot pink"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="8" r="3.5"/><path d="M5 20c1-4 4-6 7-6s6 2 7 6"/></svg></span><span>Need your input</span><b>3</b></div>
+        <div class="stat"><span class="dot ink"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 3l2.2 5.8L20 11l-5.8 2.2L12 19l-2.2-5.8L4 11l5.8-2.2z"/></svg></span><span>AI answers citing you</span><b>2<sup> /12</sup></b></div>
+      </div>
+      <div class="track"><div class="row"><span>Fixes verified on the live site</span><b>3/14</b></div><div class="bar" role="img" aria-label="3 of 14 fixes verified"><i></i></div></div>
+      <div class="finding"><span class="sev">High</span><span>Homepage title is cut off in Google results</span></div>
+    </div>
+    <p class="pv-cap">Illustration with sample numbers</p>
+  </aside>
+</div></section>
+
+<section class="s white" id="checks"><div class="wrap">
+  <div class="sh"><div><span class="label">What the audit answers</span><h2>Five questions every site owner should be able to answer.</h2></div>
+    <p>Every finding sits under one of these questions, is ranked by what it costs you, and comes with a plain-English fix.</p></div>
+  <div class="checks">
+    <article class="check"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4-4"/></svg></span><span class="k">Indexing</span><h3>Can Google find your pages?</h3><p>Crawl errors, blocked pages, broken links and sitemaps.</p></article>
+    <article class="check"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3l12 7-5 1.5L9.5 17z"/><path d="m12 11.5 5 5"/></svg></span><span class="k">Click appeal</span><h3>Will people click your result?</h3><p>Titles, descriptions, content and rich-result markup.</p></article>
+    <article class="check"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M13 3 5 14h6l-1 7 8-11h-6z"/></svg></span><span class="k">Experience</span><h3>Is your site fast, safe and mobile-friendly?</h3><p>Core Web Vitals, HTTPS, security headers and mobile layout.</p></article>
+    <article class="check"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l2.2 5.8L20 11l-5.8 2.2L12 19l-2.2-5.8L4 11l5.8-2.2z"/></svg></span><span class="k">AI search</span><h3>Are you ready for AI answers?</h3><p>Whether ChatGPT, Perplexity and AI Overviews can read and cite you.</p></article>
+    <article class="check"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19V5M4 19h16"/><path d="m7 14 4-4 3 3 5-6"/></svg></span><span class="k">Results</span><h3>Is search bringing you results?</h3><p>Clicks, rankings and engagement from your Google data.</p></article>
+  </div>
+</div></section>
+
+<section class="s" id="how"><div class="wrap">
+  <div class="sh"><div><span class="label">How it works</span><h2>Four steps. <span class="serif">You</span> only type your address.</h2></div>
+    <p>The AI agent does the form-filling. You check what it found and correct anything it got wrong.</p></div>
+  <ol class="steps">
+    <li><h3>Sign in with Google</h3><p>So we know where to send your report. Access is read-only.</p></li>
+    <li><h3>Choose free or full</h3><p>Start free. You can upgrade to the full audit later.</p></li>
+    <li><h3>Confirm your details</h3><p>An AI agent reads your site and fills in your business, audience and competitors. You confirm them.</p></li>
+    <li><h3>Get your report</h3><p>Problems ranked by impact, with the evidence and the fix for each. We email you when it's ready.</p></li>
+  </ol>
+</div></section>
+
+<section class="s white" id="plans"><div class="wrap">
+  <div class="sh"><div><span class="label">Free or full</span><h2>Start with a check-up. Go deeper when it's worth it.</h2></div>
+    <p>The free audit runs fixed checks. The full audit adds an AI review of every page, covering both Google and AI answers.</p></div>
+  <div class="plans">
+    <article class="plan">
+      <div class="top"><h3>Free audit</h3><span class="badge">Report in 1–1.5 hours</span></div>
+      <p class="price">$0</p><p class="sub">No card needed.</p>
+      <ul>
+        <li><svg><use href="#ok"/></svg>AI agent fills in your business details</li>
+        <li><svg><use href="#ok"/></svg>Rule-based checks on up to 25 pages</li>
+        <li><svg><use href="#ok"/></svg>Indexing, click appeal, speed and AI crawler access</li>
+        <li><svg><use href="#ok"/></svg>The fix for every issue, in plain English</li>
+      </ul>
+      <a class="btn" data-go="free" href="/api/free-audit/google/signin?next=/welcome">Start free audit</a>
+    </article>
+    <article class="plan dark">
+      <div class="top"><h3>Full audit</h3><span class="badge">Recommended</span></div>
+      <p class="price">One-time<small>payment</small></p><p class="sub">Price confirmed before you pay.</p>
+      <ul>
+        <li><svg><use href="#ok"/></svg>Everything in the free audit</li>
+        <li><svg><use href="#ok"/></svg>An AI agent reads every page of your site</li>
+        <li><svg><use href="#ok"/></svg>SEO and AI search (AEO/GEO) issues, with evidence</li>
+        <li><svg><use href="#ok"/></svg>A ranked fix list: what to do first and why</li>
+        <li><svg><use href="#ok"/></svg>Search Console and Analytics data, if you allow it</li>
+      </ul>
+      <a class="btn inv" data-go="paid" href="/api/free-audit/google/signin?next=/welcome">Start full audit</a>
+    </article>
+  </div>
+  <p class="plan-note">Results are evidence to review, not a promise of rankings or AI citations.</p>
+</div></section>
+
+<section class="s" id="faq"><div class="wrap">
+  <div class="sh"><div><span class="label">Questions</span><h2>Before you start.</h2></div></div>
+  <div class="faq">
+    <details><summary>Do you change anything on my website?</summary><p>No. The audit only reads your public pages, the way a search engine does. Google access is read-only too.</p></details>
+    <details><summary>Why sign in with Google?</summary><p>So we know who the report is for and where to send it. If you allow it, the audit also reads your Search Console and Analytics data. We never write to your Google account.</p></details>
+    <details><summary>Why does the free report take an hour or more?</summary><p>Free audits wait in a shared queue. Your report is usually ready in 1 to 1.5 hours, and we email you the link. You can close the page in the meantime.</p></details>
+    <details><summary>What does the AI agent fill in?</summary><p>Your business name, what you sell, who you sell to and your main competitors, read from your own site. You see every field and can correct it before the audit runs.</p></details>
+    <details><summary>Can you guarantee better rankings or AI citations?</summary><p>No one honestly can. The report shows what we found, the evidence behind it and how to fix it. Whether to act on it is your call.</p></details>
+  </div>
+</div></section>
+
+<section class="closing"><div class="wrap">
+  <div class="band">
+    <div><h2>Find out what's holding your site <span class="serif">back.</span></h2><p>Sign in, enter your address and the AI agent does the rest.</p></div>
+    <span data-out><a class="btn inv" data-signin href="/api/free-audit/google/signin?next=/welcome"><svg><use href="#g"/></svg>Sign in with Google</a></span>
+    <span data-in hidden><a class="btn inv" href="#choose">Choose your audit</a></span>
+  </div>
+</div></section>
+</main>
+
+<footer><div class="wrap"><span>© Papermark</span><span>Read-only audits · Nothing on your site is changed</span></div></footer>
+
+<script>
+(() => {
+  const $$ = s => [...document.querySelectorAll(s)];
+  const msg = document.querySelector("[data-msg]");
+  const notes = {expired: "That sign-in link expired. Please try again.", cancelled: "Sign-in was cancelled.", error: "Google sign-in didn't complete. Please try again."};
+  const hash = location.hash.match(/google=(\w+)/);
+  if (hash && notes[hash[1]]) { msg.textContent = notes[hash[1]]; history.replaceState(null, "", location.pathname); }
+
+  function show(s) {
+    const inn = !!s.signed_in;
+    $$("[data-in]").forEach(e => e.hidden = !inn);
+    $$("[data-out]").forEach(e => e.hidden = inn);
+    if (inn) {
+      document.getElementById("who").textContent = s.email || "";
+      document.getElementById("hello").textContent = s.email ? `Signed in as ${s.email}` : "You're signed in";
+      $$("[data-go]").forEach(a => a.href = `/audit?tier=${a.dataset.go}`);
+      if (location.hash === "#signedin") { history.replaceState(null, "", location.pathname); scrollTo(0, 0); }
+    } else if (s.google_available === false) {
+      $$("[data-signin],[data-go]").forEach(a => a.addEventListener("click", e => {
+        e.preventDefault(); msg.textContent = "Google sign-in isn't set up on this server yet."; scrollTo({top: 0, behavior: "smooth"});
+      }));
+    }
+  }
+
+  // ?preview=in shows the signed-in view without Google, for reviewing the design
+  if (new URLSearchParams(location.search).get("preview") === "in") show({signed_in: true, email: "you@yourwebsite.com"});
+  else fetch("/api/free-audit/session", {credentials: "same-origin"}).then(r => r.ok ? r.json() : {}).then(show).catch(() => {});
+
+  document.getElementById("signout").addEventListener("click", () =>
+    fetch("/api/free-audit/signout", {method: "POST", credentials: "same-origin"}).finally(() => location.replace("/welcome")));
+})();
+</script>
+</body>
+</html>

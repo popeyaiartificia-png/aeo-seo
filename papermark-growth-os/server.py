@@ -24,6 +24,8 @@ KEYS_FILE = HERE / "data" / "keys.json"  # ponytail: plain JSON on this machine;
 ONBOARD_MAP = {"semrush": "SEMRUSH_KEY", "ahrefs": "AHREFS_KEY", "gsc": "GSC_SITE", "ga4": "GA4_PROPERTY"}
 
 def env_keys():
+    """Server-wide settings: the process environment (how hosts like Render pass them), with .env filling in anything it
+    doesn't set. An empty variable counts as not set."""
     out = {}
     f = HERE / ".env"
     if f.exists():
@@ -31,7 +33,7 @@ def env_keys():
             if "=" in line and not line.lstrip().startswith("#"):
                 k, v = line.split("=", 1)
                 out[k.strip()] = v.strip().strip('"')
-    return out
+    return out | {k: v for k, v in os.environ.items() if v}
 
 def pkey(co, pr):
     """A project's key bucket. Project ids are only unique within a company, so the bucket carries both."""
@@ -620,7 +622,7 @@ def google_disconnect(req: Request):
 ASSETS = ("xlsx.full.min.js", "fonts.css", "aeo_toolkit.js", "sve_features.js", "vantage_ui.js", "before_audit.js", "brand_memory.js", "onboard_ai.js", "persist.js", "start.js", "growth_backend.js", "rank_ui.js", "blog_ui.js", "blog_studio.js", "portal.js", "portal.css", "premium.css", "theme.css", "atelier.css", "icons.js", "topbar.js", "site_repo.js", "merge.js")
 PUBLIC_PATHS = {"/audit", "/welcome", "/directory", "/healthz", "/manifest.webmanifest", "/sw.js"} | {"/" + a for a in ASSETS}
 PUBLIC_PREFIXES = ("/b/", "/r/", "/live/", "/embed/", "/free-audit/", "/api/free-audit", "/invite/")  # blogs, token links, free audit, set-password
-APP_PASSWORD = os.getenv("APP_PASSWORD") or env_keys().get("APP_PASSWORD", "")
+APP_PASSWORD = env_keys().get("APP_PASSWORD", "")
 
 
 class LoginMiddleware:

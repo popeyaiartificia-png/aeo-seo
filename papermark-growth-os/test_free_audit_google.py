@@ -161,3 +161,15 @@ def test_sign_in_without_server_setup_is_explained(c):  # noqa: F811
 def g_state_text() -> str:
     import growth_routes as g
     return g.STATE_FILE.read_text(encoding="utf-8")
+
+
+def test_sign_in_returns_only_to_known_pages(c, monkeypatch):  # noqa: F811
+    wire(monkeypatch)
+    monkeypatch.setattr(server, "env_keys", lambda: {**KEYS, "GOOGLE_CLIENT_ID": "cid", "GOOGLE_CLIENT_SECRET": "cs"})
+    monkeypatch.setattr(fg, "TRANSPORT", httpx.MockTransport(google_api([])))
+    monkeypatch.setattr(fg, "_sessions", {})
+    for asked, back in (("/welcome", "/welcome"), ("https://evil.example/", "/audit"), ("//evil.example", "/audit")):
+        q = parse_qs(urlsplit(c.get(f"/api/free-audit/google/signin?next={asked}", follow_redirects=False).headers["location"]).query)
+        r = c.get(f"/api/free-audit/google/callback?state={q['state'][0]}&code=abc", follow_redirects=False)
+        assert r.headers["location"] == f"{back}#signedin"
+    assert c.get("/welcome").status_code == 200

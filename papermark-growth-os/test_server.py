@@ -119,6 +119,21 @@ def test_free_audit_lead_page_only_by_its_random_slug(tmp_path, monkeypatch):
     assert c.post(f"/free-audit/{slug}", data=form).status_code == 404
 
 
+def test_settings_come_from_the_environment(tmp_path, monkeypatch):
+    """Audit N7: hosts like Render pass settings as environment variables; .env only fills in what they don't set,
+    and never goes into the Docker image."""
+    monkeypatch.setattr(server, "HERE", tmp_path)
+    (tmp_path / ".env").write_text('GEMINI_KEY=from-file\nPSI_KEY="file-psi"\n# PM_TEST_COMMENTED=1\n', encoding="utf-8")
+    monkeypatch.setenv("GEMINI_KEY", "from-env")
+    monkeypatch.setenv("PM_TEST_BLOG_BASE", "blogs.example.com")
+    monkeypatch.setenv("PSI_KEY", "")  # set but empty: .env still applies
+    k = server.env_keys()
+    assert k["GEMINI_KEY"] == "from-env" and k["PSI_KEY"] == "file-psi" and k["PM_TEST_BLOG_BASE"] == "blogs.example.com"
+    assert "PM_TEST_COMMENTED" not in k
+    ignored = (server.Path(server.__file__).parent / ".dockerignore").read_text().split()
+    assert ".env" in ignored and "data/*.json" in ignored
+
+
 def test_search_console_connection(tmp_path, monkeypatch):
     monkeypatch.setattr(server, "KEYS_FILE", tmp_path / "keys.json")
     monkeypatch.setattr(server, "env_keys", lambda: {})

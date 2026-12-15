@@ -18,7 +18,6 @@ import html
 import io
 import json
 import math
-import os
 import re
 import secrets
 import time
@@ -179,8 +178,7 @@ def app_hosts(req: Request | None = None) -> set[str]:
     CNAME target and the address of this request. Never a blog's domain: they already reach this server, so a claim on one
     would 'verify' and then serve a blog instead of the app, on the origin that holds everyone's sign-in."""
     k = srv.env_keys()
-    get = lambda n: os.getenv(n) or k.get(n) or ""  # noqa: E731 - a host's env vars, or .env locally
-    names = [get("PUBLIC_URL"), get("BLOG_CNAME_TARGET"), *get("APP_HOSTS").split(","), req.url.hostname if req else ""]
+    names = [k.get("PUBLIC_URL", ""), k.get("BLOG_CNAME_TARGET", ""), *k.get("APP_HOSTS", "").split(","), req.url.hostname if req else ""]
     return {h for n in names if (h := _bare(n))}
 
 

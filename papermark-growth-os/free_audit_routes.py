@@ -6,7 +6,6 @@ from __future__ import annotations
 
 import hmac
 import json
-import os
 import secrets
 import threading
 import time
@@ -160,7 +159,7 @@ def _authorized_data(credentials: dict, url: str) -> dict:
 
 
 def _signature(report: dict) -> str:
-    configured = os.getenv("FREE_AUDIT_SIGNING_KEY") or g.srv.env_keys().get("FREE_AUDIT_SIGNING_KEY")
+    configured = g.srv.env_keys().get("FREE_AUDIT_SIGNING_KEY")
     if configured:
         key = configured.encode()
     else:
