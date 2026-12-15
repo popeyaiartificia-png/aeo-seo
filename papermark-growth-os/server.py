@@ -8,7 +8,7 @@ import base64, csv, io, json, os, re, secrets, time
 from datetime import date, timedelta
 from hashlib import sha256
 from pathlib import Path
-from urllib.parse import quote
+from urllib.parse import parse_qsl, quote
 
 import accounts
 import db
@@ -71,6 +71,8 @@ def mask(k, v):
 def keys_status(req: Request):
     co, pr = ids(req)
     s = store()
+    if accounts.current(req)["role"] == "client":  # a client sees only the tools they connected, never ours
+        return {"company": {}, "project": {k: mask(k, v) for k, v in s["project"].get(pr, {}).items()}, "server": []}
     return {
         "company": {k: mask(k, v) for k, v in s["company"].get(co, {}).items()},
         "project": {k: mask(k, v) for k, v in s["project"].get(pr, {}).items()},
@@ -86,6 +88,8 @@ async def keys_save(req: Request):
     else:  # onboarding form: {project, keys:{semrush, ahrefs, gsc, ...}}
         level, pr = "project", body.get("project") or pr
         keys = {ONBOARD_MAP[k]: v for k, v in (body.get("keys") or {}).items() if k in ONBOARD_MAP and v}
+    if accounts.current(req)["role"] == "client":  # only the project in the (already checked) X-Project header
+        level, pr = "project", ids(req)[1]
     owner = co if level == "company" else pr
     if not owner:
         raise HTTPException(400, "no company/project id")
@@ -482,7 +486,7 @@ def google_callback(req: Request, state: str = "", code: str = "", error: str = 
 
 @app.get("/api/google/status")
 def google_status(req: Request):
-    k = keys_for(req)
+    k = store()["project"].get(ids(req)[1], {}) if accounts.current(req)["role"] == "client" else keys_for(req)  # not the agency's Google
     return {"setup": bool(env_keys().get("GOOGLE_CLIENT_ID")), "connected": bool(k.get("GOOGLE_REFRESH_TOKEN")),
             "service_account": bool(k.get("GSC_SERVICE_ACCOUNT")), "email": k.get("GOOGLE_EMAIL", ""),
             "gsc": k.get("GSC_SITE", ""), "ga4": k.get("GA4_PROPERTY", "")}
@@ -524,7 +528,13 @@ class LoginMiddleware:
         except ValueError:
             name, given = "", ""
         user = given and await run_in_threadpool(accounts.authenticate, name, given, APP_PASSWORD)
-        if user and not accounts.allowed(user, path):
+        if path == "/api/google/connect":  # a browser redirect: the workspace is in the query, not in headers
+            q = dict(parse_qsl(scope.get("query_string", b"").decode("latin-1")))
+            co, pr = q.get("company", ""), q.get("project", "")
+        else:
+            h = {k.decode("latin-1"): v.decode("latin-1") for k, v in scope.get("headers") or []}
+            co, pr = h.get("x-company", ""), h.get("x-project", "")
+        if user and not accounts.allowed(user, path, scope.get("method", "GET"), co, pr):
             await send({"type": "http.response.start", "status": 403, "headers": [(b"content-type", b"text/plain")]})
             return await send({"type": "http.response.body", "body": b"Not available on a client login"})
         if user:

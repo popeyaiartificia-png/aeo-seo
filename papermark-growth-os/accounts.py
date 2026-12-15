@@ -2,7 +2,8 @@
 does the work). Roles:
   owner  - everything, and manages users here
   team   - everything except managing users
-  client - only the projects listed on their account, and only the client portal (GET/POST /api/state, /api/me)
+  client - only the projects listed on their account, and only the client portal: /api/state, /api/me, plus connecting
+           their own tools (keys, Google sign-in) and reading their blog posts, for their own projects only
 APP_PASSWORD still works (any username) as the owner's break-glass login, and to bootstrap the first users.
 Invites: POST /api/users makes a one-time link (/invite/<token>, 7 days) where the person sets their password. It is
 emailed when SMTP_HOST is set (API keys page or .env); otherwise the owner copies the link from the response.
@@ -29,7 +30,11 @@ srv = None  # set by server.py (keys_for, env_keys)
 USERS_FILE = Path(__file__).parent / "data" / "users.json"
 ROLES = ("owner", "team", "client")
 INVITE_TTL = 7 * 86400
-CLIENT_PATHS = {"/api/state", "/api/me"}  # ponytail: widen when the client portal starts calling other APIs
+CLIENT_PATHS = {"/api/state", "/api/me"}
+CLIENT_OAUTH = "/api/google/callback"  # Google's redirect: the project was checked at /api/google/connect and rides in its nonce
+# Client portal → Connections and Content: these act on one project, which must be one of the client's own.
+CLIENT_PROJECT_PATHS = {"/api/keys", "/api/keys/status", "/api/keys/test", "/api/google/connect", "/api/google/status", "/api/google/disconnect"}
+CLIENT_READ = re.compile(r"^/api/blogs(/[^/]+/posts)?$")  # GET only: published posts in the client's Content page
 _cache: dict = {"at": 0.0, "doc": None}
 
 
@@ -83,8 +88,13 @@ def authenticate(email: str, pw: str, app_password: str) -> dict | None:
     return None
 
 
-def allowed(user: dict, path: str) -> bool:
-    return user["role"] != "client" or not path.startswith("/api/") or path in CLIENT_PATHS
+def allowed(user: dict, path: str, method: str = "GET", company: str = "", project: str = "") -> bool:
+    """company/project: the workspace the request acts on (X-Company/X-Project, or the query of /api/google/connect)."""
+    if user["role"] != "client" or not path.startswith("/api/") or path in CLIENT_PATHS or path == CLIENT_OAUTH:
+        return True
+    if path in CLIENT_PROJECT_PATHS or (method == "GET" and CLIENT_READ.match(path)):
+        return f"{company}::{project}" in set(user["projects"])
+    return False
 
 
 def public(email: str, u: dict) -> dict:

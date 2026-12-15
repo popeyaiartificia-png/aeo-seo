@@ -43,6 +43,21 @@ def test_accounts(tmp_path, monkeypatch):
     assert c.get("/api/keys/status", auth=ana).status_code == 403
     assert c.get("/api/users", auth=ana).status_code == 403
 
+    # client portal → Connections: own project only, project-level keys only, never the agency's keys
+    monkeypatch.setattr(server, "KEYS_FILE", tmp_path / "keys.json")
+    mine, theirs = {"X-Company": "ag1", "X-Project": "p1"}, {"X-Company": "ag1", "X-Project": "p2"}
+    c.post("/api/keys", auth=owner, headers=mine, json={"level": "company", "keys": {"SEMRUSH_KEY": "agency-secret"}})
+    assert c.post("/api/keys", auth=ana, headers=theirs, json={"level": "project", "keys": {"SEMRUSH_KEY": "x"}}).status_code == 403
+    assert c.post("/api/keys", auth=ana, headers=mine, json={"level": "company", "keys": {"AHREFS_KEY": "client-key"}}).status_code == 200
+    st = c.get("/api/keys/status", auth=ana, headers=mine).json()
+    assert st["company"] == {} and st["server"] == [] and st["project"] == {"AHREFS_KEY": "…-key"}  # saved on p1, not the agency
+    assert "AHREFS_KEY" not in c.get("/api/keys/status", auth=owner, headers=mine).json()["company"]
+    assert c.get("/api/google/connect?company=ag1&project=p2", auth=ana, follow_redirects=False).status_code == 403
+    assert c.get("/api/google/connect?company=ag1&project=p1", auth=ana, follow_redirects=False).status_code in (302, 307)
+    assert c.get("/api/blogs", auth=ana, headers=mine).status_code != 403
+    assert c.post("/api/blogs", auth=ana, headers=mine, json={"name": "x"}).status_code == 403  # read only
+    assert c.get("/api/positions", auth=ana, headers=mine).status_code == 403  # every other API stays closed
+
     # a client save changes only their project, even if they send changes to another one
     root["savedAt"] = 2
     root["agencies"][0]["projects"][0]["state"] = {"x": 10}

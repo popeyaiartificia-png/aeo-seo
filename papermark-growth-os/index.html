@@ -778,9 +778,10 @@ async function stageAction(it, action, payload={}){
       const extra=`${typeof scopedPrompt==='function'?scopedPrompt(it):''}${wsk?'Skill “'+wsk.name+'”: '+wsk.prompt+'\n':''}${wp?'Prompt “'+wp.name+'” v'+wp.versions.length+': '+fillPrompt(wp.text,{url:it.url,kw:it.kw,ctype:it.ctype,funnel:it.funnel})+'\n':''}${it.customPrompt?'Custom instructions: '+it.customPrompt+'\n':''}`;
       let d=null; const I=blogIdent();
       // blog engine first: master SEO/AEO prompt + keyword research + scraped pages + quality gate (blog_routes.py)
-      if(S.setup?.backend && I.name && I.services){ try{ const kd=blogKwData(); const j=await blogApi('/api/blog-engine/draft',{...blogCtx(),identity:{...I,audience:it.aud||I.audience,country:it.loc||I.country},question:it.title,keyword:it.kw||'',related:String(it.kw2||'').split(',').map(x=>x.trim()).filter(Boolean),words:it.cs.briefMeta?.rec||blogS().words,language:aiv().settings.lang,rules:[kd.rules,extra,it.note||'',it.cs.brief?'Outline to follow:\n'+it.cs.brief:''].filter(Boolean).join('\n')});
+      if(S.setup?.backend && I.name && I.services){ try{ const kd=blogKwData(); const j=await blogApi('/api/blog-engine/draft',{...blogCtx(),...(window.blogPrompts?.()||{}),identity:{...I,audience:it.aud||I.audience,country:it.loc||I.country},question:it.title,keyword:it.kw||'',related:String(it.kw2||'').split(',').map(x=>x.trim()).filter(Boolean),words:it.cs.briefMeta?.rec||blogS().words,language:aiv().settings.lang,rules:[kd.rules,extra,it.note||'',it.cs.brief?'Outline to follow:\n'+it.cs.brief:''].filter(Boolean).join('\n')});
         it.cs.seo={...j.draft,checks:j.checks,score:j.score,research:j.research}; d={text:j.draft.markdown,engine:j.model}; }catch(e){ H('Blog engine failed, using the basic writer: '+e.message,'A3'); } }
-      if(!d) d = await aiText(`${extra}Write page copy in markdown for "${it.title}" following this brief:\n${it.cs.brief}\nTarget about ${it.cs.briefMeta?.rec||1000} words, funnel ${it.cs.briefMeta?.funnel||''}. Primary keyword "${it.kw||it.title}" in the first sentence and one ## heading. Answer-first paragraphs. Include one internal markdown link to ${rel?rel.url:'/contact'} and end with a short call-to-action section pointing to the contact page. No guarantees, no invented facts or numbers.`, fbBody);
+      // no backend: the one browser writer prompt (bwPrompt), same as the Blog writer queue
+      if(!d) d = await aiText(bwPrompt(it,{skill:wsk?.id,prompt:wp?.id,words:it.cs.briefMeta?.rec||1000,notes:it.customPrompt||''}), fbBody);
       it.cs.body=d.text; it.after=d.text; it.engine=d.engine;
     } else if(!it.after){ const d=builtinDiag(it); it.after=d.after; }
     if(ag) ag.runs=(ag.runs||0)+1; it.busy=false; H(`${ag?.name||'Agent'} prepared the draft${it.engine?' ('+it.engine+')':''}`, it.owner);
@@ -6542,7 +6543,7 @@ function blogKwData(){ const c=mfCfg('content'), sel=new Set(c.kws||[]); const K
 async function blogDests(force){ const B=blogS(); if(B.dests&&!force) return B.dests; try{ B.dests=await blogApi('/api/blog-engine/destinations'); if(!B.blogId&&B.dests.hosted[0]) B.blogId=B.dests.hosted[0].id; if(!B.destPicked){ B.dest=B.dests.wordpress.ready?'wordpress':B.dests.webhook.ready?'webhook':'hosted'; } }catch(e){ B.dests={error:e.message,hosted:[],wordpress:{},webhook:{}}; } render(); return B.dests; }
 async function blogDraft(id){ const B=blogS(), it=B.items.find(x=>x.id===id); if(!it) return; const I=blogIdent(); if(!I.name||!I.services){ toast('Fill in “What the AI is told about you” in AI visibility → Strategy first'); return; }
   it.busy='Writing'; render();
-  try{ const j=await blogApi('/api/blog-engine/draft',{question:it.q,related:blogRelated(it.q),cited:blogCited(it.q),...blogCtx(),language:aiv().settings.lang});
+  try{ const j=await blogApi('/api/blog-engine/draft',{question:it.q,related:blogRelated(it.q),cited:blogCited(it.q),...blogCtx(),...(window.blogPrompts?.()||{}),language:aiv().settings.lang});
     Object.assign(it,{draft:j.draft,checks:j.checks,research:j.research,model:j.model,stage:'review',drafted:j.at}); it.log.push({at:nowIso(),msg:'Drafted with '+j.model}); }
   catch(e){ it.err=e.message; it.log.push({at:nowIso(),msg:'Draft failed: '+e.message}); toast('Draft failed: '+e.message); }
   it.busy=null; save(); render(); }

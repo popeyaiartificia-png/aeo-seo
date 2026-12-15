@@ -1,6 +1,7 @@
 // ===================== Papermark · Client view + Team view (portal.js) =====================
 // Two experiences on one app:
-//   Client view – a calm, visual portal: results, progress, AI visibility, approvals, reports. No tools, keys or internals.
+//   Client view – a calm, visual portal with a results-only page for every team feature, approvals, reports, plus
+//                 connecting their own tools and filling in their business profile. No formulas, prompts, agents or internals.
 //   Team view   – every tool, regrouped into ten clear sections that fold away.
 // Switch in the top bar. Open the app with ?client to show ONLY the client view (for presenting / sharing a screen).
 // ?client is a presentation lock only. A client *login* (accounts.py) is locked here too, and the server sends it only its own projects.
@@ -13,15 +14,23 @@
   const delta = (cur, prev) => prev ? Math.round(100 * (cur - prev) / prev) : (cur ? 100 : 0);
 
   // ---------------------------------------------------------------- client pages
+  // Every team feature has a results-only page here. Nothing shows how results are scored, planned or produced:
+  // no formulas, prompts, models, agents, sources or settings. Clients only read results, approve, connect their
+  // own tools and fill in their business profile.
   const CV = [
     ['cl_home', 'Overview', 'home'],
-    ['cl_growth', 'Search growth', 'chart'],
+    ['cl_plan', '90-day roadmap', 'clock'],
     ['cl_ai', 'AI visibility', 'spark'],
-    ['cl_work', 'Work & progress', 'task'],
+    ['cl_growth', 'Search growth', 'chart'],
+    ['cl_health', 'Site health', 'tool'],
     ['cl_content', 'Content & links', 'link'],
+    ['cl_work', 'Work & progress', 'task'],
     ['cl_approvals', 'Approvals', 'check'],
     ['cl_reports', 'Reports', 'list'],
+    ['cl_connect', 'Connections', 'plug'],
+    ['cl_profile', 'Business profile', 'page'],
   ];
+  const CV_ACCOUNT = 'cl_connect'; // nav: "Your account" starts here
   const CV_IDS = new Set(CV.map(x => x[0]));
 
   // ---------------------------------------------------------------- tiny SVG charts
@@ -51,9 +60,9 @@
     return `<div class="cl-donut"><svg viewBox="0 0 140 140" aria-hidden="true"><circle r="${R}" cx="70" cy="70" fill="none" stroke="var(--c-track)" stroke-width="18"/>${arcs}<text x="70" y="68" text-anchor="middle" class="big">${center}</text><text x="70" y="86" text-anchor="middle" class="small">${sub}</text></svg>
       <ul>${segs.map(s => `<li><i style="background:${s.c}"></i><span>${esc(s.l)}</span><b>${fmt(s.v)}</b></li>`).join('')}</ul></div>`;
   }
-  function ring(p, label, color = 'var(--c-accent)'){
+  function ring(p, label, color = 'var(--c-accent)', unit = '%'){
     const R = 44, C = 2 * Math.PI * R, len = C * Math.max(0, Math.min(100, p)) / 100;
-    return `<svg class="cl-ring" viewBox="0 0 110 110" role="img" aria-label="${esc(label)} ${p}%"><circle r="${R}" cx="55" cy="55" fill="none" stroke="var(--c-track)" stroke-width="10"/><circle r="${R}" cx="55" cy="55" fill="none" stroke="${color}" stroke-width="10" stroke-linecap="round" stroke-dasharray="${len} ${C}" transform="rotate(-90 55 55)"/><text x="55" y="60" text-anchor="middle">${p}%</text></svg>`;
+    return `<svg class="cl-ring" viewBox="0 0 110 110" role="img" aria-label="${esc(label)} ${p}%"><circle r="${R}" cx="55" cy="55" fill="none" stroke="var(--c-track)" stroke-width="10"/><circle r="${R}" cx="55" cy="55" fill="none" stroke="${color}" stroke-width="10" stroke-linecap="round" stroke-dasharray="${len} ${C}" transform="rotate(-90 55 55)"/><text x="55" y="60" text-anchor="middle">${p}${unit}</text></svg>`;
   }
   const bars = (rows, max) => `<div class="cl-bars">${rows.map(r => `<div class="cl-bar"><span class="l">${esc(r.l)}</span><span class="t"><i style="width:${max ? Math.max(2, 100 * r.v / max) : 0}%;${r.c ? 'background:' + r.c : ''}"></i></span><b>${r.txt ?? fmt(r.v)}</b></div>`).join('')}</div>`;
   const empty = (ic, msg) => `<div class="cl-empty">${ico(ic)}<p>${msg}</p></div>`;
@@ -67,9 +76,9 @@
     const top10 = R ? R.dist.top3.map((v, i) => v + (R.dist.p4_10[i] || 0)) : [];
     const items = S.items || [];
     const done = items.filter(i => i.flowState === 'done');
-    const ais = S.ais && S.ais.prompts && S.ais.prompts.length ? aisStats() : null;
+    const av = aivRes(), ais = av ? {vis: av.score, cited: av.cited, mentions: av.named} : S.ais && S.ais.prompts && S.ais.prompts.length ? aisStats() : null;
     const live = (S.backlinks || []).filter(b => /live/i.test(b.status || ''));
-    const health = (typeof healthScore === 'function' ? healthScore() : null) ?? (S.pages.length ? Math.round(100 * S.pages.filter(p => !p.noindex && p.formOk !== false).length / S.pages.length) : null);
+    const health = S.pages.length && typeof projectHealth === 'function' ? projectHealth() : null; // the same score the team sees
     return {R, n, back, top10, items, done, ais, live, health,
       org: R ? {cur: R.organic[n - 1], prev: R.organic[n - 1 - back]} : null,
       t10: R ? {cur: top10[n - 1], prev: top10[n - 1 - back]} : null};
@@ -86,6 +95,26 @@
   const PHASES = [['Planned', '#A5B4FC'], ['In progress', '#6366F1'], ['Awaiting approval', '#F59E0B'], ['Going live', '#06B6D4'], ['Live & verified', '#10B981']];
   const area_ = it => (typeof MOD !== 'undefined' && MOD[it.mod]?.n) || 'General';
   const manager = () => (S.team || []).find(m => m.type === 'human' && m.perm === 'owner') || (S.team || []).find(m => m.type === 'human');
+
+  // AI visibility results from the team's tracker (S.aiv): the latest answer per question, scored by the team's own
+  // aivScore. Only outcomes leave here: the score, who is named, what is cited. Never the answers' text (it shows how
+  // questions are asked), the score's parts, prompts or settings.
+  function aivRes(){
+    const A = S.aiv; if(!A?.prompts?.length || typeof aivEvidence !== 'function') return null;
+    const qs = A.prompts.filter(p => p.active !== false).map(p => ({q: p.q, rows: aivEvidence(p)?.results || []})).filter(x => x.rows.length);
+    if(!qs.length) return null;
+    const our = ourHost(), rows = qs.flatMap(x => x.rows), score = aivScore(rows).score;
+    const by = f => rows.filter(f).length, rivals = {}, cites = {};
+    rows.forEach(r => {
+      if(!r.mentioned.includes(our)) r.mentioned.forEach(b => { rivals[b] = (rivals[b] || 0) + 1; });
+      new Set((r.citations || []).filter(u => hostOf(u).endsWith(our)).map(u => { try{ return new URL(u.replace(/`/g, '')).pathname; }catch(_){ return '/'; } })).forEach(p => { cites[p] = (cites[p] || 0) + 1; });
+    });
+    const engines = [...new Set(rows.map(r => r.prov))].map(e => { const R = rows.filter(r => r.prov === e); return {e, n: R.length, named: R.filter(r => r.mentioned.includes(our)).length}; });
+    const hist = (A.runs || []).slice().reverse().map(r => ({m: new Date(r.at).toLocaleDateString('en-IN', {day: 'numeric', month: 'short'}), v: aivScore(r.results)?.score})).filter(h => h.v != null);
+    const top = o => Object.entries(o).sort((a, b) => b[1] - a[1]).slice(0, 8).map(([l, v]) => ({l, v}));
+    return {qs, rows, our, score, band: aivBand(score), engines, hist, named: by(r => r.mentioned.includes(our)), cited: by(r => (r.citedBrands || []).includes(our)), rivals: top(rivals), pages: top(cites)};
+  }
+  const engName = e => ENG[e] || e.replace(/^./, c => c.toUpperCase());
 
   // ---------------------------------------------------------------- views
   // Overview: summary header, one KPI band, traffic trend + ranking split, then work and keywords.
@@ -119,6 +148,9 @@
       <div class="clo-legend"><span><i style="background:#10B981"></i>Done</span><span><i style="background:#C7D2FE"></i>Open</span></div>`;
   }
   function aiSummary(){
+    const V = aivRes();
+    if(V) return `<div class="clo-ai"><div class="clo-ai-top">${ring(V.score, 'AI visibility score', '#8B5CF6', '')}<dl><div><dt>Standing</dt><dd>${esc(V.band[1])}</dd></div><div><dt>Named in</dt><dd>${fmt(V.named)}<small> of ${fmt(V.rows.length)} answers</small></dd></div><div><dt>Questions tracked</dt><dd>${fmt(V.qs.length)}</dd></div></dl></div>
+      ${bars(V.engines.map(x => ({l: engName(x.e), v: pct(x.named, x.n), txt: pct(x.named, x.n) + '%', c: '#8B5CF6'})), 100)}<p class="clo-note">Share of answers that name you, per AI assistant</p></div>`;
     const A = S.ais; if(!A || !A.prompts?.length || typeof aisStats !== 'function') return empty('spark', 'AI answer tracking has not started yet.');
     const s = aisStats(), maxE = Math.max(1, ...A.engines.map(e => s.by[e].mentions + s.by[e].cited));
     return `<div class="clo-ai"><div class="clo-ai-top">${ring(s.vis, 'AI visibility', '#8B5CF6')}<dl><div><dt>Mentions</dt><dd>${fmt(s.mentions)}</dd></div><div><dt>Citations</dt><dd>${fmt(s.cited)}</dd></div><div><dt>Questions tracked</dt><dd>${fmt(A.prompts.length)}</dd></div></dl></div>
@@ -134,11 +166,11 @@
       ${clStat('Site health', D.health != null ? `${D.health}<small>%</small>` : '—', null, D.health != null ? `<b class="ov-hs ${ovHealth(D.health)[1]}">${ovHealth(D.health)[0]}</b> · pages indexable and working` : 'Pages indexable and working', D.health != null ? clMeter(D.health, 'Site health', ovHealth(D.health)[1]) : '')}
       ${clStat('Monthly visitors', D.org ? fmt(D.org.cur) : '—', D.org ? delta(D.org.cur, D.org.prev) : null, D.org ? `Organic · vs ${fmt(D.org.prev)} ${D.back} months ago` : 'Connect Search Console', spark(D.R?.organic.slice(-12), '#6366F1'))}
       ${clStat('Page 1 keywords', D.t10 ? fmt(D.t10.cur) : '—', D.t10 ? delta(D.t10.cur, D.t10.prev) : null, D.R ? `of ${fmt(D.R.list.length)} tracked keywords` : 'Not tracked yet', spark(D.top10.slice(-12), '#6366F1'))}
-      ${clStat('AI answer visibility', D.ais ? `${D.ais.vis}<small>%</small>` : '—', null, D.ais ? `${D.ais.cited} citations · ${D.ais.mentions} mentions` : 'Tracking not started')}
+      ${clStat('AI answer visibility', D.ais ? `${D.ais.vis}<small>/100</small>` : '—', null, D.ais ? `Named in ${D.ais.mentions} answers · your site cited ${D.ais.cited} times` : 'Tracking not started')}
       ${clStat('Work delivered', fmt(D.done.length), null, `${pct(D.done.length, D.items.length)}% of ${D.items.length} planned items`, clMeter(pct(D.done.length, D.items.length), 'Work delivered'))}
     </section>
     <div class="clo-grid g-2-1">
-      ${clPanel('Organic visitors', D.R ? area(D.R.labels.slice(-12), D.R.organic.slice(-12), '#6366F1') : empty('chart', 'Traffic appears here once Search Console or a rank tool is connected.'), D.R ? '<span class="clo-meta">Last 12 months</span>' : '', 'clo-chart')}
+      ${clPanel('Organic visitors', D.R ? area(D.R.labels.slice(-12), D.R.organic.slice(-12), '#6366F1') : empty('chart', 'Traffic appears here once you connect Google Search Console.'), D.R ? '<span class="clo-meta">Last 12 months</span>' : clMore('cl_connect', 'Connect'), 'clo-chart')}
       ${clPanel('Where your keywords rank', D.R ? rankSplit(D.R) : empty('key', 'Keyword positions appear once rankings are tracked.'), clMore('cl_growth', 'Details'))}
     </div>
     <div class="clo-grid g-3">
@@ -161,7 +193,10 @@
 
   function vGrowth(){
     const D = data(), R = D.R;
-    if(!R) return head('Search growth') + card('Search growth', empty('chart', 'Rankings and traffic appear here once your search data is connected.'));
+    if(!R){ const K = S.keywords || [];
+      return head('Search growth', 'How people find you on Google: visitors, keyword positions and your best-performing pages.')
+        + card('Traffic and rankings', empty('chart', 'Your visitors and Google positions appear here once Search Console is connected.') + `<div class="cl-actions" style="justify-content:center">${clMore('cl_connect', 'Connect Google')}</div>`)
+        + (K.length ? card(`Keywords we’re growing for you (${K.length})`, `<ul class="cl-kw">${K.map(k => `<li><span class="pos ${k.pos ? posCls(k.pos) : 'n'}">${k.pos ? '#' + k.pos : '—'}</span><div><b>${esc(k.kw)}</b><small>${esc(k.url || 'page to be chosen')}</small></div><em>${k.pos ? 'Google position' : 'Not ranking yet'}</em></li>`).join('')}</ul>`) : ''); }
     const months = R.labels.slice(-12), dist = R.dist;
     const stack = months.map((m, j) => { const i = R.labels.length - 12 + j; return {m, a: dist.top3[i] || 0, b: dist.p4_10[i] || 0, c: dist.p11_20[i] || 0}; });
     const smax = Math.max(...stack.map(s => s.a + s.b + s.c)) || 1;
@@ -178,6 +213,26 @@
 
   const ENG = {chatgpt: 'ChatGPT', aio: 'Google AI Overviews', aimode: 'Google AI Mode', gemini: 'Gemini', perplexity: 'Perplexity', claude: 'Claude', copilot: 'Copilot'};
   function vAi(){
+    const V = aivRes(); if(!V) return vAiLegacy();
+    const cell = r => !r ? '<span class="cl-st na" title="Not checked">—</span>'
+      : r.mentioned.includes(V.our) ? `<span class="cl-st ok" title="You are named${r.rank?.[V.our] ? ', position ' + r.rank[V.our] : ''}">#${r.rank?.[V.our] || '✓'}</span>`
+      : (r.citedBrands || []).includes(V.our) ? '<span class="cl-st ci" title="Your page is cited">Cited</span>'
+      : r.mentioned.length ? `<span class="cl-st no" title="Named instead: ${esc(r.mentioned.slice(0, 3).join(', '))}">Rival</span>` : '<span class="cl-st na" title="No business named">—</span>';
+    const E = V.engines.map(x => x.e);
+    return `${head('AI visibility', 'When people ask AI assistants for advice, are you part of the answer?')}
+    <div class="cl-grid g-1-2">
+      ${card('Your AI visibility', `<div class="cl-center">${ring(V.score, 'AI visibility score', '#8B5CF6', '')}<p><b>${esc(V.band[1])}</b> · ${esc(V.band[2])}.</p><div class="cl-mini"><div><b>${fmt(V.qs.length)}</b><span>Questions tracked</span></div><div><b>${pct(V.named, V.rows.length)}%</b><span>Answers naming you</span></div><div><b>${fmt(V.cited)}</b><span>Times your site is cited</span></div></div></div>`)}
+      ${card('By AI assistant', bars(V.engines.map(x => ({l: engName(x.e), v: pct(x.named, x.n), txt: `named in ${x.named} of ${x.n}`, c: '#8B5CF6'})), 100))}
+    </div>
+    ${V.hist.length > 1 ? card('Visibility over time', area(V.hist.map(h => h.m), V.hist.map(h => h.v), '#8B5CF6')) : ''}
+    <div class="cl-grid g-1-1">
+      ${card('Your pages AI quotes', V.pages.length ? bars(V.pages, V.pages[0].v) : empty('page', 'No page of yours is quoted yet.'))}
+      ${card('Who AI names when it doesn’t name you', V.rivals.length ? bars(V.rivals.map(r => ({...r, c: '#F43F5E'})), V.rivals[0].v) : empty('check', 'No competitor is named in your place. Nice.'))}
+    </div>
+    ${card('Questions we track', `<div class="cl-matrix" style="--cols:${E.length}"><div class="row h"><span>Question</span>${E.map(e => `<span>${esc(engName(e))}</span>`).join('')}</div>${V.qs.map(x => `<div class="row"><span>${esc(x.q)}</span>${E.map(e => `<span>${cell(x.rows.find(r => r.prov === e))}</span>`).join('')}</div>`).join('')}</div>
+      <div class="cl-legend"><span><span class="cl-st ok">#1</span>Named, at that position</span><span><span class="cl-st ci">Cited</span>Your page quoted</span><span><span class="cl-st no">Rival</span>A competitor named instead</span><span><span class="cl-st na">—</span>No business named</span></div>`)}`;
+  }
+  function vAiLegacy(){
     const A = S.ais;
     if(!A || !A.prompts?.length) return head('AI visibility') + card('AI visibility', empty('spark', 'We haven’t started tracking AI answers for you yet. Once we do, you’ll see how often ChatGPT, Gemini, Perplexity and Google AI mention and cite you.'));
     const s = aisStats(), maxE = Math.max(1, ...A.engines.map(e => s.by[e].mentions + s.by[e].cited));
@@ -208,10 +263,19 @@
     </div>`;
   }
 
+  // Blog posts (team: Blog studio): title, status, date and link. No SEO scores, prompts or image settings.
+  async function clPosts(){
+    const {blogs = []} = await clApi('/api/blogs');
+    return (await Promise.all(blogs.map(b => clApi(`/api/blogs/${encodeURIComponent(b.id)}/posts`).then(j => j.posts || [], () => [])))).flat();
+  }
+  const postSt = p => p.live ? ['Published', '#10B981'] : p.status === 'published' ? ['Scheduled', '#0EA5E9'] : ['In review', '#F59E0B'];
   function vContent(){
     const D = data(), content = D.items.filter(i => i.mod === 'content' || /content|article|blog/.test(i.kind || ''));
+    const posts = clLoad('posts', clPosts) || [], live = posts.filter(p => p.live);
+    const when = p => { const d = p.publish_at || p.published_at || p.created_at; return d ? new Date(d).toLocaleDateString('en-IN', {day: 'numeric', month: 'short', year: 'numeric'}) : ''; };
     return `${head('Content & links', 'Articles we publish for you and the websites now linking to you.')}
-    <div class="cl-kpis">${kpi('Content pieces', fmt(content.length), null, null, `${content.filter(i => i.flowState === 'done').length} published`, '#6366F1')}${kpi('Live backlinks', fmt(D.live.length), null, null, `${new Set(D.live.map(b => b.domain)).size} websites`, '#0EA5E9')}${kpi('Avg. authority of links', D.live.length ? fmt(D.live.reduce((a, b) => a + (b.dr || 0), 0) / D.live.length) : '—', null, null, 'Domain rating, 0–100', '#10B981')}</div>
+    <div class="cl-kpis">${kpi('Content pieces', fmt(content.length + posts.length), null, null, `${content.filter(i => i.flowState === 'done').length + live.length} published`, '#6366F1')}${kpi('Live backlinks', fmt(D.live.length), null, null, `${new Set(D.live.map(b => b.domain)).size} websites`, '#0EA5E9')}${kpi('Avg. authority of links', D.live.length ? fmt(D.live.reduce((a, b) => a + (b.dr || 0), 0) / D.live.length) : '—', null, null, 'Domain rating, 0–100', '#10B981')}</div>
+    ${posts.length ? card('Blog posts', `<ul class="cl-list">${posts.map(p => { const [s, c] = postSt(p); return `<li><span class="ph" style="--c:${c}">${s}</span><div><b>${esc(p.title || 'Untitled')}</b><small>${esc(when(p))}</small></div>${p.live && /^https?:/.test(p.url || '') ? `<a class="cl-btn" href="${esc(p.url)}" target="_blank" rel="noopener">Read</a>` : ''}</li>`; }).join('')}</ul>`, `<span class="cl-chip">${live.length} live</span>`) : ''}
     <div class="cl-grid g-1-1">
       ${card('Content', content.length ? `<ul class="cl-list">${content.map(i => `<li><span class="ph" style="--c:${(PHASES.find(p => p[0] === phase(i)) || PHASES[1])[1]}">${phase(i)}</span><div><b>${esc(i.title)}</b><small>${esc(i.url || '')}</small></div></li>`).join('')}</ul>` : empty('pen', 'New articles will be listed here.'))}
       ${card('Websites linking to you', D.live.length ? `<ul class="cl-links">${D.live.sort((a, b) => (b.dr || 0) - (a.dr || 0)).map(b => `<li><div class="dr" style="--p:${b.dr || 0}"><b>${b.dr ?? '—'}</b></div><div><b>${esc(b.domain)}</b><small>${esc(b.type || '')} · links to ${esc(b.target || '/')}${b.published ? ' · ' + esc(b.published) : ''}</small></div></li>`).join('')}</ul>` : empty('link', 'New links will be listed here as they go live.'))}
@@ -239,7 +303,116 @@
     ${card('Highlights this period', ins.length ? `<ul class="cl-ins">${ins.map(x => `<li>${ico('spark')}<span>${esc(x.replace(/ — [^.]*(Keyword rankings page|Approvals)[^.]*\.?/g, '.'))}</span></li>`).join('')}</ul>` : empty('list', 'Your first summary will appear here at the end of the month.'))}
     ${reps.length ? card('Past reports', `<ul class="cl-list">${reps.map(r => `<li><span class="ph" style="--c:#6366F1">${esc(String(r.at || r.date || '').slice(0, 10))}</span><div><b>${esc(r.title || r.name || 'Report')}</b></div></li>`).join('')}</ul>`) : ''}`;
   }
-  const VIEWS_CL = {cl_home: vHome, cl_growth: vGrowth, cl_ai: vAi, cl_work: vWork, cl_content: vContent, cl_approvals: vApprovals, cl_reports: vReports};
+  // ---------------------------------------------------------------- backend calls from the client portal
+  // The server lets a client login reach only these, for its own project (accounts.allowed).
+  function clBase(){ return ((typeof gqBackend === 'function' && gqBackend()) || (/^https?:$/.test(location.protocol) ? location.origin : '')).replace(/\/+$/, ''); }
+  async function clApi(path, body){
+    const r = await fetch(clBase() + path, {method: body === undefined ? 'GET' : 'POST', headers: {'Content-Type': 'application/json', 'X-Company': String(ROOT?.cur?.a || ''), 'X-Project': String(ROOT?.cur?.p || '')}, body: body === undefined ? undefined : JSON.stringify(body)});
+    const j = await r.json().catch(() => ({})); if(!r.ok) throw new Error(typeof j.detail === 'string' ? j.detail : 'HTTP ' + r.status); return j;
+  }
+  const CL = {}; // per project, this page load: {blogs, keys, google}
+  function clLoad(k, fn){ const pid = ROOT?.cur?.p, c = CL[pid] = CL[pid] || {}; if(!(k in c) && clBase()){ c[k] = null; fn().then(v => { c[k] = v; }, () => { c[k] = false; }).then(() => CV_IDS.has(S.view) && render()); } return c[k]; }
+  const clReload = k => { delete (CL[ROOT?.cur?.p] || {})[k]; };
+
+  // ---------------------------------------------------------------- 90-day roadmap (team: 90-Day Plan)
+  // Deliverables (articles) by name; site work only as a count. No reasons, priorities, signals or replanning.
+  function vPlan(){
+    const A = S.ap90;
+    if(!A?.start || typeof apDate !== 'function') return head('90-day roadmap') + card('Roadmap', empty('clock', 'Your 90-day roadmap appears here once we have planned it.'));
+    const N = typeof AP_DAYS === 'number' ? AP_DAYS : 90, today = new Date().toISOString().slice(0, 10), ti = Math.max(0, Math.min(N - 1, apIdx(A, today)));
+    const itemOf = id => (S.items || []).find(i => i.id === id);
+    const bSt = b => itemOf(b.item)?.flowState === 'done' ? ['Published', '#10B981'] : b.item ? ['Being written', '#6366F1'] : ['Planned', '#A5B4FC'];
+    const days = Array.from({length: N}, (_, i) => { const d = apDate(A, i); return {i, d, blogs: A.days?.[d]?.blogs || [], tasks: apTasks(A, i)}; });
+    const blogs = days.flatMap(x => x.blogs), tasks = days.flatMap(x => x.tasks);
+    const pub = blogs.filter(b => bSt(b)[0] === 'Published').length, wri = blogs.filter(b => bSt(b)[0] === 'Being written').length, tDone = tasks.filter(t => A.done?.[t.id]).length;
+    const weeks = []; for(let w = 0; w < N; w += 7) weeks.push(days.slice(w, w + 7));
+    const dfmt = d => new Date(d).toLocaleDateString('en-IN', {day: 'numeric', month: 'short'});
+    const week = (W, n) => { const B = W.flatMap(x => x.blogs), T = W.flatMap(x => x.tasks), now = ti >= W[0].i && ti <= W[W.length - 1].i, past = W[W.length - 1].i < ti;
+      if(!B.length && !T.length) return '';
+      return `<section class="cl-week ${now ? 'now' : past ? 'past' : ''}"><header><b>Week ${n + 1}</b><span>${dfmt(W[0].d)} – ${dfmt(W[W.length - 1].d)}${now ? ' · this week' : ''}</span></header>
+        ${B.length ? `<ul class="cl-list">${B.slice(0, 6).map(b => { const [s, c] = bSt(b); return `<li><span class="ph" style="--c:${c}">${s}</span><div><b title="${esc(b.title)}">${esc(b.title)}</b></div></li>`; }).join('')}</ul>${B.length > 6 ? `<p class="clo-note">+ ${B.length - 6} more articles</p>` : ''}` : ''}
+        ${T.length ? `<p class="clo-note">${ico('tool')} ${T.length} growth task${T.length > 1 ? 's' : ''}${T.filter(t => A.done?.[t.id]).length ? ` · ${T.filter(t => A.done?.[t.id]).length} done` : ''}</p>` : ''}</section>`; };
+    return `${head('90-day roadmap', `Day ${ti + 1} of ${N} · runs ${dfmt(A.start)} to ${dfmt(apDate(A, N - 1))}`)}
+    <div class="cl-kpis">${kpi('Articles planned', fmt(blogs.length), null, null, 'over 90 days', '#6366F1')}${kpi('Published', fmt(pub), null, null, `${pct(pub, blogs.length)}% of the plan`, '#10B981')}${kpi('Being written', fmt(wri), null, null, 'in writing or review', '#0EA5E9')}${kpi('Growth tasks done', `${fmt(tDone)}/${fmt(tasks.length)}`, null, null, 'site, links and research', '#F59E0B')}</div>
+    <div class="cl-weeks">${weeks.map(week).join('')}</div>`;
+  }
+
+  // ---------------------------------------------------------------- site health (team: Site Audit + Issues)
+  // The same health score and issues the team works from; check rules, weights and sources stay out.
+  const ISS_OPEN = ['new', 'open', 'solving', 'tasks'];
+  const issSt = i => i.status === 'fixed' ? ['Fixed', '#10B981'] : ['solving', 'tasks'].includes(i.status) ? ['Being fixed', '#6366F1'] : ['Found', '#F59E0B'];
+  function vHealth(){
+    const D = data(), L = S.issues || [], open = L.filter(i => ISS_OPEN.includes(i.status)), fixed = L.filter(i => i.status === 'fixed');
+    const cat = c => (typeof ISSUE_CATS !== 'undefined' && ISSUE_CATS[c]?.n) || 'Other';
+    const types = {}; open.forEach(i => { types[cat(i.cat)] = (types[cat(i.cat)] || 0) + 1; });
+    const T = Object.entries(types).sort((a, b) => b[1] - a[1]).map(([l, v]) => ({l, v}));
+    const checked = S.pages.map(p => p.fetched).filter(Boolean).sort().pop();
+    const pg = S.pages.slice().map(p => ({p, s: typeof pageScore === 'function' ? pageScore(p) : null})).sort((a, b) => (a.s ?? 0) - (b.s ?? 0));
+    const yes = (ok, t = '') => ok ? `<span class="cl-st ok" title="${t}">✓</span>` : `<span class="cl-st no" title="${t}">✕</span>`;
+    const prio = {P1: 'High', P2: 'Medium', P3: 'Low'};
+    return `${head('Site health', 'How healthy your website is for Google and AI search, what we found and what is fixed.')}
+    <div class="cl-kpis">${kpi('Site health', D.health != null ? `${D.health}/100` : '—', null, null, D.health != null ? ovHealth(D.health)[0] : 'Appears after the first check', '#10B981')}${kpi('Pages checked', fmt(S.pages.length), null, null, checked ? 'last checked ' + new Date(checked).toLocaleDateString('en-IN', {day: 'numeric', month: 'short'}) : 'not checked yet', '#6366F1')}${kpi('Open issues', fmt(open.length), null, null, `${open.filter(i => ['solving', 'tasks'].includes(i.status)).length} being fixed now`, '#F59E0B')}${kpi('Fixed', fmt(fixed.length), null, null, 'confirmed on your live site', '#10B981')}</div>
+    <div class="cl-grid g-1-1">
+      ${card('Open issues by type', T.length ? bars(T, T[0].v) : empty('check', 'No open issues right now.'))}
+      ${card('What we found', open.length ? `<ul class="cl-list">${open.slice().sort((a, b) => (a.sev || 'P9').localeCompare(b.sev || 'P9')).slice(0, 12).map(i => { const [s, c] = issSt(i); return `<li><span class="ph" style="--c:${c}">${s}</span><div><b>${esc(i.title)}</b><small>${esc(cat(i.cat))}${prio[i.sev] ? ' · ' + prio[i.sev] + ' priority' : ''}</small></div></li>`; }).join('')}</ul>${open.length > 12 ? `<p class="clo-note">and ${open.length - 12} more</p>` : ''}` : empty('check', 'Nothing to fix right now.'))}
+    </div>
+    ${card('Your pages', pg.length ? `<div class="cl-matrix cl-pages"><div class="row h"><span>Page</span><span>Health</span><span>Works</span><span>Indexable</span><span>Description</span><span>Image text</span></div>${pg.map(({p, s}) => `<div class="row"><span class="mono">${esc(p.url || p.full || '/')}</span><span><b style="color:${s >= 80 ? '#059669' : s >= 60 ? '#D97706' : '#DC2626'}">${s ?? '—'}</b></span><span>${yes(!p.code || p.code < 400, 'Page loads')}</span><span>${yes(!p.noindex, 'Google can index it')}</span><span>${yes(!!p.desc, 'Has a meta description')}</span><span>${p.altMissing ? `<span class="cl-st no" title="Images without alt text">${p.altMissing} missing</span>` : yes(true, 'All images described')}</span></div>`).join('')}</div>` : empty('page', 'Your pages appear here after the first check.'))}`;
+  }
+
+  // ---------------------------------------------------------------- connections: the client connects their own tools
+  // Keys go to this project only (server: /api/keys as a client). Saved keys are never shown back.
+  const CL_TOOLS = [
+    ['semrush', 'Semrush', 'Keyword positions and competitor data.', [['SEMRUSH_KEY', 'API key']], 'Semrush'],
+    ['ahrefs', 'Ahrefs', 'Backlinks and keyword data.', [['AHREFS_KEY', 'API key']], 'Ahrefs'],
+    ['moz', 'Moz', 'Domain authority and links.', [['MOZ_ACCESS_ID', 'Access ID', 'text'], ['MOZ_SECRET', 'Secret key']], 'Moz'],
+    ['bing', 'Bing Webmaster Tools', 'Clicks and indexing on Bing.', [['BING_API_KEY', 'API key']], ''],
+    ['wordpress', 'WordPress', 'So changes you approve can be published to your site.', [['WP_URL', 'Site address', 'url'], ['WP_USER', 'Username', 'text'], ['WP_APP_PASSWORD', 'Application password']], 'WordPress'],
+  ];
+  function vConnect(){
+    const keys = clLoad('keys', () => clApi('/api/keys/status')), g = clLoad('google', () => clApi('/api/google/status')), have = keys?.project || {};
+    const st = (on, txt) => `<span class="cl-pill ${on ? 'ok' : ''}">${on ? '● ' : ''}${txt}</span>`;
+    const gOn = g && g.connected && (g.gsc || g.ga4);
+    const google = `<section class="cl-card cl-tool"><header><div><h3>Google Search Console & Analytics</h3><small>Your visitors, clicks and Google positions, from your own Google account. Read-only.</small></div>${st(gOn, gOn ? 'Connected' : g === null ? 'Checking…' : 'Not connected')}</header>
+      ${g?.connected ? `<p class="cl-tool-line">Signed in as <b>${esc(g.email || 'your Google account')}</b>${g.gsc ? ' · Search Console ✓' : ' · no Search Console property found for ' + esc(S.project.domain || 'your site')}${g.ga4 ? ' · Analytics ✓' : ''}</p>` : ''}
+      <div class="cl-actions">${g && g.setup === false ? '<p class="cl-tool-line">Google sign-in isn’t switched on yet. Ask your account manager.</p>' : `<button class="cl-btn ${g?.connected ? '' : 'pri'}" data-a="clGoogle" ${g === null ? 'disabled' : ''}>${g?.connected ? 'Reconnect' : 'Connect with Google'}</button>${g?.connected ? '<button class="cl-btn" data-a="clGoogleOff">Disconnect</button>' : ''}`}</div></section>`;
+    const tool = ([id, name, what, fields]) => { const on = fields.every(([k]) => have[k]), open = S.ui.clTool === id;
+      return `<section class="cl-card cl-tool"><header><div><h3>${esc(name)}</h3><small>${esc(what)}</small></div>${st(on, on ? 'Connected' : 'Not connected')}</header>
+        ${on && !open ? `<p class="cl-tool-line">Key saved: <span class="mono">${esc(have[fields[fields.length - 1][0]])}</span></p>` : ''}
+        ${open ? `<div class="cl-form">${fields.map(([k, l, t]) => `<label>${esc(l)}<input type="${t || 'password'}" id="clk_${k}" autocomplete="off" placeholder="${on ? 'Saved. Enter a new one to replace it' : ''}"></label>`).join('')}</div>` : ''}
+        <div class="cl-actions">${open ? `<button class="cl-btn pri" data-a="clKeySave" data-x="${id}">Save & test</button><button class="cl-btn" data-a="clTool" data-x="">Cancel</button>` : `<button class="cl-btn ${on ? '' : 'pri'}" data-a="clTool" data-x="${id}">${on ? 'Replace key' : 'Connect'}</button>${on ? `<button class="cl-btn" data-a="clKeyOff" data-x="${id}">Disconnect</button>` : ''}`}</div></section>`; };
+    return `${head('Connections', 'Connect your own accounts so your reports show your real numbers. You can disconnect any time.')}
+    ${!clBase() ? card('Connections', empty('plug', 'Connections open once your portal is online.')) : `<div class="cl-tools">${google}${CL_TOOLS.map(tool).join('')}</div>
+    <p class="clo-note">Keys are stored securely for your project only and are never shown again after saving.</p>`}`;
+  }
+
+  // ---------------------------------------------------------------- business profile: the client fills in their info
+  // Writes the same project profile and brand facts the team uses; AI-fill sources and confidence stay out.
+  const PROF = [
+    ['About your business', [['desc', 'What you do', 'A few sentences about your business', 3], ['services', 'Products & services', 'One per line', 4], ['usp', 'Why customers choose you', '', 3], ['industry', 'Industry', '', 1]]],
+    ['Your customers', [['audience', 'Who you serve', '', 3], ['locations', 'Places you serve', 'Cities, regions or countries', 2]]],
+    ['Goals', [['goal', 'Main goal', 'e.g. More enquiries and bookings', 1], ['targets', 'What success looks like', '', 3]]],
+    ['Competitors', [['competitors', 'Competitor websites', 'One per line', 4]]],
+    ['Brand voice', [['voice', 'Tone of voice', '', 2], ['dos', 'Things to say or highlight', 'One per line', 3], ['donts', 'Things to avoid', 'One per line', 3]]],
+    ['More facts', [['mem:Pricing', 'Pricing', '', 2], ['mem:Proof points & awards', 'Proof points & awards', '', 3], ['mem:Compliance rules', 'Rules we must follow', 'e.g. claims you may not make', 2]]],
+    ['Contact details', [['proj:phone', 'Phone', '', 1], ['proj:address', 'Address', '', 2]]],
+  ];
+  const profGet = k => { const P = S.profile || {};
+    if(k.startsWith('proj:')) return S.project[k.slice(5)] || '';
+    if(k.startsWith('mem:')) return (S.memory || []).find(m => m.label === k.slice(4))?.value || '';
+    const v = P[k]; return Array.isArray(v) ? v.join('\n') : v == null ? '' : String(v); };
+  function profSet(k, v){
+    if(k.startsWith('proj:')) { S.project[k.slice(5)] = v; return; }
+    if(k.startsWith('mem:')) { const M = S.memory = S.memory || [], l = k.slice(4), m = M.find(x => x.label === l);
+      if(m) m.value = v; else if(v) M.push({id: 'mem-' + Date.now().toString(36) + M.length, label: l, value: v, on: true}); return; }
+    (S.profile = S.profile || {})[k] = v;
+  }
+  function vProfile(){
+    return `${head('Business profile', 'Tell us about your business. Everything we write and plan for you follows this, so keep it up to date.')}
+    ${PROF.map(([sec, fs]) => card(sec, `<div class="cl-form">${fs.map(([k, l, ph, rows]) => `<label>${esc(l)}${rows > 1 ? `<textarea data-clp="${esc(k)}" rows="${rows}" placeholder="${esc(ph)}">${esc(profGet(k))}</textarea>` : `<input type="text" data-clp="${esc(k)}" placeholder="${esc(ph)}" value="${esc(profGet(k))}">`}</label>`).join('')}</div>`)).join('')}
+    <div class="cl-actions cl-save"><button class="cl-btn pri" data-a="clProfSave">${ico('check')} Save changes</button></div>`;
+  }
+
+  const VIEWS_CL = {cl_home: vHome, cl_plan: vPlan, cl_growth: vGrowth, cl_ai: vAi, cl_health: vHealth, cl_work: vWork, cl_content: vContent, cl_approvals: vApprovals, cl_reports: vReports, cl_connect: vConnect, cl_profile: vProfile};
   Object.assign(VIEWS, VIEWS_CL);
 
   // Core features, in priority order, always visible. Their sub-pages are tabs inside them (merge.js).
@@ -377,7 +550,7 @@
     const ap = (S.items || []).filter(needsClient).length, ag = typeof curAgency === 'function' ? curAgency() : null, m = manager();
     const name = ag?.whiteLabel?.brand || ag?.name || APP_NAME;
     return `<div class="cl-brand"><i>${esc(name[0])}</i><div><b>${esc(name)}</b><span>Client portal</span></div></div>
-      <div class="cl-nav">${CV.map(([v, l, ic]) => `<button class="navi ${S.view === v ? 'on' : ''}" data-a="go" data-x="${v}">${ico(ic)}<span>${l}</span>${v === 'cl_approvals' && ap ? `<span class="cnt">${ap}</span>` : ''}</button>`).join('')}</div>
+      <div class="cl-nav">${CV.map(([v, l, ic]) => `${v === CV_ACCOUNT ? '<div class="navsec">Your account</div>' : ''}<button class="navi ${S.view === v ? 'on' : ''}" data-a="go" data-x="${v}">${ico(ic)}<span>${l}</span>${v === 'cl_approvals' && ap ? `<span class="cnt">${ap}</span>` : ''}</button>`).join('')}</div>
       ${m ? `<div class="cl-manager"><span class="av">${esc(m.name.replace('Dr. ', '').split(' ').map(x => x[0]).join('').slice(0, 2))}</span><div><small>Your account manager</small><b>${esc(m.name)}</b></div></div>` : ''}`;
   }
   navHtml = function(){ return isClient() ? clientNav() : teamNav(); };
@@ -404,11 +577,12 @@
 
   // ---------------------------------------------------------------- render guard + actions
   const prevRender = render;
+  let landing = location.hash === '#setup' ? 'cl_connect' : ''; // back from Google sign-in (server.py redirects to #setup)
   render = function(){
     document.body.classList.toggle('gq-rail', !isClient() && rail());
     if(isClient()){
       S.ui.clientView = false; S.ui.openItem = null; S.ui.notifOpen = false;
-      if(!CV_IDS.has(S.view)) S.view = 'cl_home';
+      if(landing){ S.view = landing; landing = ''; } else if(!CV_IDS.has(S.view)) S.view = 'cl_home';
       document.body.classList.add('gq-client');
     } else {
       if(CV_IDS.has(S.view)) S.view = 'home';
@@ -467,6 +641,34 @@
       localStorage.setItem('gq_nav_open', JSON.stringify(openSecs));
     },
     clPrint: () => { setTimeout(() => window.print(), 50); return 'norender'; },
+    clGoogle: () => { location.href = clBase() + '/api/google/connect?' + new URLSearchParams({company: ROOT.cur.a || '', project: ROOT.cur.p || '', domain: S.project.domain || '', back: location.origin + location.pathname}); return 'norender'; },
+    clGoogleOff: async () => { try{ await clApi('/api/google/disconnect', {}); toast('Google disconnected'); }catch(e){ toast('Could not disconnect: ' + e.message); } clReload('google'); },
+    clTool: d => { S.ui.clTool = d.x; },
+    clKeySave: async d => {
+      const t = CL_TOOLS.find(x => x[0] === d.x); if(!t) return;
+      const keys = Object.fromEntries(t[3].map(([k]) => [k, (document.getElementById('clk_' + k)?.value || '').trim()]).filter(([, v]) => v));
+      const saved = CL[ROOT.cur.p]?.keys?.project || {}; // a replace may leave a saved field empty
+      if(t[3].some(([k]) => !keys[k] && !saved[k])){ toast('Please fill in every field'); return 'norender'; }
+      try{
+        await clApi('/api/keys', {level: 'project', keys});
+        const r = await clApi('/api/keys/test', {provider: t[0]}).catch(() => ({ok: false}));
+        if(t[4] && S.setup?.apis) S.setup.apis[t[4]] = {key: '', on: true}; // the team's Setup page shows it connected
+        toast(r.ok ? `${t[1]} connected` : `${t[1]} saved, but it didn’t accept the details. Check them and try again.`);
+        S.ui.clTool = '';
+      }catch(e){ toast('Not saved: ' + e.message); }
+      clReload('keys');
+    },
+    clKeyOff: async d => {
+      const t = CL_TOOLS.find(x => x[0] === d.x); if(!t) return;
+      try{ await clApi('/api/keys', {level: 'project', keys: Object.fromEntries(t[3].map(([k]) => [k, '']))}); if(t[4] && S.setup?.apis) S.setup.apis[t[4]] = {key: '', on: false}; toast(`${t[1]} disconnected`); }
+      catch(e){ toast('Could not disconnect: ' + e.message); }
+      clReload('keys');
+    },
+    clProfSave: () => {
+      document.querySelectorAll('#view [data-clp]').forEach(el => profSet(el.dataset.clp, el.value.trim()));
+      if(typeof notify === 'function') notify(`✏️ ${S.project.name} updated their business profile`, typeof ownerId === 'function' ? ownerId() : null, null, 'info');
+      toast('Saved. Your account manager can see the changes.');
+    },
     clApprove: async d => {
       const it = (S.items || []).find(i => i.id === d.id); if(!it) return;
       const note = (document.getElementById('cln_' + it.id)?.value || '').trim();

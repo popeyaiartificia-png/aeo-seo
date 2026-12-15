@@ -51,7 +51,12 @@ No text, letters, numbers, logos, watermarks, signage, UI elements or borders. N
     S.prompts = S.prompts || [];
     const old = blogS().cfg || {};
     for(const k of ['fix', 'image', 'master']){
-      if(lib(k) || DEF[k] == null) continue;
+      const e = lib(k);
+      // a never-edited seed (built-in, 1 version, not a migrated custom master) follows the server's current prompt,
+      // so an old copy is never sent as if the user had edited it
+      if(e && k !== 'image' && DEF[k] != null && e.builtIn && e.versions?.length === 1 && !(k === 'master' && String(old.master || '').trim()) && e.text !== DEF[k]){
+        e.text = e.versions[0].text = DEF[k]; }
+      if(e || DEF[k] == null) continue;
       const text = k === 'master' ? (String(old.master || '').trim() || DEF.master) : k === 'image' ? (old.img?.prompt || DEF.image) : DEF.fix;
       S.prompts.unshift({id: 'PR' + (++S.seq), blogKey: k, name: LIB[k], cat: 'SEO · Content & Blog', kinds: [], ctypes: [], funnel: '', text, llm: 'builtin', builtIn: true, versions: [{v: 1, at: nowIso(), text}], uses: 0});
     }
@@ -59,6 +64,8 @@ No text, letters, numbers, logos, watermarks, signage, UI elements or borders. N
   const libText = k => lib(k)?.text ?? (k === 'image' ? (blogS().cfg?.img?.prompt || IMG_PROMPT) : k === 'master' ? (blogS().cfg?.master || '') : '');
   const libSend = k => { const t = String(libText(k) || '').trim(); return !t || t === String(DEF[k] || '').trim() ? '' : t; };  // unchanged built-in → server's own
   const libEdited = k => libSend(k) !== '';
+  // every other /api/blog-engine/draft caller (Content module writer, AI-visibility blog pipeline) sends the same library prompts
+  window.blogPrompts = () => ({master_prompt: libSend('master'), fix_prompt: libSend('fix'), min_score: cfg().minScore});
   { const _es = typeof ensureSteps === 'function' ? ensureSteps : null; if(_es) ensureSteps = function(){ _es.apply(this, arguments); try{ seedLib(); }catch(_){} }; }
   const has = v => v !== '' && v != null;
   function eff(it){  // what this blog actually uses: its own value, else the studio default
