@@ -32,7 +32,8 @@ INSPECT_MAX = 10  # URL Inspection quota is 2,000/day per property; 10 key pages
 TRANSPORT: httpx.BaseTransport | None = None  # tests swap in a MockTransport
 # ponytail: sessions and OAuth state are in memory, so sign-in and audits must hit the same process; move to Redis when scaling out
 _sessions: dict[str, dict] = {}  # browser id -> {"token", "email", "exp"}
-_pending: dict[str, tuple[float, str]] = {}  # nonce -> expiry and browser ID
+_pending: dict[str, tuple[float, str, str]] = {}  # nonce -> expiry, browser ID, page to return to
+RETURN_PAGES = ("/audit", "/welcome")  # sign-in only ever returns to these, so it can't be an open redirect
 _lock = threading.Lock()
 
 
@@ -195,15 +196,16 @@ def ga_fetch(c: httpx.Client, domain: str, prop_id: str = "") -> dict:
 
 # ---------------- sign-in routes ----------------
 @router.get("/api/free-audit/google/signin")
-def signin(req: Request):
+def signin(req: Request, next: str = "/audit"):
     cfg = _cfg(req)
+    back = next if next in RETURN_PAGES else "/audit"
     nonce = secrets.token_urlsafe(24)
     bid = browser_id(req) or secrets.token_urlsafe(32)
     with _lock:
         now = time.time()
-        for k in [k for k, (exp, _) in _pending.items() if exp < now]:
+        for k in [k for k, (exp, *_) in _pending.items() if exp < now]:
             _pending.pop(k)
-        _pending[nonce] = (now + 600, bid)
+        _pending[nonce] = (now + 600, bid, back)
     q = {"client_id": cfg["id"], "redirect_uri": cfg["redirect"], "response_type": "code", "scope": SCOPES, "state": nonce,
          "access_type": "online", "include_granted_scopes": "true", "prompt": "select_account consent"}
     resp = RedirectResponse("https://accounts.google.com/o/oauth2/v2/auth?" + urlencode(q))
@@ -214,19 +216,19 @@ def signin(req: Request):
 @router.get("/api/free-audit/google/callback")
 def callback(req: Request, state: str = "", code: str = "", error: str = ""):
     with _lock:
-        exp, bid = _pending.get(state, (0, None))
+        exp, bid, back = _pending.get(state, (0, None, "/audit"))
         if exp < time.time() or not bid or bid != browser_id(req):
-            return RedirectResponse("/audit#google=expired")
+            return RedirectResponse(f"{back}#google=expired")
         _pending.pop(state)
     if error or not code:
-        return RedirectResponse("/audit#google=cancelled")
+        return RedirectResponse(f"{back}#google=cancelled")
     cfg = _cfg(req)
     with _client() as c:
         t = c.post("https://oauth2.googleapis.com/token", data={"code": code, "client_id": cfg["id"], "client_secret": cfg["secret"],
                                                                  "redirect_uri": cfg["redirect"], "grant_type": "authorization_code"})
     if t.status_code != 200:
         g.log.warning("free audit Google token exchange failed: HTTP %s", t.status_code)
-        return RedirectResponse("/audit#google=error")
+        return RedirectResponse(f"{back}#google=error")
     tok = t.json()
     with _client(tok["access_token"]) as c:
         u = c.get("https://openidconnect.googleapis.com/v1/userinfo")
@@ -236,7 +238,7 @@ def callback(req: Request, state: str = "", code: str = "", error: str = ""):
                           "exp": time.time() + int(tok.get("expires_in", 3600)) - 60}
     if old:
         _revoke(old["token"])
-    return RedirectResponse("/audit#signedin")
+    return RedirectResponse(f"{back}#signedin")
 
 
 @router.get("/api/free-audit/session")

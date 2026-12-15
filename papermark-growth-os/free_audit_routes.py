@@ -175,6 +175,11 @@ def page():
     return FileResponse(HERE / "free_audit.html")
 
 
+@router.get("/welcome")
+def landing():
+    return FileResponse(HERE / "landing.html")
+
+
 @router.get("/api/free-audit-plans")
 def plans():
     return {k: {"price_usd": p["price_usd"], "audits": p["audits"], "audit_pages": p["audit_pages"]} for k, p in g.PLANS.items()}
