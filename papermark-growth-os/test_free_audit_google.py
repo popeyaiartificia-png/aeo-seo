@@ -246,3 +246,22 @@ def test_paid_tier_needs_access_then_merges_ai_review(c, monkeypatch):  # noqa: 
     rid = c.post("/api/free-audit", json={"url": "site.example.com", "tier": "paid", "use_google": False}).json()["id"]
     r = c.get(f"/api/free-audit/{rid}").json()
     assert r["state"] == "completed" and r["sources"]["ai_review"] == "error" and not any(i["source"] == "ai_review" for i in r["issues"])
+
+
+def test_demo_mode_opens_both_tiers_without_sign_in(c, monkeypatch):  # noqa: F811
+    import free_audit_routes as fa
+    wire(monkeypatch)
+    monkeypatch.setattr(fg, "_sessions", {})
+    monkeypatch.setattr(server, "env_keys", lambda: {**KEYS, "SMTP_HOST": "smtp.test"})
+    assert "demo" not in c.get("/api/free-audit/session").json()
+    assert c.post("/api/free-audit", json={"url": "site.example.com", "tier": "paid"}).status_code == 401
+
+    monkeypatch.setattr(server, "env_keys", lambda: {**KEYS, "SMTP_HOST": "smtp.test", "AUDIT_DEMO": "1"})
+    assert c.get("/api/free-audit/session").json()["demo"] is True
+    monkeypatch.setattr(fa.onboard, "read_site", lambda site: ([{"url": "https://site.example.com/"}], {}, "site.example.com"))
+    monkeypatch.setattr(fa.g, "llm_complete", lambda *a, **kw: {"text": json.dumps({"fields": {"name": "Site Co"}, "meta": {}})})
+    assert c.post("/api/free-audit/details", json={"url": "site.example.com"}).json()["fields"]["name"] == "Site Co"
+    rid = c.post("/api/free-audit", json={"url": "site.example.com", "tier": "free", "use_google": False}).json()["id"]
+    r = c.get(f"/api/free-audit/{rid}").json()
+    assert r["state"] == "queued" and not r["email_enabled"]  # no address, so nothing is emailed
+    assert c.post("/api/free-audit", json={"url": "site.example.com", "tier": "paid", "use_google": False}).status_code == 200
