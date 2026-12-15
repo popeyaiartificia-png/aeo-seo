@@ -622,7 +622,36 @@ def google_disconnect(req: Request):
 ASSETS = ("xlsx.full.min.js", "fonts.css", "aeo_toolkit.js", "sve_features.js", "vantage_ui.js", "before_audit.js", "brand_memory.js", "onboard_ai.js", "persist.js", "start.js", "growth_backend.js", "rank_ui.js", "blog_ui.js", "blog_studio.js", "portal.js", "portal.css", "premium.css", "theme.css", "atelier.css", "icons.js", "topbar.js", "site_repo.js", "merge.js")
 PUBLIC_PATHS = {"/audit", "/welcome", "/directory", "/healthz", "/manifest.webmanifest", "/sw.js"} | {"/" + a for a in ASSETS}
 PUBLIC_PREFIXES = ("/b/", "/r/", "/live/", "/embed/", "/free-audit/", "/api/free-audit", "/invite/")  # blogs, token links, free audit, set-password
+# Pages that show stored or third-party content (shared reports, blogs, feeds, live reports, the directory): served as a
+# sandbox, an opaque origin where no script runs, so content saved by one person can't act with a viewer's sign-in here.
+SANDBOXED = ("/r/", "/b/", "/live/", "/embed/", "/directory")
+SANDBOX_CSP = (b"content-security-policy", b"sandbox allow-forms allow-popups allow-popups-to-escape-sandbox")
+UNSAFE = {"POST", "PUT", "PATCH", "DELETE"}
+BODY_TYPES = {"", "application/json", "multipart/form-data"}  # a form on another site can only send the others (or multipart)
+
+
+def cross_site(scope) -> tuple[int, bytes] | None:
+    """A change asked for by another website, through the signed-in browser (CSRF): refused. The browser resends
+    Basic auth by itself, so the server checks where the request came from: Sec-Fetch-Site, else Origin (no CORS here,
+    so the app only ever calls itself). Tools without a browser send neither, and pass."""
+    if scope.get("method") not in UNSAFE:
+        return None
+    h = {k.decode("latin-1").lower(): v.decode("latin-1") for k, v in scope.get("headers") or []}
+    if h.get("content-type", "").split(";")[0].strip().lower() not in BODY_TYPES:
+        return 415, b"Send JSON (Content-Type: application/json)"
+    site, origin = h.get("sec-fetch-site"), h.get("origin")
+    if (site and site not in ("same-origin", "none")) or (origin and origin.split("://", 1)[-1].lower() != h.get("host", "").lower()):
+        return 403, b"Refused: this request came from another website"
+    return None
 APP_PASSWORD = env_keys().get("APP_PASSWORD", "")
+
+
+def _with_header(send, header):
+    async def wrapped(message):
+        if message["type"] == "http.response.start":
+            message = {**message, "headers": [*message.get("headers", []), header]}
+        await send(message)
+    return wrapped
 
 
 class LoginMiddleware:
@@ -635,8 +664,13 @@ class LoginMiddleware:
 
     async def __call__(self, scope, receive, send):
         path = scope.get("path", "")
+        if scope["type"] == "http" and path.startswith(SANDBOXED):
+            send = _with_header(send, SANDBOX_CSP)
         if scope["type"] != "http" or path in PUBLIC_PATHS or path.startswith(PUBLIC_PREFIXES):
             return await self.app(scope, receive, send)
+        if refused := cross_site(scope):  # also on an open localhost server: any website could post to 127.0.0.1
+            await send({"type": "http.response.start", "status": refused[0], "headers": [(b"content-type", b"text/plain")]})
+            return await send({"type": "http.response.body", "body": refused[1]})
         if not await run_in_threadpool(accounts.enabled, APP_PASSWORD):
             return await self.app(scope, receive, send)
         auth = next((v.decode("latin-1") for k, v in scope.get("headers") or [] if k == b"authorization"), "")

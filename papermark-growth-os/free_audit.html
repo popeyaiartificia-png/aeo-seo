@@ -5,16 +5,23 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Free SEO & AI Search Audit | Papermark</title>
 <meta name="description" content="Free website audit with rule-based checks, mobile speed, and optional Search Console, Bing and backlink data.">
-<meta name="theme-color" content="#0B1238">
-<link rel="stylesheet" href="/fonts.css">
+<meta name="theme-color" content="#F2F3F5">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Urbanist:wght@300..700&family=Geist+Mono:wght@400;500&family=Newsreader:ital,opsz,wght@1,6..72,400&display=swap">
 <style>
 :root{
-  --night:#0B1238;--night2:#141C4A;--cobalt:#3346FF;--cobaltDeep:#2234D6;--amber:#FFB224;
-  --paper:#F5F6FA;--card:#fff;--ink:#0B1238;--ink2:#4A5072;--ink3:#868CA8;--rule:#E1E4EE;--wash:#F0F2F8;
-  --ok:#0B8457;--okSoft:#E3F4EC;--warn:#B86E00;--warnSoft:#FFF2DB;--bad:#DC3F33;--badSoft:#FDEAE8;
-  --crit:#B0123B;--critSoft:#FBE2E8;--info:#4A5072;--infoSoft:#EDEFF6;--blueSoft:#E9ECFF;
-  --fd:"Sora","Segoe UI",system-ui,sans-serif;--fb:"Manrope","Segoe UI",system-ui,sans-serif;--fm:"JetBrains Mono",ui-monospace,Consolas,monospace;
-  --r:12px;--lift:0 1px 2px rgba(11,18,56,.06),0 12px 32px -18px rgba(11,18,56,.22)}
+  --night:#141414;--night2:#1E1E22;--cobalt:#1F6BFF;--cobaltDeep:#1450C8;--amber:#F29D0B;
+  --paper:#F2F3F5;--card:#fff;--ink:#141414;--ink2:#5F636B;--ink3:#9A9FA8;--rule:#ECEDF0;--wash:#F3F4F6;
+  --ok:#0F8A3C;--okSoft:#E4F5EA;--warn:#B86E00;--warnSoft:#FFF3DD;--bad:#E5484D;--badSoft:#FDECEC;
+  --crit:#B5176A;--critSoft:#FFEAF4;--info:#5F636B;--infoSoft:#F3F4F6;--blueSoft:#EAF1FF;
+  --blue:#1F6BFF;--pink:#FF4FA0;--green:#0F8A3C;--violet:#7C5CFF;
+  --blue-s:#EAF1FF;--pink-s:#FFEAF4;--green-s:#E4F5EA;--violet-s:#F0ECFF;--amber-s:#FFF3DD;
+  --blue-d:#1450C8;--pink-d:#B5176A;--green-d:#0B6B2E;--violet-d:#5B3FD6;--amber-d:#8F5400;
+  --grad:linear-gradient(100deg,#1F6BFF 0%,#7C5CFF 50%,#E0338A 100%);
+  --aurora:radial-gradient(520px 340px at 92% 0%,rgba(124,92,255,.55),transparent 65%),radial-gradient(460px 320px at 0% 100%,rgba(31,107,255,.45),transparent 65%),radial-gradient(380px 280px at 70% 115%,rgba(255,79,160,.35),transparent 65%);
+  --glow:radial-gradient(560px 420px at 84% 10%,rgba(124,92,255,.18),transparent 70%),radial-gradient(480px 360px at 100% 90%,rgba(255,79,160,.12),transparent 70%),radial-gradient(520px 400px at 50% 100%,rgba(31,107,255,.10),transparent 70%),radial-gradient(460px 320px at 0% 0%,rgba(242,157,11,.08),transparent 70%);
+  --fd:"Urbanist",system-ui,sans-serif;--fb:"Urbanist",system-ui,sans-serif;--fm:"Geist Mono",ui-monospace,Consolas,monospace;
+  --r:18px;--rl:28px;--lift:0 1px 2px rgba(20,20,20,.05),0 28px 56px -40px rgba(91,63,214,.30)}
 *{box-sizing:border-box}
 html{scroll-behavior:smooth;scroll-padding-top:72px}
 body{margin:0;background:var(--paper);color:var(--ink);font:400 15.5px/1.6 var(--fb);-webkit-font-smoothing:antialiased}
@@ -517,6 +524,173 @@ footer.site .wrap{display:flex;justify-content:space-between;gap:12px;flex-wrap:
 .stepper li.done::after{background:var(--cobalt)}
 @media (max-width:1060px){.stepper li:not(.on) span{display:none}}
 @media (max-width:640px){.stepper{display:none}}
+
+/* ===== Landing look (matches /welcome): Urbanist, soft colour, pill buttons, 28px cards. Screen only: print keeps its layout. ===== */
+@media screen{
+  html{scroll-padding-top:96px}
+  body{font-weight:500;font-size:15px;background-color:var(--paper);background-image:var(--glow);background-size:100% 900px;background-repeat:no-repeat}
+  h1,h2{font-weight:300;letter-spacing:-.03em}
+  h3,h4{font-weight:600;letter-spacing:-.015em}
+  a{color:var(--cobaltDeep)}
+  :focus-visible{outline-color:var(--ink)}
+  .serif{font-family:"Newsreader",Georgia,serif;font-style:italic;font-weight:400;letter-spacing:-.01em}
+  .grad{background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent;padding-right:.08em}
+  .eyebrow{display:flex;align-items:center;gap:8px;font:500 12px var(--fm);letter-spacing:0;text-transform:none;color:var(--ink2)}
+  .eyebrow::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--grad);flex:none}
+  .meta{font-family:var(--fm)}
+
+  /* buttons */
+  .btn{border-radius:999px;background:var(--ink);font:600 15px var(--fb);padding:13px 24px}
+  .btn:hover{background:#000}
+  .btn.ghost,.ractions .btn.ghost{background:var(--card);color:var(--ink);border:1px solid var(--rule);padding:12px 20px}
+  .btn.ghost:hover{border-color:var(--ink)}
+  .gbtn{border-radius:999px;border:1px solid var(--rule);font-weight:600}
+  .gbtn:hover{border-color:var(--ink);background:var(--card)}
+  .linkbtn,.clear,.scan-example summary,details.how summary{color:var(--violet-d)}
+
+  /* header + steps */
+  header.top{position:sticky;top:0;z-index:20;background:rgba(242,243,245,.82);backdrop-filter:saturate(1.4) blur(14px);border-bottom:0}
+  header.top .wrap{height:72px}
+  .brand{font:600 20px var(--fb);letter-spacing:-.03em}
+  .brand b{color:var(--pink)}
+  .toptag{font:500 12.5px var(--fm)}
+  .stepper li::before{border:1px solid var(--rule);font:500 12px var(--fm)}
+  .stepper li.done::before{background:var(--violet);border-color:var(--violet)}
+  .stepper li.on::before{background:var(--grad);border-color:transparent}
+  .stepper li.done::after{background:var(--violet)}
+
+  /* start screen */
+  .hero{background:var(--glow),var(--paper);padding:44px 0 44px}
+  #stStart,.specimen-wrap{border:0;border-radius:var(--rl);box-shadow:var(--lift)}
+  #stStart{padding:clamp(24px,3.6vw,46px)}
+  .specimen-wrap{background:linear-gradient(160deg,var(--blue-s),var(--violet-s))}
+  .specimen-wrap h2{font-size:24px;font-weight:400}
+  .scan-example .specimen{border:0;border-radius:var(--r)}
+  .hero h1{font-size:clamp(38px,4.8vw,60px);font-weight:300;letter-spacing:-.035em;line-height:1.04}
+  .hero .lead{font-size:17px;margin:12px 0 28px}
+  .scan-field-label{font-weight:600}
+  form.scan{border-radius:999px;padding:6px 6px 6px 8px;border:1px solid var(--rule);background:var(--card)}
+  form.scan:focus-within{border-color:var(--violet);box-shadow:0 0 0 4px var(--violet-s)}
+  form.scan .btn{padding:11px 22px;font-size:14.5px}
+  .facts li::before{color:var(--green)}
+  .facts li:nth-child(2)::before{color:var(--blue)}.facts li:nth-child(3)::before{color:var(--violet)}
+  .site{border-radius:999px}
+  .site:hover,.site:focus-visible{color:var(--violet-d);border-color:var(--violet)}
+  .gbox .gbtn:hover{background:var(--card);border-color:var(--ink)}
+
+  /* what the audit answers: one colour per question, as on the landing page */
+  .landing{padding:40px 0 56px}
+  .landing .sec-h h2{font-size:clamp(28px,3.4vw,42px)}
+  .checks{border-top:0;gap:14px}
+  .checks article{--c:var(--blue);--cs:var(--blue-s);--cd:var(--blue-d);background:var(--cs);border:0!important;border-radius:var(--r);padding:22px!important}
+  .checks article:nth-child(2){--c:var(--pink);--cs:var(--pink-s);--cd:var(--pink-d)}
+  .checks article:nth-child(3){--c:var(--amber);--cs:var(--amber-s);--cd:var(--amber-d)}
+  .checks article:nth-child(4){--c:var(--violet);--cs:var(--violet-s);--cd:var(--violet-d)}
+  .checks article:nth-child(5){--c:var(--green);--cs:var(--green-s);--cd:var(--green-d)}
+  .checks .tag{font:500 11.5px var(--fm);letter-spacing:0;text-transform:none;color:var(--cd)}
+  .checks h3{font-weight:500;font-size:17px}
+  .steps li{--c:var(--blue);border:0;border-top:3px solid var(--c);border-radius:var(--r);box-shadow:var(--lift)}
+  .steps li:nth-child(2){--c:var(--violet)}.steps li:nth-child(3){--c:var(--pink)}
+  .steps li::before{content:"0" counter(s);display:grid;place-items:center;width:40px;height:40px;border-radius:50%;background:var(--c);color:#fff;font:500 13px var(--fm);letter-spacing:0;margin-bottom:22px}
+  .steps h3{font-weight:500;font-size:19px}
+  .trustline svg{color:var(--green)}
+
+  /* dialogs */
+  dialog{border-radius:var(--rl);box-shadow:0 40px 80px -30px rgba(20,20,20,.45)}
+  dialog::backdrop{background:rgba(20,20,20,.45);backdrop-filter:blur(6px)}
+  .dlg-h{padding:28px 30px 20px;background:linear-gradient(160deg,var(--blue-s),var(--violet-s) 70%,var(--card))}
+  .dlg-h h2{font-size:28px;font-weight:400}
+  .target{border-radius:999px;background:var(--card)}
+  .target i{border-radius:999px;background:var(--green-s);color:var(--green-d)}
+  .credentials{padding:6px 30px}
+  .credentials input[type=password],.credentials input[type=text],.credentials select,.credentials textarea{border:1px solid var(--rule);border-radius:14px}
+  .credentials input:focus,.credentials select:focus,.credentials textarea:focus{border-color:var(--ink);box-shadow:0 0 0 4px var(--violet-s)}
+  .from{color:var(--violet-d)}
+  .opt{color:var(--violet-d)}
+  .dlg-f{padding:18px 30px 24px;background:var(--paper);border-radius:0 0 var(--rl) var(--rl)}
+  #includeGoogleRow input{accent-color:var(--violet)}
+  .plan-box .plans a{border-radius:var(--r)}
+  .plan-box .plans a:hover{border-color:var(--violet)}
+
+  /* audit running */
+  .phead h2{font-size:clamp(30px,3.8vw,46px);font-weight:300}
+  .progress{border:0;border-radius:var(--rl);box-shadow:var(--lift)}
+  .spark{background:var(--grad);color:#fff;border-radius:50%}
+  .ptime{border-color:var(--violet-s);background:var(--violet-s);color:var(--violet-d)}
+  .ptime::before{border-color:#D9D0FF;border-top-color:var(--violet)}
+  .bar{height:10px}
+  .bar i{background:var(--grad)}
+  .plist li{border-radius:14px}
+  .plist li.run{border-color:var(--violet-s);background:#FAF8FF}
+  .ic.run{border-color:var(--violet-s);border-top-color:var(--violet)}
+  .stt{border-radius:999px}
+  .stt.run{color:var(--violet-d);border-color:var(--violet-s)}
+  .live{background:linear-gradient(170deg,var(--blue-s),var(--violet-s))}
+  .lbar{background:var(--card)}
+  .lbar i{background:var(--grad)}
+  .lbox{border:0;border-radius:14px}
+
+  /* free audit queued */
+  #queuedWrap{max-width:760px}
+  .qcard{border:0;border-radius:var(--rl);box-shadow:var(--lift);padding:40px;
+    background:radial-gradient(420px 260px at 100% 0%,rgba(124,92,255,.16),transparent 70%),radial-gradient(360px 240px at 0% 100%,rgba(31,107,255,.10),transparent 70%),var(--card)}
+  .qcard .ready{font-weight:300;font-size:clamp(34px,4.6vw,54px);letter-spacing:-.035em}
+  .qcard dl{border-top-color:var(--rule)}
+
+  /* report header */
+  .rhead{background:var(--glow),var(--paper);padding:32px 0 26px}
+  .rhead h1{font-weight:300;font-size:clamp(30px,3.8vw,46px)}
+  .rhead .grade{background:var(--grad);color:#fff;border-radius:14px}
+  .gauge .track{stroke:#E4E6EB}
+  .gauge b{font-weight:300;font-size:60px;letter-spacing:-.04em}
+  .gauge small{font:500 12px var(--fm);letter-spacing:0;text-transform:none}
+  .chip{border-radius:999px}
+  .chip.on{color:var(--violet-d);background:var(--violet-s)}
+  .receipt .seal{color:var(--green)}
+
+  /* report navigation: the current section is an ink pill */
+  .rnav{top:88px;border:0;border-radius:22px;box-shadow:var(--lift);padding:8px}
+  .rnav a{border-radius:999px;padding:9px 14px;font-weight:600}
+  .rnav a:hover{color:var(--ink);background:var(--wash)}
+  .rnav a[aria-current="location"]{color:#fff;background:var(--ink)}
+
+  /* report body */
+  .card{border:0;border-radius:var(--rl);box-shadow:var(--lift)}
+  .rsec .sec-h h2,.report-section-heading h2{font-weight:400;font-size:clamp(24px,2.6vw,32px)}
+  .report-priority{border:0;border-radius:var(--rl);padding:22px;background:linear-gradient(160deg,var(--pink-s),var(--violet-s))}
+  .report-pair .card{padding:22px}
+  .weightbar{height:12px}
+  .pbar{height:10px}
+  .pillar .num{font-weight:500}
+  .report-pair .opp{background:linear-gradient(160deg,var(--blue-s),var(--violet-s))}
+  .report-pair .opp b{background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+  .upsell{border:1.5px dashed #C9BCFF;background:#FBFAFF;box-shadow:none}
+  .sev{border:0;border-radius:22px;box-shadow:var(--lift)}
+  .sev button[aria-pressed=true]{background:var(--violet-s);box-shadow:inset 0 -3px 0 var(--violet)}
+  .area{--c:var(--blue);--cs:var(--blue-s);border:1.5px solid transparent;border-radius:var(--r);background:var(--cs)}
+  .area[data-area=click]{--c:var(--pink);--cs:var(--pink-s)}
+  .area[data-area=trust]{--c:var(--amber);--cs:var(--amber-s)}
+  .area[data-area=ai]{--c:var(--violet);--cs:var(--violet-s)}
+  .area[data-area=results]{--c:var(--green);--cs:var(--green-s)}
+  .area:hover{border-color:var(--c)}
+  .area[aria-pressed=true]{border-color:var(--c);box-shadow:0 0 0 3px var(--cs),0 0 0 4.5px var(--c)}
+  #problemSearch{border-radius:999px;padding:10px 16px}
+  #problemSearch:focus{outline:none;border-color:var(--violet);box-shadow:0 0 0 4px var(--violet-s)}
+  details.issue,details.ev{border:0;border-radius:var(--r);box-shadow:0 1px 2px rgba(20,20,20,.05)}
+  details.issue.medium::before{background:var(--amber)}
+  details.issue.low::before{background:var(--blue)}
+  .field,.tile,.metric,.sigbox{border-radius:14px}
+  .field.wide{background:linear-gradient(160deg,var(--blue-s),var(--violet-s))}
+  .field.wide h5{color:var(--violet-d)}
+  .p-low{background:var(--blue-s);color:var(--blue-d)}
+  .traffic{background:var(--blue-s);color:var(--blue-d)}
+  .cta{background:var(--aurora),var(--ink);border-radius:var(--rl)}
+  .cta li::before{color:#C2B3FF}
+  .cta .btn{background:#fff;color:var(--ink)}
+  .cta .btn:hover{background:var(--wash)}
+}
+@media screen and (max-width:950px){.rnav{top:72px;border-radius:0}}
+@media screen and (max-width:520px){form.scan{border-radius:22px;padding:6px}form.scan label{padding:6px 10px}}
 </style>
 </head>
 <body>
@@ -531,7 +705,7 @@ footer.site .wrap{display:flex;justify-content:space-between;gap:12px;flex-wrap:
 
 <section class="hero" id="hero"><div class="wrap">
   <div id="stStart">
-    <h1>Website audit</h1>
+    <h1>Website <span class="serif grad">audit</span></h1>
     <p class="lead">Check how search engines can crawl and index your website. Get the evidence, impact and recommended fix for each issue.</p>
     <div class="scan-field-label" aria-hidden="true">Website address</div>
     <form class="scan" data-scan>
@@ -847,6 +1021,7 @@ const SEV = ['critical','high','medium','low','info'];
 const SEV_LABEL = {critical:'Critical',high:'High',medium:'Medium',low:'Low',info:'Info'};
 const SRC = {crawl:'Site crawl', search_console:'Search Console', analytics:'Google Analytics', pagespeed:'PageSpeed', bing:'Bing Webmaster Tools', ahrefs:'Ahrefs', semrush:'Semrush', analysis:'Analysis', ai_review:'AI review'};
 const color = s => s == null ? 'var(--ink3)' : s >= 75 ? 'var(--ok)' : s >= 50 ? 'var(--warn)' : 'var(--bad)';
+const fill = s => s >= 50 && s < 75 ? 'var(--amber)' : color(s);  // bars and the gauge: bright amber; text keeps --warn for contrast
 const TIER = new URLSearchParams(location.search).get('tier');
 // [field, label, multi-line]
 const DETAILS = [['name','Business name'],['industry','Industry'],['desc','What you do',1],['country','Country'],['locations','Areas you serve'],
@@ -1126,7 +1301,7 @@ function show(r){
   $('report').hidden = false;
   $('score').textContent = r.score ?? '–';
   const arc = $('gaugeArc');
-  arc.style.stroke = r.score == null ? 'var(--rule)' : color(r.score);
+  arc.style.stroke = r.score == null ? 'var(--rule)' : fill(r.score);
   arc.style.strokeDashoffset = 100; requestAnimationFrame(() => requestAnimationFrame(() => arc.style.strokeDashoffset = 100 - (r.score ?? 0)));
   $('domain').textContent = r.domain; $('grade').textContent = r.grade;
   $('rLogo').innerHTML = logo(r.domain); setStep(4); setSite(r.domain);
@@ -1150,12 +1325,12 @@ function show(r){
   const coverage = html_pages == null ? `${pages_checked} URLs checked` : `${html_pages} HTML pages inspected across ${pages_checked} checked URLs`;
   const pending = urls_pending ? ` ${urls_pending} discovered URL${urls_pending === 1 ? ' remains' : 's remain'} unchecked.` : '';
   $('scope').textContent = `${coverage} (${r.tier === 'paid' ? 'full audit' : 'free'} limit ${limit}). The crawl reads raw HTML without running page scripts. ${measured.length} of ${r.pillars.length} score areas measured.${pending}`;
-  $('weightbar').innerHTML = measured.map(p => `<i style="width:${p.weight / wsum * 100}%;background:${color(p.score)}" title="${esc(p.label)}: ${p.score}"></i>`).join('');
+  $('weightbar').innerHTML = measured.map(p => `<i style="width:${p.weight / wsum * 100}%;background:${fill(p.score)}" title="${esc(p.label)}: ${p.score}"></i>`).join('');
   $('weightbar').hidden = measured.length < 2;
   const off = r.pillars.filter(p => p.score == null);
   $('pillars').innerHTML = measured.map(p => `<div class="pillar">
       <div class="lbl">${esc(p.label)}<small>${Math.round(p.weight / wsum * 100)}% of this score</small></div>
-      <div class="pbar"><i style="width:${p.score}%;background:${color(p.score)}"></i></div>
+      <div class="pbar"><i style="width:${p.score}%;background:${fill(p.score)}"></i></div>
       <div class="num" style="color:${color(p.score)}">${p.score}</div>
       <div class="txt">${esc(p.summary)}</div></div>`).join('') +
     (off.length ? `<div class="unmeasured"><h4>Not measured in this audit</h4><ul>${off.map(p =>

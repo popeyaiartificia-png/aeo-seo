@@ -134,6 +134,36 @@ def test_settings_come_from_the_environment(tmp_path, monkeypatch):
     assert ".env" in ignored and "data/*.json" in ignored
 
 
+def test_browser_trust_boundaries(tmp_path, monkeypatch):
+    """Audit H2 + H3: pages showing stored content can't run scripts on the app's origin (a script there would act with the
+    viewer's sign-in), and another website can't make a signed-in browser change anything."""
+    import sve_routes
+
+    monkeypatch.setattr(server, "KEYS_FILE", tmp_path / "keys.json")
+    monkeypatch.setattr(sve_routes, "STATE_FILE", tmp_path / "gov.json")
+    c = TestClient(server.app)
+    tok = c.post("/api/sve/shares", headers=H, json={"title": "R", "html": "<script>fetch('/api/keys/status')</script>"}).json()["token"]
+    csp = c.get(f"/r/{tok}").headers.get("content-security-policy", "")
+    assert csp.startswith("sandbox") and "allow-scripts" not in csp and "allow-same-origin" not in csp
+    for path in ("/directory", "/embed/feed/nope", "/live/nope", "/b/nope/"):
+        assert c.get(path).headers.get("content-security-policy", "").startswith("sandbox"), path
+    assert "content-security-policy" not in c.get("/audit").headers  # the app's own pages keep their scripts
+    c.post("/api/sve/directory", headers=H, json={"listed": True, "name": "Evil", "website": "javascript:alert(document.domain)"})
+    assert "javascript:" not in c.get("/directory").text
+
+    keys = json.dumps({"level": "company", "keys": {"SEMRUSH_KEY": "attacker"}})
+    for ct in ("text/plain", "application/x-www-form-urlencoded"):  # what a form on another site can send
+        assert c.post("/api/keys", content=keys, headers={**H, "content-type": ct}).status_code == 415
+    for bad in ({"origin": "https://evil.example"}, {"origin": "null"}, {"sec-fetch-site": "cross-site"}):
+        assert c.post("/api/keys", content=keys, headers={**H, "content-type": "application/json", **bad}).status_code == 403
+    assert c.post("/api/sve/files/convert-table", files={"file": ("a.csv", b"a,b\n1,2")}, headers={**H, "origin": "https://evil.example"}).status_code == 403
+    assert c.delete(f"/api/sve/shares/{tok}", headers={**H, "sec-fetch-site": "same-site"}).status_code == 403
+    assert "attacker" not in json.dumps(server.store()) and c.get(f"/r/{tok}").status_code == 200  # nothing got through
+    ok = {**H, "content-type": "application/json", "origin": "http://testserver", "sec-fetch-site": "same-origin"}
+    assert c.post("/api/keys", content=keys, headers=ok).status_code == 200  # the app itself
+    assert c.post("/api/keys", content=keys, headers={**H, "content-type": "application/json"}).status_code == 200  # scripts, curl
+
+
 def test_search_console_connection(tmp_path, monkeypatch):
     monkeypatch.setattr(server, "KEYS_FILE", tmp_path / "keys.json")
     monkeypatch.setattr(server, "env_keys", lambda: {})

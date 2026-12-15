@@ -1077,6 +1077,12 @@ def social_feeds_delete(req: Request, fid: str):
     return {"ok": True}
 
 
+def _safe_url(u) -> str:
+    """Only http(s) links and images on public pages: a javascript: or data: URL saved by one person would run for a viewer."""
+    u = str(u or "").strip()
+    return html_lib.escape(u) if re.match(r"https?://", u, re.I) else "#"
+
+
 @router.get("/embed/feed/{fid}", response_class=HTMLResponse)
 def social_feed_embed(fid: str):
     with _LOCK:
@@ -1096,8 +1102,8 @@ def social_feed_embed(fid: str):
         visible.append(it)
     cards = "".join(
         f'<article style="border:1px solid #e3e5ee;border-radius:10px;padding:12px;margin-bottom:10px;background:#fff">'
-        f'<h4 style="margin:0 0 6px"><a href="{html_lib.escape(it.get("url") or "#")}" target="_blank" rel="noopener noreferrer" style="color:#0b1640;text-decoration:none">{html_lib.escape(it.get("title") or "Post")}</a></h4>'
-        + (f'<img src="{html_lib.escape(it["image"])}" alt="" style="max-width:100%;border-radius:8px;margin-bottom:6px">' if feed.get("media", True) and it.get("image") else "")
+        f'<h4 style="margin:0 0 6px"><a href="{_safe_url(it.get("url"))}" target="_blank" rel="noopener noreferrer" style="color:#0b1640;text-decoration:none">{html_lib.escape(it.get("title") or "Post")}</a></h4>'
+        + (f'<img src="{_safe_url(it["image"])}" alt="" style="max-width:100%;border-radius:8px;margin-bottom:6px">' if feed.get("media", True) and it.get("image") else "")
         + f'<p style="margin:0;color:#4b5170;font-size:13px">{html_lib.escape(it.get("text") or "")}</p>'
         f'<small style="color:#8a90aa">{html_lib.escape(it.get("published") or "")}</small></article>'
         for it in visible[:12]
@@ -1601,7 +1607,7 @@ def directory_public():
         f'<h2 style="margin:0 0 4px;font-size:18px">{html_lib.escape(x["name"])}</h2>'
         f'<p style="margin:0 0 8px;color:#4b5170">{html_lib.escape(x["headline"])}</p>'
         f'<p style="margin:0;font-size:13px;color:#8a90aa">Services: {html_lib.escape(x["services"] or "SEO & AEO")} · Regions: {html_lib.escape(x["regions"] or "Global")}</p>'
-        + (f'<p style="margin:8px 0 0"><a href="{html_lib.escape(x["website"])}" target="_blank" rel="noopener noreferrer" style="color:#2f4bff;font-weight:600">Visit website ↗</a></p>' if x.get("website") else "")
+        + (f'<p style="margin:8px 0 0"><a href="{_safe_url(x["website"])}" target="_blank" rel="noopener noreferrer" style="color:#2f4bff;font-weight:600">Visit website ↗</a></p>' if x.get("website") else "")
         + "</article>"
         for x in items
     )
