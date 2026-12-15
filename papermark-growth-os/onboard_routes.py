@@ -265,18 +265,8 @@ def clean(raw: dict, own_domain: str, detected: dict) -> tuple[dict, dict]:
     return {k: v for k, v in out.items() if v not in ("", [], None)}, meta
 
 
-# ---------------------------------------------------------------- route
-@router.post("/api/onboard/autofill")
-def autofill(req: Request, body: dict = Body(...)):
-    site = str(body.get("website") or "").strip()
-    if not site:
-        raise HTTPException(422, "Enter the website first")
-    if not re.match(r"https?://", site):
-        site = "https://" + site
-    client = {k: v for k, v in (body.get("client") or {}).items() if v not in ("", None, [], {})}
-    k = srv.keys_for(req)
-    provider, model = pick_llm(k, body.get("model"))  # fail fast, before crawling
-
+def read_site(site: str) -> tuple[list[dict], dict, str]:
+    """Homepage + up to 4 key pages (about, services, contact...) -> (pages, detected facts, own domain)."""
     home, links, raw = read_page(site, 6000)
     if not (home["text"] or home["title"] or home["meta"]):  # parked / blank / JS-only page: the AI would return nothing
         raise HTTPException(422, f"{home['url']} returned an empty page, so there is nothing to read. Check the website URL.")
@@ -291,7 +281,23 @@ def autofill(req: Request, body: dict = Body(...)):
             pages.append(read_page(u, 2500)[0])
         except HTTPException:
             pass
-    detected = detect(raw, links, home)
+    return pages, detect(raw, links, home), own
+
+
+# ---------------------------------------------------------------- route
+@router.post("/api/onboard/autofill")
+def autofill(req: Request, body: dict = Body(...)):
+    site = str(body.get("website") or "").strip()
+    if not site:
+        raise HTTPException(422, "Enter the website first")
+    if not re.match(r"https?://", site):
+        site = "https://" + site
+    client = {k: v for k, v in (body.get("client") or {}).items() if v not in ("", None, [], {})}
+    k = srv.keys_for(req)
+    provider, model = pick_llm(k, body.get("model"))  # fail fast, before crawling
+
+    pages, detected, own = read_site(site)
+    home = pages[0]
     tools, used, skipped = gather_tools(k, own, str(client.get("country") or ""))
 
     out = growth_routes.llm_complete(k, provider, build_prompt(client, detected, pages, tools), model, max_tokens=8000, task="onboard")

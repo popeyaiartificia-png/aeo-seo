@@ -132,25 +132,30 @@ def scope_root(root: dict | None, user: dict) -> dict | None:
 
 
 # ---------------------------------------------------------------- invites
-def send_invite(k: dict, to: str, name: str, link: str, inviter: str) -> bool:
+def send_mail(k: dict, to: str, subject: str, body: str) -> bool:
+    """False when SMTP isn't set up; raises OSError / SMTPException when the send fails."""
     if not k.get("SMTP_HOST"):
         return False
     m = EmailMessage()
-    m["Subject"] = "Your Papermark login"
+    m["Subject"] = subject
     m["From"] = k.get("SMTP_FROM") or k.get("SMTP_USER") or "no-reply@papermark.local"
     m["To"] = to
-    m.set_content(f"Hi {name or ''},\n\n{inviter} gave you access to Papermark. Set your password here (the link works once, for 7 days):\n\n{link}\n\nThen sign in with {to} and that password.\n")
+    m.set_content(body)
     port = int(k.get("SMTP_PORT") or 587)
+    with (smtplib.SMTP_SSL if port == 465 else smtplib.SMTP)(k["SMTP_HOST"], port, timeout=20) as s:
+        if port != 465:
+            s.starttls()
+        if k.get("SMTP_USER"):
+            s.login(k["SMTP_USER"], k.get("SMTP_PASSWORD", ""))
+        s.send_message(m)
+    return True
+
+
+def send_invite(k: dict, to: str, name: str, link: str, inviter: str) -> bool:
     try:
-        with (smtplib.SMTP_SSL if port == 465 else smtplib.SMTP)(k["SMTP_HOST"], port, timeout=20) as s:
-            if port != 465:
-                s.starttls()
-            if k.get("SMTP_USER"):
-                s.login(k["SMTP_USER"], k.get("SMTP_PASSWORD", ""))
-            s.send_message(m)
+        return send_mail(k, to, "Your Papermark login", f"Hi {name or ''},\n\n{inviter} gave you access to Papermark. Set your password here (the link works once, for 7 days):\n\n{link}\n\nThen sign in with {to} and that password.\n")
     except (OSError, smtplib.SMTPException) as e:
         raise HTTPException(502, f"The user was saved, but the invite email failed ({type(e).__name__}: {e}). Copy the link instead.") from e
-    return True
 
 
 @router.get("/api/me")

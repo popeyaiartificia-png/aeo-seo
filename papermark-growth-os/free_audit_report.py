@@ -582,7 +582,8 @@ def ai_teaser(ai: dict | None) -> dict | None:
 
 
 def build_report(run: dict, findings: list[dict], google: dict | None = None, speed: dict | None = None,
-                 sources: dict | None = None, limit: int = 25, *, data: dict | None = None) -> dict:
+                 sources: dict | None = None, limit: int = 25, *, data: dict | None = None, extra_issues=()) -> dict:
+    """extra_issues (the paid AI review) are listed, counted and filtered like any finding, but never scored."""
     card = run.get("scorecard") or {}
     cov = card.get("coverage") or {}
     pages_checked = cov.get("urls_recorded", run.get("pages", 0))
@@ -591,7 +592,7 @@ def build_report(run: dict, findings: list[dict], google: dict | None = None, sp
     gsc, ga = (google or {}).get("search_console"), (google or {}).get("analytics")
     gsc_ok, ga_ok = bool(gsc and gsc["status"] == "ok"), bool(ga and ga["status"] == "ok")
     crawl = group_by_rule(findings, gsc["page_clicks"] if gsc_ok else None, ga["landing_sessions"] if ga_ok else None)
-    issues = crawl + data_issues(gsc, ga, speed, run["domain"], run["start_url"])
+    issues = crawl + data_issues(gsc, ga, speed, run["domain"], run["start_url"]) + list(extra_issues)
     data = data or {}
     bing = data.get("bing") or {}
     backlinks = data.get("ahrefs") or data.get("semrush") or {}

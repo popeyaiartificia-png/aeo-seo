@@ -241,11 +241,24 @@ def callback(req: Request, state: str = "", code: str = "", error: str = ""):
     return RedirectResponse(f"{back}#signedin")
 
 
+def demo() -> bool:
+    # ponytail: AUDIT_DEMO=1 lets anyone run the free and full audits without signing in or paying. For demos only:
+    # every visitor then gets the full audit's LLM calls (still rate-limited per IP), so never set it on a public server
+    return g.srv.env_keys().get("AUDIT_DEMO") == "1"
+
+
+def paid_allowed(email: str | None) -> bool:
+    # ponytail: an allow-list stands in for payment; replace with checkout + a webhook that marks the email as paid
+    allowed = {e.strip().lower() for e in g.srv.env_keys().get("PAID_AUDIT_EMAILS", "").split(",") if e.strip()}
+    return bool(email) and email.lower() in allowed
+
+
 @router.get("/api/free-audit/session")
 def session_info(req: Request):
     s = session(req)
     if not s:
-        return {"signed_in": False, "google_available": available(), "speed_key_needed": not g.srv.env_keys().get("PSI_KEY")}
+        return {"signed_in": False, "google_available": available(), "speed_key_needed": not g.srv.env_keys().get("PSI_KEY"),
+                **({"demo": True} if demo() else {})}
     with _client(s["token"]) as c:
         try:
             entries = gsc_sites(c)
@@ -257,7 +270,7 @@ def session_info(req: Request):
         url = "https://" + u.removeprefix("sc-domain:") + "/" if u.startswith("sc-domain:") else u
         sites.append({"property": u, "url": url, "label": host_of(url)})
     sites = list({s_["label"]: s_ for s_ in reversed(sites)}.values())  # one entry per domain
-    return {"signed_in": True, "google_available": True, "speed_key_needed": not g.srv.env_keys().get("PSI_KEY"), "email": s["email"], "sites": sorted(sites, key=lambda x: x["label"])}
+    return {"signed_in": True, "google_available": True, "speed_key_needed": not g.srv.env_keys().get("PSI_KEY"), "email": s["email"], "sites": sorted(sites, key=lambda x: x["label"]), "paid": demo() or paid_allowed(s["email"]), **({"demo": True} if demo() else {})}
 
 
 @router.post("/api/free-audit/signout")

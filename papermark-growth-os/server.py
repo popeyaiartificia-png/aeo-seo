@@ -703,6 +703,7 @@ def asset(name: str):
 if __name__ == "__main__":
     import uvicorn
     growth_routes.start_scheduler()  # recurring audits, AI collection, reports and alerts (PAPERMARK_SCHEDULER=0 disables)
+    free_audit_routes.start_mailer()  # emails each free report when its 1-1.5 hour hold ends
     site_repo.start()  # advances repo changes: checks -> merge -> deploy -> verify -> rollback
     host, port = os.getenv("HOST", "127.0.0.1"), int(os.getenv("PORT", "8787"))
     if host not in ("127.0.0.1", "localhost") and not accounts.enabled(APP_PASSWORD):

@@ -173,3 +173,76 @@ def test_sign_in_returns_only_to_known_pages(c, monkeypatch):  # noqa: F811
         r = c.get(f"/api/free-audit/google/callback?state={q['state'][0]}&code=abc", follow_redirects=False)
         assert r.headers["location"] == f"{back}#signedin"
     assert c.get("/welcome").status_code == 200
+
+
+def test_free_tier_fills_details_holds_report_then_emails_once(c, monkeypatch):  # noqa: F811
+    import time
+
+    import free_audit_routes as fa
+    wire(monkeypatch)
+    monkeypatch.setattr(server, "env_keys", lambda: {**KEYS, "SMTP_HOST": "smtp.test"})
+    monkeypatch.setattr(fg, "_sessions", {})
+    assert c.post("/api/free-audit/details", json={"url": "site.example.com"}).status_code == 401
+    assert c.post("/api/free-audit", json={"url": "site.example.com", "tier": "free"}).status_code == 401
+
+    c.cookies.set(fg.COOKIE, "b1")
+    fg._sessions["b1"] = {"token": "t", "email": "owner@site.example.com", "exp": time.time() + 600}
+    monkeypatch.setattr(fa.onboard, "read_site", lambda site: ([{"url": "https://site.example.com/"}], {}, "site.example.com"))
+    answer = {"fields": {"name": "Site Co", "voice": "not asked for", "competitors": ["rival.com", "amazon.com", "site.example.com"]},
+              "meta": {"name": {"source": "Homepage", "confidence": "high"}}}
+    monkeypatch.setattr(fa.g, "llm_complete", lambda *a, **kw: {"text": json.dumps(answer)})
+    d = c.post("/api/free-audit/details", json={"url": "site.example.com"}).json()
+    assert d["fields"] == {"name": "Site Co", "competitors": "rival.com"} and d["meta"]["name"]["confidence"] == "high"
+
+    rid = c.post("/api/free-audit", json={"url": "site.example.com", "tier": "free", "use_google": False,
+                                           "details": {"name": "Site Co", "bogus": "x"}}).json()["id"]
+    r = c.get(f"/api/free-audit/{rid}").json()
+    assert r["state"] == "queued" and "issues" not in r and r["details"] == {"name": "Site Co"} and r["email_enabled"]
+    assert 3600 <= r["ready_at"] - time.time() <= 5400
+
+    sent = []
+    monkeypatch.setattr(fa.accounts, "send_mail", lambda k, to, subject, body: sent.append((to, subject, body)) or True)
+    assert fa.send_ready_emails() == 0  # not due yet
+    fa._patch(rid, lambda run: run.__setitem__("release_at", time.time() - 1))
+    assert fa.send_ready_emails() == 1 and fa.send_ready_emails() == 0  # sent once
+    assert sent[0][0] == "owner@site.example.com" and "ready" in sent[0][1] and f"/audit#run={rid}" in sent[0][2]
+    assert c.get(f"/api/free-audit/{rid}").json()["state"] == "completed"
+
+
+def test_paid_tier_needs_access_then_merges_ai_review(c, monkeypatch):  # noqa: F811
+    import time
+
+    import free_audit_routes as fa
+    wire(monkeypatch)
+    keys = {**KEYS, "PAID_AUDIT_EMAILS": "Owner@site.example.com, other@x.com"}
+    monkeypatch.setattr(server, "env_keys", lambda: keys)
+    monkeypatch.setattr(fg, "_sessions", {"b1": {"token": "t", "email": "someone@else.com", "exp": time.time() + 600}})
+    c.cookies.set(fg.COOKIE, "b1")
+    assert c.post("/api/free-audit", json={"url": "site.example.com", "tier": "paid"}).status_code == 402
+    assert c.post("/api/free-audit", json={"url": "site.example.com", "tier": "gold"}).status_code == 422
+
+    fg._sessions["b1"]["email"] = "owner@site.example.com"
+    monkeypatch.setattr(fa.onboard, "read_page", lambda u, n: ({"url": u, "title": "t", "text": "page text"}, [], ""))
+    review = {"summary": "Pages answer no buyer questions.", "issues": [
+        {"title": "No direct answers", "lens": "aeo", "area": "ai", "severity": "high", "found": "No FAQ", "fix": "Add one",
+         "effort": "low", "urls": ["https://site.example.com/", "https://evil.example/x"]},
+        {"title": "Bad lens", "lens": "xyz", "severity": "weird"}, "not a dict"]}
+    prompts = []
+    monkeypatch.setattr(fa.g, "llm_complete", lambda k, prov, msgs, *a, **kw: prompts.append(msgs) or {"text": json.dumps(review)})
+    rid = c.post("/api/free-audit", json={"url": "site.example.com", "tier": "paid", "use_google": False,
+                                           "details": {"name": "Site Co"}}).json()["id"]
+    r = c.get(f"/api/free-audit/{rid}").json()
+    assert r["state"] == "completed" and r["tier"] == "paid" and r["coverage"]["limit"] == fa.PAID_MAX_PAGES
+    assert r["sources"]["ai_review"] == "ok" and r["ai_review"]["issues"] == 2 and 1 <= r["ai_review"]["pages_read"] <= fa.PAID_AI_PAGES
+    ai = [i for i in r["issues"] if i["source"] == "ai_review"]
+    assert [i["rule"] for i in ai] == ["AI-AEO-01", "AI-SEO-02"] and ai[0]["sample_urls"] == ["https://site.example.com/"]
+    assert ai[1]["severity"] == "medium" and r["insights"][0]["text"] == "Pages answer no buyer questions."
+    assert sum(r["counts"].values()) == len(r["issues"]) and next(x for x in r["areas"] if x["key"] == "ai")["worst"] in ("critical", "high")
+    assert '"Site Co"' in prompts[0][1]["content"]  # the confirmed details go to the reviewer
+
+    def broken(*a, **kw):
+        raise RuntimeError("model down")
+    monkeypatch.setattr(fa.g, "llm_complete", broken)
+    rid = c.post("/api/free-audit", json={"url": "site.example.com", "tier": "paid", "use_google": False}).json()["id"]
+    r = c.get(f"/api/free-audit/{rid}").json()
+    assert r["state"] == "completed" and r["sources"]["ai_review"] == "error" and not any(i["source"] == "ai_review" for i in r["issues"])

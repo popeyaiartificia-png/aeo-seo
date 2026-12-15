@@ -1,4 +1,8 @@
-"""Free pre-purchase website health check at /audit: public, rule-based, no LLM.
+"""Free pre-purchase website health check at /audit: public and rule-based.
+
+The free tier (signed in with Google) adds one LLM call that fills in the business details from the site, and holds the
+report for 1-1.5 hours, then emails a link to it. The paid tier crawls more pages and adds an AI review of them for SEO,
+AEO and GEO issues, merged into the same report (the score stays rule-based, so it is reproducible and signed).
 
 The public crawl and PageSpeed can be supplemented with authorized provider data.
 """
@@ -6,18 +10,21 @@ from __future__ import annotations
 
 import hmac
 import json
+import random
 import secrets
 import threading
 import time
 from pathlib import Path
 from types import SimpleNamespace
 
+import accounts
 import aeo_routes
 import free_audit_google as google
 import free_audit_report as rpt
 import free_audit_sources as providers
 import growth_routes as g
 import httpx
+import onboard_routes as onboard
 from fastapi import APIRouter, Body, HTTPException, Request, Response
 from fastapi.responses import FileResponse
 
@@ -32,6 +39,41 @@ CRAWL_WAIT_S = 900  # URL Inspection waits for the crawl's page list at most thi
 _hits: dict[str, list[float]] = {}  # ponytail: in-memory per-process limiter; move to Redis when there is more than one server
 _hits_lock = threading.Lock()
 _EXTRAS: set[str] = set()  # runs whose Google / PageSpeed collection is in flight in this process
+FREE_DELAY_S = (3600, 5400)  # a free report is released 1 to 1.5 hours after it starts
+DETAILS_PER_HOUR = 10  # AI fills per IP: each one is a paid LLM call
+DETAIL_FIELDS = ("name", "industry", "desc", "country", "locations", "services", "audience", "competitors", "seeds")
+MAIL_EVERY_S = 60
+PAID_MAX_PAGES = 100
+PAID_AI_PAGES = 15  # ponytail: one LLM call over the first 15 crawled pages; batch it when bigger sites need full coverage
+_REVIEWS: set[str] = set()  # paid runs whose AI review is in flight in this process
+LENSES = {"seo": "SEO", "aeo": "Answer engine (AEO)", "geo": "Generative engine (GEO)"}
+
+REVIEW_SYSTEM = """You are a senior SEO and AI-search auditor. Read the pages below and find what stops this site from ranking on
+Google and from being used and cited by AI assistants (ChatGPT, Perplexity, Gemini, Google AI Overviews). Use three lenses:
+- seo: search intent match, thin or duplicate content, weak titles and headings, missing internal links, unclear offers.
+- aeo: answer-ready content: direct answers near the top, question headings, FAQs, steps, definitions, FAQ/HowTo schema.
+- geo: whether an AI can understand, trust and cite the business: clear entity facts (who, what, where), named authors,
+  sources, specific numbers and unique data, consistent business details, about and contact signals.
+RULES
+1. Every issue names pages from PAGES in "urls" and says what is (or is not) on them. Never invent numbers, pages or facts.
+2. CRAWL_FINDINGS are already in the report: do not repeat them.
+3. 5 to 15 issues, worst first. severity: critical | high | medium | low. effort: low | medium | high.
+4. area: found (indexing), click (search result appeal and content), trust (speed, safety, mobile), ai (AI answers).
+5. Write for the business owner: plain words, the concrete fix, no hype, no promises of rankings or citations.
+6. Respond with ONE JSON object only, exactly in the OUTPUT SCHEMA."""
+REVIEW_SCHEMA = """{"summary": "2-3 sentences: the biggest gaps", "issues": [{"title": "", "lens": "seo|aeo|geo",
+ "area": "found|click|trust|ai", "severity": "high", "found": "what we saw, on which pages", "fix": "", "effort": "low", "urls": [""]}]}"""
+
+DETAILS_SYSTEM = """You fill in a short business profile for a free website audit, from the pages below only.
+Facts (name, what they sell, where) must appear in WEBSITE or DETECTED; never invent them. Audience, competitors and keywords
+may be inferred from what the business sells; mark those confidence "medium" or "low". Leave a field "" (or []) with
+confidence "none" when you cannot fill it responsibly. Competitors are real businesses selling the same thing in the same
+market, as bare domains, never marketplaces, directories or social networks. Keywords are lowercase buyer searches.
+Respond with ONE JSON object only, exactly in the OUTPUT SCHEMA."""
+DETAILS_SCHEMA = """{"fields": {"name": "", "industry": "", "desc": "2 sentences: what they sell, to whom, where", "country": "",
+ "locations": "comma separated", "services": "comma separated, max 12", "audience": "one line: who buys",
+ "competitors": ["domain.com"], "seeds": ["keyword"]},
+ "meta": {"<field>": {"source": "e.g. About page", "confidence": "high|medium|low|none"}}}"""
 
 
 def _spawn(fn, *args) -> None:
@@ -184,9 +226,121 @@ def plans():
     return {k: {"price_usd": p["price_usd"], "audits": p["audits"], "audit_pages": p["audit_pages"]} for k, p in g.PLANS.items()}
 
 
+def _clean_details(details: object) -> dict:
+    """What the visitor confirmed: known fields only, as short plain strings."""
+    if not isinstance(details, dict):
+        return {}
+    return {k: " ".join(str(details[k]).split())[:1000] for k in DETAIL_FIELDS if isinstance(details.get(k), str) and details[k].strip()}
+
+
+def clean_review(raw: dict, domain: str) -> tuple[str, list[dict]]:
+    """The model's review -> report issues (same shape as the rule findings). Anything malformed is dropped."""
+    out = []
+    for n, x in enumerate([x for x in raw.get("issues") or [] if isinstance(x, dict) and x.get("title")][:15], 1):
+        lens = onboard._pick(x.get("lens"), list(LENSES)) or "seo"
+        urls = [u for u in onboard._lst(x.get("urls"), 20) if g._domain(u) == domain]
+        out.append(rpt.issue(f"AI-{lens.upper()}-{n:02d}", source="ai_review", severity=onboard._pick(x.get("severity"), ["critical", "high", "medium", "low"]) or "medium",
+                             area=onboard._pick(x.get("area"), ["found", "click", "trust", "ai"]) or ("ai" if lens != "seo" else "click"),
+                             headline=onboard._s(x.get("title"), 140), technical=f"{LENSES[lens]} review", found=onboard._s(x.get("found"), 800),
+                             fix=onboard._s(x.get("fix"), 800), effort=onboard._pick(x.get("effort"), ["low", "medium", "high"]) or "medium",
+                             count=max(1, len(urls)), examples=urls))
+    return onboard._s(raw.get("summary"), 600), out
+
+
+def ai_review(run_id: str, start_url: str, details: dict) -> None:
+    """Paid tier: after the crawl, one LLM pass reads the crawled pages and returns SEO, AEO and GEO issues."""
+    try:
+        crawled = _wait_crawl(run_id) or [start_url]
+        run = _find(g._read(KEY), run_id)["runs"][run_id]
+        known = sorted({rpt.PLAIN.get(f["rule_id"], f["rule_id"]) for f in run.get("report_findings", [])})
+        pages = []
+        for u in crawled[:PAID_AI_PAGES]:
+            try:
+                pages.append(onboard.read_page(u, 2500)[0])
+            except HTTPException:
+                pass
+        if not pages:
+            raise RuntimeError("no page could be read")
+        k = g.srv.env_keys()
+        provider, model = onboard.pick_llm(k, None)
+        user = (f"BUSINESS (confirmed by the owner):\n{json.dumps(details, ensure_ascii=False)}\n\n"
+                f"CRAWL_FINDINGS:\n{json.dumps(known, ensure_ascii=False)}\n\nPAGES:\n{json.dumps(pages, ensure_ascii=False)}\n\n"
+                f"OUTPUT SCHEMA:\n{REVIEW_SCHEMA}")
+        out = g.llm_complete(k, provider, [{"role": "system", "content": REVIEW_SYSTEM}, {"role": "user", "content": user}], model,
+                             max_tokens=6000, task="paid_audit_review")
+        summary, issues = clean_review(onboard.parse_json(out["text"]), run["domain"])
+        review = {"summary": summary, "issues": issues, "pages_read": [p["url"] for p in pages]}
+        _patch(run_id, lambda r: (r.__setitem__("ai_review", review), r["sources"].__setitem__("ai_review", "ok")))
+    except Exception:  # noqa: BLE001  the rule-based report still ships; the review shows as unavailable
+        g.log.exception("paid audit AI review %s failed", run_id)
+        _source(run_id, "ai_review", "error")
+    finally:
+        _REVIEWS.discard(run_id)
+
+
+def send_ready_emails() -> int:
+    """Email every free report whose release time has passed. Claimed before sending, so nobody gets it twice."""
+    now, due = time.time(), []
+    with g._ws(KEY) as ws:
+        for site in ws["sites"].values():
+            for r in site["runs"].values():
+                if r.get("notify") and not r.get("notified") and r.get("release_at", now + 1) <= now:
+                    state = g._run_view(r)["state"]
+                    if state == "running":
+                        continue  # crawl still going: the report shows as soon as it finishes, and the email goes then
+                    r["notified"] = time.time()
+                    due.append((r["notify"], r["domain"], r["link"], state))
+    k = g.srv.env_keys()
+    for to, domain, link, state in due:
+        ok = state in ("completed", "partial")
+        body = (f"Hi,\n\nYour free SEO and AI search audit of {domain} is ready:\n\n{link}\n\n"
+                "Every problem is ranked by impact, with the evidence and the fix.\n\nPapermark\n" if ok else
+                f"Hi,\n\nWe couldn't finish the audit of {domain}. The site may have blocked our crawler or been offline.\n"
+                f"You can run it again here:\n\n{link.split('#')[0]}\n\nPapermark\n")
+        try:
+            accounts.send_mail(k, to, f"Your audit of {domain} is ready" if ok else f"Your audit of {domain} didn't finish", body)
+        except Exception as e:  # noqa: BLE001  a failed send is logged, never retried into a duplicate
+            g.log.warning("free audit email to report %s failed: %s", link, type(e).__name__)
+    return len(due)
+
+
+def _mail_loop() -> None:
+    while True:
+        try:
+            send_ready_emails()
+        except Exception:  # noqa: BLE001
+            g.log.exception("free audit email sweep failed")
+        time.sleep(MAIL_EVERY_S)
+
+
+def start_mailer() -> None:
+    threading.Thread(target=_mail_loop, daemon=True, name="free-audit-mail").start()
+
+
+@router.post("/api/free-audit/details")
+def details(req: Request, url: str = Body(..., embed=True)):
+    """One LLM pass over the site fills in the business details; the visitor confirms them before the audit runs."""
+    if not google.session(req) and not google.demo():
+        raise HTTPException(401, "Sign in with Google first.")
+    site = g.normalize_url(url if "//" in url else f"https://{url.strip()}")
+    if not site or len(url) > 300:
+        raise HTTPException(422, "Enter your website address, like example.com")
+    k = g.srv.env_keys()
+    provider, model = onboard.pick_llm(k, None)  # fail fast, before reading the site
+    _allow(req.client.host if req.client else "?", "details", DETAILS_PER_HOUR)
+    pages, detected, own = onboard.read_site(site)
+    msgs = [{"role": "system", "content": DETAILS_SYSTEM},
+            {"role": "user", "content": f"WEBSITE:\n{json.dumps(pages, ensure_ascii=False)}\n\nDETECTED:\n"
+                                        f"{json.dumps(detected, ensure_ascii=False)}\n\nOUTPUT SCHEMA:\n{DETAILS_SCHEMA}"}]
+    out = g.llm_complete(k, provider, msgs, model, max_tokens=2000, task="free_audit_details")
+    fields, meta = onboard.clean(onboard.parse_json(out["text"]), own, detected)
+    return {"fields": {f: fields[f] for f in DETAIL_FIELDS if f in fields},
+            "meta": {f: meta[f] for f in DETAIL_FIELDS if f in meta}, "pages": [p["url"] for p in pages]}
+
+
 @router.post("/api/free-audit")
 def start(req: Request, response: Response, url: str = Body(...), credentials: object = Body(None), use_google: bool = Body(True),
-          gsc_property: str = Body(""), ga4_property: str = Body("")):
+          gsc_property: str = Body(""), ga4_property: str = Body(""), tier: str = Body(""), details: object = Body(None)):
     normalized = g.normalize_url(url if "//" in url else f"https://{url.strip()}")
     if not normalized or not url.strip() or len(url) > 300:
         raise HTTPException(422, "Enter your website address, like example.com")
@@ -203,6 +357,15 @@ def start(req: Request, response: Response, url: str = Body(...), credentials: o
         raise HTTPException(422, {"field": "gsc_property", "message": "That Search Console property is too long."})
     if ga4_property and not ga4_property.isdigit():
         raise HTTPException(422, {"field": "ga4_property", "message": "A GA4 property ID is digits only, like 412345678."})
+    if tier not in ("", "free", "paid"):
+        raise HTTPException(422, "Unknown audit type.")
+    free, paid = tier == "free", tier == "paid"
+    demo = google.demo()
+    email = ((google.session(req) or {}).get("email") or None) if tier else None
+    if tier and not email and not demo:
+        raise HTTPException(401, "Sign in with Google first, so we know where to send your report.")
+    if paid and not (demo or google.paid_allowed(email)):
+        raise HTTPException(402, "The full audit isn't open for payment yet. Start with the free audit, or ask us for access.")
     ip = req.client.host if req.client else "?"
     if credentials:
         _allow(ip, "keys", KEY_CHECKS_PER_HOUR)
@@ -214,7 +377,7 @@ def start(req: Request, response: Response, url: str = Body(...), credentials: o
         bid = secrets.token_urlsafe(32)
         google.set_browser_cookie(req, response, bid)
     owner = google.owner_of(bid)
-    run = g.start_audit(KEY, normalized, max_pages=MAX_PAGES, max_depth=MAX_DEPTH, retain_report=True)
+    run = g.start_audit(KEY, normalized, max_pages=PAID_MAX_PAGES if paid else MAX_PAGES, max_depth=MAX_DEPTH, retain_report=True)
     rid = run["id"]
     start_url = _site(rid)["runs"][rid]["start_url"]
     signed = "pending" if s else "skipped"
@@ -224,9 +387,22 @@ def start(req: Request, response: Response, url: str = Body(...), credentials: o
         r["google_owner"] = owner if s else None
         if data:
             r["authorized_sources"] = {"owner": owner, "at": time.time(), "data": data}
+        if paid:
+            r["tier"] = "paid"
+            r["details"] = _clean_details(details)
+            r["sources"]["ai_review"] = "pending"
+        if free:
+            r["tier"] = "free"
+            r["release_at"] = time.time() + random.randint(*FREE_DELAY_S)
+            r["notify"] = email  # None in a signed-out demo: nothing is emailed
+            r["details"] = _clean_details(details)
+            r["link"] = f"{(g.srv.env_keys().get('PUBLIC_URL') or str(req.base_url)).rstrip('/')}/audit#run={rid}"
 
     _patch(rid, configure)
     _EXTRAS.add(rid)
+    if paid:
+        _REVIEWS.add(rid)
+        _spawn(ai_review, rid, start_url, _clean_details(details))
     _spawn(collect_extras, rid, start_url, run["domain"], s["token"] if s else None, owner, "speed" in data,
            gsc_property, ga4_property)
     return run
@@ -238,6 +414,13 @@ def report(req: Request, response: Response, run_id: str):
     site = _site(run_id)
     run = g._run_view(site["runs"][run_id])
     sources = {"crawl": run["state"], **run.get("sources", {})}
+    limit = run["config"]["max_pages"]
+    reviewing = sources.get("ai_review") == "pending" and run_id in _REVIEWS
+    if sources.get("ai_review") == "pending" and not reviewing:
+        sources["ai_review"] = "error"  # the server restarted mid-review
+    if run.get("release_at", 0) > time.time():  # free tier: the report is held until its release time, on the server
+        return {"state": "queued", "domain": run["domain"], "ready_at": int(run["release_at"]),
+                "email_enabled": bool(g.srv.env_keys().get("SMTP_HOST") and run.get("notify")), "details": run.get("details", {})}
     mine = _mine(req, run.get("google"))
     owns_pending = run["state"] == "running" or run_id in _EXTRAS
     if not mine and not (owns_pending and run.get("google_owner") and run["google_owner"] == google.owner_of(google.browser_id(req))):
@@ -246,15 +429,23 @@ def report(req: Request, response: Response, run_id: str):
     authorized = _mine(req, run.get("authorized_sources"))
     data = authorized["data"] if authorized else {}
     sources.update({name: value["status"] for name, value in data.items()})
-    if run["state"] == "running" or (not run.get("extras_done") and run_id in _EXTRAS):
+    if run["state"] == "running" or (not run.get("extras_done") and run_id in _EXTRAS) or reviewing:
         return {"state": "running", "domain": run["domain"], "pages": (run.get("progress") or {}).get("pages", run.get("pages", 0)),
-                "limit": MAX_PAGES, "sources": sources}
+                "limit": limit, "sources": sources}
     if run["state"] in ("interrupted", "failed"):
         return {"state": run["state"], "domain": run["domain"], "error": run.get("error"), "sources": sources}
     found = run.get("report_findings")
     if found is None:  # Compatibility with runs created before per-run findings were saved.
         found = [f for f in site["findings"].values() if f.get("last_seen_run") == run_id]
-    out = rpt.build_report(run, found, mine, data.get("speed", run.get("speed")), sources, MAX_PAGES, data=data)
+    review = run.get("ai_review")
+    out = rpt.build_report(run, found, mine, data.get("speed", run.get("speed")), sources, limit, data=data,
+                           extra_issues=review["issues"] if review else ())  # listed and counted, never scored
+    if review:
+        if review["summary"]:
+            out["insights"].insert(0, {"source": "ai_review", "tone": "neutral", "text": review["summary"]})
+        out["ai_review"] = {"pages_read": len(review["pages_read"]), "issues": len(review["issues"])}
+    if run.get("tier"):
+        out["tier"] = run["tier"]
     fetched = authorized["at"] if authorized else None
     out.update(report_id=run_id, rules_version=run.get("rules_version"), state=run["state"], private=bool(mine or authorized),
                provenance=rpt.provenance(run, mine, data, data.get("speed", run.get("speed")), sources,

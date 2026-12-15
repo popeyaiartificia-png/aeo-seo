@@ -160,6 +160,15 @@ dialog::backdrop{background:rgba(11,18,56,.62);backdrop-filter:blur(3px)}
 .dlg-f{padding:16px 26px 22px;border-top:1px solid var(--rule);background:var(--paper);border-radius:0 0 18px 18px}
 .dlg-f .err{margin:0 0 12px}
 .dialog-actions{display:flex;gap:10px;justify-content:space-between;align-items:center}
+.credentials textarea{display:block;width:100%;margin-top:10px;border:1.5px solid var(--rule);border-radius:9px;padding:10px 12px;font:500 14px/1.5 var(--fb);color:var(--ink);background:#fff;resize:vertical}
+.credentials textarea:focus{outline:none;border-color:var(--cobalt);box-shadow:0 0 0 3px var(--blueSoft)}
+.from{display:block;font:400 11.5px var(--fm);color:var(--ink3);margin-top:5px}
+#detailsDialog .credentials[aria-busy=true]{opacity:.45;pointer-events:none}
+#queuedWrap{min-height:calc(100vh - 140px);padding-top:56px;padding-bottom:72px;max-width:720px}
+.qcard{background:var(--card);border:1px solid var(--rule);border-radius:16px;box-shadow:var(--lift);padding:28px}
+.qcard .ready{font-size:clamp(30px,4vw,44px);font-weight:500;letter-spacing:-.02em;margin:6px 0 10px}
+.qcard dl{display:grid;grid-template-columns:auto 1fr;gap:8px 18px;margin:22px 0 0;padding-top:20px;border-top:1px solid var(--rule);font-size:14px}
+.qcard dt{color:var(--ink3)}.qcard dd{margin:0;white-space:pre-line}
 .privacy{font-size:12px;color:var(--ink3);margin:12px 0 0;display:flex;gap:8px}
 .privacy svg{width:14px;height:14px;flex:none;margin-top:2px}
 
@@ -649,6 +658,33 @@ footer.site .wrap{display:flex;justify-content:space-between;gap:12px;flex-wrap:
   </form>
 </dialog>
 
+<dialog id="detailsDialog" aria-labelledby="detailsTitle">
+  <form id="detailsForm" autocomplete="off">
+    <div class="dlg-h">
+      <p class="eyebrow">Before we start</p>
+      <h2 id="detailsTitle">Confirm your business details</h2>
+      <p class="sub" id="detailsSub">An AI agent is reading your site and filling these in…</p>
+      <div class="target"><span id="dLogo"></span><span id="dUrl"></span></div>
+    </div>
+    <div class="credentials" id="detailsFields"></div>
+    <div class="dlg-f">
+      <p class="err" id="detailsError" role="alert" hidden></p>
+      <div class="dialog-actions"><button type="button" class="gbtn" id="detailsCancel">Cancel</button>
+        <button class="btn" id="detailsRun" type="submit" disabled>Confirm and start audit</button></div>
+      <p class="privacy" id="detailsNote">Your report is ready in about 1 to 1.5 hours. We email you the link.</p>
+    </div>
+  </form>
+</dialog>
+
+<div class="wrap" id="queuedWrap" hidden>
+  <div class="qcard" aria-live="polite">
+    <p class="eyebrow">Free audit queued</p>
+    <p class="ready" id="qReady">Your report is on its way</p>
+    <p class="sub" id="qNote"></p>
+    <dl id="qDetails"></dl>
+  </div>
+</div>
+
 <div class="wrap" id="progressWrap" hidden>
   <div class="phead"><h2 id="pTitle">Auditing your website</h2>
     <p class="sub">We're reading your pages the way a search engine does, then checking every data source you added.</p></div>
@@ -668,7 +704,7 @@ footer.site .wrap{display:flex;justify-content:space-between;gap:12px;flex-wrap:
       <div class="lbar"><i id="lBar"></i></div>
       <h4>Website</h4><div class="lbox"><div class="lsite" id="lSite"></div></div>
       <h4>Sources being checked</h4><div class="lbox" id="lSources"></div>
-      <p class="note">An audit usually takes about a minute. You can leave this tab open.</p>
+      <p class="note" id="lNote">An audit usually takes about a minute. You can leave this tab open.</p>
     </aside>
   </div>
 </div>
@@ -809,8 +845,12 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt
 const fmt = n => Number(n || 0).toLocaleString();
 const SEV = ['critical','high','medium','low','info'];
 const SEV_LABEL = {critical:'Critical',high:'High',medium:'Medium',low:'Low',info:'Info'};
-const SRC = {crawl:'Site crawl', search_console:'Search Console', analytics:'Google Analytics', pagespeed:'PageSpeed', bing:'Bing Webmaster Tools', ahrefs:'Ahrefs', semrush:'Semrush', analysis:'Analysis'};
+const SRC = {crawl:'Site crawl', search_console:'Search Console', analytics:'Google Analytics', pagespeed:'PageSpeed', bing:'Bing Webmaster Tools', ahrefs:'Ahrefs', semrush:'Semrush', analysis:'Analysis', ai_review:'AI review'};
 const color = s => s == null ? 'var(--ink3)' : s >= 75 ? 'var(--ok)' : s >= 50 ? 'var(--warn)' : 'var(--bad)';
+const TIER = new URLSearchParams(location.search).get('tier');
+// [field, label, multi-line]
+const DETAILS = [['name','Business name'],['industry','Industry'],['desc','What you do',1],['country','Country'],['locations','Areas you serve'],
+  ['services','Products and services',1],['audience','Who buys from you'],['competitors','Main competitors (one per line)',1],['seeds','Searches you want to be found for',1]];
 let R = null, RID = null, filter = {sev:null, area:null}, SESSION = null, auditUrl = '';
 
 async function api(path, opt){
@@ -837,7 +877,7 @@ function setStep(n){
     if(i + 1 === n) li.setAttribute('aria-current', 'step'); else li.removeAttribute('aria-current');
   });
 }
-const restart = () => { RID = null; history.replaceState(null, '', location.pathname); $('progressWrap').hidden = $('report').hidden = true; panel(true); window.scrollTo(0, 0); $('url').focus(); };
+const restart = () => { RID = null; history.replaceState(null, '', location.pathname + location.search); $('progressWrap').hidden = $('report').hidden = $('queuedWrap').hidden = true; panel(true); window.scrollTo(0, 0); $('url').focus(); };
 $('again').onclick = restart; $('again2').onclick = restart;
 
 // Signature: the hero's search result specimen follows what the visitor types.
@@ -864,8 +904,21 @@ function connectGoogle(url, rerun){
 
 async function init(){
   SESSION = await api('/api/free-audit/session').catch(() => ({signed_in:false, google_available:false}));
+  if(TIER === 'free' || TIER === 'paid'){
+    if(!SESSION.signed_in && !SESSION.demo && !location.hash.includes('run=')) return location.replace('/welcome');  // sign-in lives on the landing page
+    $('toptag').textContent = TIER === 'paid' ? 'Full audit' : 'Free audit';
+    document.querySelector('#stepper li:nth-child(2) span').textContent = 'Confirm details';
+    if(TIER === 'paid'){
+      $('detailsNote').textContent = 'Next we crawl up to 100 pages and an AI agent reviews them for SEO, AEO and GEO issues. It takes a few minutes.';
+      $('lNote').textContent = 'The full audit takes a few minutes. You can leave this tab open.';
+      if(SESSION.signed_in && !SESSION.paid){
+        document.querySelector('[data-scan] .btn').disabled = true;
+        document.querySelector('[data-err]').innerHTML = 'The full audit isn\'t open for payment yet. <a href="/audit?tier=free">Start the free audit</a> instead.';
+      }
+    }
+  }
   $('who').hidden = !SESSION.signed_in; $('whoEmail').textContent = SESSION.email || '';
-  $('gbox').hidden = !SESSION.google_available;
+  $('gbox').hidden = !SESSION.google_available || !!TIER;
   $('gOff').hidden = SESSION.signed_in; $('gOn').hidden = !SESSION.signed_in;
   $('gEmail').textContent = SESSION.email ? 'as ' + SESSION.email : '';
   $('sourceGoogle').hidden = !SESSION.google_available;
@@ -941,7 +994,63 @@ sourceForm.onsubmit = async e => {
   }
 };
 
-document.querySelector('[data-scan]').onsubmit = e => { e.preventDefault(); openSources($('url').value); };
+document.querySelector('[data-scan]').onsubmit = e => { e.preventDefault(); TIER ? openDetails($('url').value) : openSources($('url').value); };
+
+// Free audit, step 2: one AI pass fills the business details from the site; the visitor checks them, then the audit starts.
+const detailsForm = $('detailsForm'), detailsDialog = $('detailsDialog');
+async function openDetails(url){
+  auditUrl = url.trim();
+  if(!auditUrl) return $('url').focus();
+  showErr(''); $('detailsError').hidden = true;
+  $('dUrl').textContent = /^https?:/i.test(auditUrl) ? auditUrl : 'https://' + auditUrl;
+  $('dLogo').innerHTML = logo(host(auditUrl));
+  $('detailsFields').innerHTML = DETAILS.map(([k, label, multi]) => `<div class="src-row"><label for="d_${k}">${label}</label>
+    ${multi ? `<textarea id="d_${k}" name="${k}" rows="3" maxlength="1000"></textarea>` : `<input type="text" id="d_${k}" name="${k}" maxlength="300">`}
+    <span class="from" id="from_${k}"></span></div>`).join('');
+  $('detailsFields').setAttribute('aria-busy', 'true'); $('detailsRun').disabled = true;
+  $('detailsSub').textContent = 'An AI agent is reading your site and filling these in. This takes about 20 seconds.';
+  setStep(2); setSite(host(auditUrl));
+  detailsDialog.showModal();
+  try {
+    const d = await api('/api/free-audit/details', {body:{url:auditUrl}});
+    for(const [k] of DETAILS){
+      detailsForm.elements[k].value = d.fields[k] || '';
+      const m = d.meta[k];
+      $('from_' + k).textContent = m && m.confidence !== 'none' ? `${m.source || 'From your site'} · ${m.confidence} confidence` : d.fields[k] ? '' : 'Not found on your site';
+    }
+    $('detailsSub').textContent = 'Check what the AI agent found and correct anything it got wrong.';
+  } catch(x){
+    $('detailsSub').textContent = 'Fill in what you can. Every field is optional.';
+    $('detailsError').textContent = `The AI agent couldn't fill these in: ${x.message}`; $('detailsError').hidden = false;
+  }
+  $('detailsFields').removeAttribute('aria-busy'); $('detailsRun').disabled = false;
+}
+detailsDialog.onclose = () => { if(!RID){ setStep(1); setSite(''); } };
+$('detailsCancel').onclick = () => detailsDialog.close();
+detailsForm.onsubmit = async e => {
+  e.preventDefault();
+  const details = Object.fromEntries(DETAILS.map(([k]) => [k, detailsForm.elements[k].value.trim()]));
+  $('detailsRun').disabled = true; $('detailsRun').textContent = 'Starting audit…'; $('detailsError').hidden = true;
+  try {
+    const run = await api('/api/free-audit', {body:{url:auditUrl, tier:TIER, details, use_google:true}});
+    detailsDialog.close();
+    location.hash = 'run=' + run.id;
+    follow(run.id);
+  } catch(x){ $('detailsError').textContent = x.message; $('detailsError').hidden = false; }
+  finally { $('detailsRun').disabled = false; $('detailsRun').textContent = 'Confirm and start audit'; }
+};
+
+function showQueued(r){
+  $('progressWrap').hidden = true; $('queuedWrap').hidden = false; setSite(r.domain); setStep(3);
+  const at = new Date(r.ready_at * 1000);
+  $('qReady').textContent = `Ready around ${at.toLocaleTimeString([], {hour:'numeric', minute:'2-digit'})}`;
+  $('qNote').textContent = r.email_enabled
+    ? `We're auditing ${r.domain}. We'll email ${SESSION?.email || 'you'} a link when the report is ready. You can close this page.`
+    : `We're auditing ${r.domain}. Keep this page's link: the report opens here when it's ready.`;
+  const d = r.details || {};
+  $('qDetails').innerHTML = DETAILS.filter(([k]) => d[k]).map(([k, label]) => `<dt>${esc(label.replace(/ \(one per line\)$/, ""))}</dt><dd>${esc(d[k])}</dd>`).join('');
+  $('qDetails').hidden = !$('qDetails').innerHTML;
+}
 $('gconnect').onclick = () => connectGoogle($('url').value, false);
 $('upconnect').onclick = () => connectGoogle(R && R.url, true);
 $('signout').onclick = async () => { await fetch('/api/free-audit/signout', {method:'POST'}); location.hash = ''; location.reload(); };
@@ -958,6 +1067,7 @@ const STEP = {
   bing: ['Bing Webmaster Tools', fromKey, 'Bing index, crawl errors and clicks', 'Bing'],
   ahrefs: ['Ahrefs backlinks', fromKey, 'Link authority and broken backlinks', 'Ahrefs'],
   semrush: ['Semrush backlinks', fromKey, 'Link authority and broken backlinks', 'Semrush'],
+  ai_review: ['AI review of your pages', fromSource, 'An AI agent reads your pages for SEO, AEO and GEO issues', 'AI review'],
 };
 const WORD = {ok:'Checked', run:'Running', skip:'Skipped', bad:'Unavailable'};
 const ICON = {ok:'✓', skip:'–', bad:'!', run:'', todo:''};
@@ -995,6 +1105,8 @@ async function follow(id){
     const fail = msg => { $('progressWrap').hidden = true; panel(true); showErr(msg); };
     try { r = await api('/api/free-audit/' + id); } catch(x){ if(RID === id) fail(x.message); return; }
     if(RID !== id) return;
+    if(r.state === 'queued'){ showQueued(r); await new Promise(res => setTimeout(res, Math.min(60000, Math.max(5000, r.ready_at * 1000 - Date.now())))); continue; }
+    $('queuedWrap').hidden = true;
     if(r.state === 'running'){
       setSite(r.domain);
       $('pTitle').innerHTML = `${logo(r.domain)}<span>Auditing ${esc(r.domain)}</span>`;
@@ -1008,6 +1120,7 @@ async function follow(id){
 }
 
 function show(r){
+  if(r.tier === 'paid') $('foot').textContent = `The full audit crawls up to ${r.coverage?.limit || 100} pages and an AI agent reviews up to 15 of them. Findings tagged AI review are its judgement and don't change the score. A good score does not guarantee rankings.`;
   R = r; filter = {sev:null, area:null};
   $('problemSearch').value = '';
   $('report').hidden = false;
@@ -1036,7 +1149,7 @@ function show(r){
   const {html_pages, pages_checked, limit, urls_pending} = r.coverage;
   const coverage = html_pages == null ? `${pages_checked} URLs checked` : `${html_pages} HTML pages inspected across ${pages_checked} checked URLs`;
   const pending = urls_pending ? ` ${urls_pending} discovered URL${urls_pending === 1 ? ' remains' : 's remain'} unchecked.` : '';
-  $('scope').textContent = `${coverage} (free limit ${limit}). The crawl reads raw HTML without running page scripts. ${measured.length} of ${r.pillars.length} score areas measured.${pending}`;
+  $('scope').textContent = `${coverage} (${r.tier === 'paid' ? 'full audit' : 'free'} limit ${limit}). The crawl reads raw HTML without running page scripts. ${measured.length} of ${r.pillars.length} score areas measured.${pending}`;
   $('weightbar').innerHTML = measured.map(p => `<i style="width:${p.weight / wsum * 100}%;background:${color(p.score)}" title="${esc(p.label)}: ${p.score}"></i>`).join('');
   $('weightbar').hidden = measured.length < 2;
   const off = r.pillars.filter(p => p.score == null);
