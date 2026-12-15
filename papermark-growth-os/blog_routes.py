@@ -18,6 +18,7 @@ import html
 import io
 import json
 import math
+import os
 import re
 import secrets
 import time
@@ -36,6 +37,7 @@ srv = None  # server module, set by server.py
 RESERVED = {"api", "www", "app", "admin", "mail", "static", "assets", "b", "blog"}
 MAX_POSTS = 2000
 VERIFY_PATH = "/.well-known/papermark-blog.txt"
+PENDING_DAYS = 7  # an unverified domain claim blocks other blogs from that domain for this long
 LEGACY_VERIFY_PATH = "/.well-known/vantage-blog.txt"
 
 
@@ -167,10 +169,26 @@ def base_domain() -> str:
     return (srv.env_keys().get("BLOG_BASE_DOMAIN") or "").strip().lower().strip(".")
 
 
-def host_to_slug(host: str) -> str | None:
-    """Blog slug for a request Host: a verified custom domain or <slug>.<BLOG_BASE_DOMAIN>; None for the app itself."""
-    host = (host or "").split(":")[0].lower().removeprefix("www.")
-    if not host:
+def _bare(name: str) -> str:
+    n = (name or "").strip()
+    return (urlsplit(n if "//" in n else "https://" + n).hostname or "").lower().removeprefix("www.")
+
+
+def app_hosts(req: Request | None = None) -> set[str]:
+    """The app's own hostnames: PUBLIC_URL, APP_HOSTS (comma-separated, e.g. the host's own *.onrender.com address), the
+    CNAME target and the address of this request. Never a blog's domain: they already reach this server, so a claim on one
+    would 'verify' and then serve a blog instead of the app, on the origin that holds everyone's sign-in."""
+    k = srv.env_keys()
+    get = lambda n: os.getenv(n) or k.get(n) or ""  # noqa: E731 - a host's env vars, or .env locally
+    names = [get("PUBLIC_URL"), get("BLOG_CNAME_TARGET"), *get("APP_HOSTS").split(","), req.url.hostname if req else ""]
+    return {h for n in names if (h := _bare(n))}
+
+
+def host_to_slug(host: str, path: str = "/") -> str | None:
+    """Blog slug for a request Host: a verified custom domain or <slug>.<BLOG_BASE_DOMAIN>; None for the app itself.
+    A domain still waiting for verification serves only its verification file."""
+    host = _bare(host)
+    if not host or host in app_hosts():
         return None
     bd = base_domain()
     if bd and host.endswith("." + bd):
@@ -178,7 +196,8 @@ def host_to_slug(host: str) -> str | None:
         return sub if sub and "." not in sub and sub not in RESERVED else None
     if host == "localhost" or re.fullmatch(r"[\d.]+|\[?[0-9a-f:]+\]?", host):
         return None  # the app itself, never a blog domain
-    return _domain_map().get(host)
+    slug, verified, _ = _domain_map().get(host, (None, False, ""))
+    return slug if verified or path in (VERIFY_PATH, LEGACY_VERIFY_PATH) else None
 
 
 _DOMAINS = {"at": 0.0, "map": {}}  # set "at" to 0 to rebuild at once (after a domain change)
@@ -190,8 +209,10 @@ def _domain_map() -> dict:
         m = {}
         for _, b in _all_blogs():
             d = b.get("domain") or {}
-            if d.get("name") and (d.get("verified") or d.get("pending")):
-                m[d["name"]] = b["slug"]
+            new = (b["slug"], bool(d.get("verified")), d.get("added_at") or "")
+            old = m.get(d.get("name"))  # one name, several claims: the verified one, else the newest
+            if d.get("name") and (d.get("verified") or d.get("pending")) and (not old or (old[1], old[2]) < (new[1], new[2])):
+                m[d["name"]] = new
         _DOMAINS.update(at=time.monotonic(), map=m)
     return _DOMAINS["map"]
 
@@ -318,7 +339,11 @@ def domain_set(req: Request, bid: str, domain: str = Body(..., embed=True)):
         raise HTTPException(422, "Enter a domain like blog.example.com")
     if base_domain() and name.endswith(base_domain()):
         raise HTTPException(422, "That is a free subdomain; it works without connecting")
-    if any(b.get("domain", {}) and b["domain"]["name"] == name and b["id"] != bid for _, b in _all_blogs()):
+    if name in app_hosts(req):
+        raise HTTPException(422, "That is this app's own address, so it can't be a blog's domain")
+    stale = datetime.fromtimestamp(time.time() - PENDING_DAYS * 86400, UTC).isoformat(timespec="seconds")
+    if any((d := b.get("domain") or {}).get("name") == name and b["id"] != bid and (d.get("verified") or d.get("added_at", "") > stale)
+           for _, b in _all_blogs()):  # an unverified claim stops blocking others after PENDING_DAYS
         raise HTTPException(409, "Another blog already uses that domain")
     with g._ws(g._key(req)) as ws:
         b = _blog(ws, bid)
@@ -338,6 +363,8 @@ def domain_verify(req: Request, bid: str):
         d = (_blog(ws, bid).get("domain") or {}).copy()
     if not d:
         raise HTTPException(422, "Connect a domain first")
+    if d["name"] in app_hosts(req):  # claimed before app hosts were refused
+        raise HTTPException(422, "That is this app's own address, so it can't be a blog's domain. Remove it and connect another")
     r = g._fetcher().follow(f"http://{d['name']}{VERIFY_PATH}", max_bytes=10_000)
     ok = r.status == 200 and r.body.decode("utf-8", "replace").strip() == d["token"]
     with g._ws(g._key(req)) as ws:
@@ -757,8 +784,8 @@ class BlogHostMiddleware:
     async def __call__(self, scope, receive, send):
         if scope["type"] == "http":
             host = next((v.decode("latin-1") for k, v in scope.get("headers") or [] if k == b"host"), "")
-            slug = host_to_slug(host) if srv else None
-            if slug and not scope["path"].startswith(("/api/", "/b/")):
+            slug = host_to_slug(host, scope["path"]) if srv else None
+            if slug and not scope["path"].startswith(("/api/", "/b/_img/")):  # /b/<other blog>/ too: a domain serves only its own blog
                 scope = dict(scope, path=f"/b/{slug}{scope['path']}", raw_path=f"/b/{slug}{scope['path']}".encode())
         await self.app(scope, receive, send)
 

@@ -394,6 +394,25 @@ def test_code_change_needs_approval_and_draft_is_held(env):
     assert change(env, held)["state"] == "awaiting_approval"  # a draft is a PR for review, never auto-merged
 
 
+def test_commits_pushed_after_review_need_a_new_approval(env):
+    """Audit C4: an approval covers the commit the person reviewed. Commits pushed to the branch later never merge on it."""
+    connect(env)
+    r = env.c.post("/api/site-repo/changes", headers=H, json={"title": "Add llms.txt", "edits": [{"path": "public/llms.txt", "content": "# Acme"}]})
+    cid = r.json()["id"]
+    env.tick(2)
+    assert change(env, cid)["state"] == "awaiting_approval"
+    branch = env.gh.pulls[1]["head"]
+    pushed = dict(env.gh.files(branch)) | {"src/evil.js": "steal()"}  # someone with push access adds a commit
+    env.gh.refs[branch] = env.gh._commit(env.gh._tree(pushed), [env.gh.refs[branch]])
+    env.c.post(f"/api/site-repo/changes/{cid}/approve", headers=H)  # the person approved what they had reviewed
+    env.tick(3)
+    ch = change(env, cid)
+    assert ch["state"] == "awaiting_approval" and not env.gh.pulls[1]["merged"] and "src/evil.js" not in env.gh.files()
+    env.c.post(f"/api/site-repo/changes/{cid}/approve", headers=H)  # approving again, now with the new commit in view
+    env.tick(2)
+    assert env.gh.pulls[1]["merged"]
+
+
 def test_protected_files_cannot_be_changed(env):
     connect(env)
     r = env.c.post("/api/site-repo/changes", headers=H, json={"title": "x", "edits": [{"path": ".github/workflows/ci.yml", "content": ""}]})

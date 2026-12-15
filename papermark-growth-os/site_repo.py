@@ -517,6 +517,17 @@ def _auto(conn: dict, ch: dict) -> bool:
     return conn.get("auto_merge") == "all" or (conn.get("auto_merge", "content") == "content" and ch["kind"] == "blog")
 
 
+def _approved(ch: dict) -> bool:
+    """A person's approval covers the commit they approved; anything pushed after it needs approving again."""
+    return bool(ch.get("approved")) and ch.get("approved_sha") == ch.get("head_sha")
+
+
+def _moved(ch: dict, head: str) -> None:
+    """Someone pushed to the change's branch: their commits need a person's eyes, so auto-merge and any approval stop here."""
+    ch.update(head_sha=head, manual=True)
+    _log(ch, "New commits were pushed to the branch; this change now needs approval")
+
+
 def _gate(checks: list[tuple[str, str]]) -> tuple[str, list[str]]:
     if not checks:
         return "none", []
@@ -553,9 +564,8 @@ def _step_checks(key, conn, k, ch):
         return _merged(key, conn, k, ch, pr["merge_sha"], "Merged outside Papermark")
     if pr["state"] == "closed":
         return _set(ch, "cancelled", "The pull request was closed outside Papermark")
-    if pr["head"] != ch["head_sha"]:  # someone pushed to our branch: their commits need a person's eyes
-        ch.update(head_sha=pr["head"], manual=True)
-        _log(ch, "New commits were pushed to the branch; this change now needs approval")
+    if pr["head"] != ch["head_sha"]:
+        _moved(ch, pr["head"])
     gate, names = _gate(gp.checks(ch["head_sha"]))
     age = _clock() - ch["t_pr"]
     if gate == "failed":
@@ -568,7 +578,7 @@ def _step_checks(key, conn, k, ch):
     if gate == "none":
         if age < NO_CHECKS_GRACE:
             return _log(ch, "Waiting for checks to start")
-        if not (conn.get("allow_no_checks") or ch.get("approved")):
+        if not (conn.get("allow_no_checks") or _approved(ch)):
             ch["reason"] = "This repo has no CI or preview build on pull requests, so nothing proved the change builds"
             return _set(ch, "awaiting_approval", ch["reason"] + ". Review the pull request, then approve")
     if gate == "passed" and ch.get("verify"):
@@ -582,7 +592,7 @@ def _step_checks(key, conn, k, ch):
                 return _set(ch, "checks_failed", f"The preview build at {url} did not show the change (HTTP {st})")
             else:
                 _log(ch, f"Preview checked: {url}")
-    if _auto(conn, ch) or ch.get("approved"):
+    if _auto(conn, ch) or _approved(ch):
         return _set(ch, "merging", "All checks passed" if gate == "passed" else "Approved without checks")
     ch["reason"] = ("Checks passed" if gate == "passed" else "No checks ran (allowed by the connection)") + "; waiting for a person to approve the merge"
     _set(ch, "awaiting_approval", ch["reason"])
@@ -609,10 +619,15 @@ def _step_merging(key, conn, k, ch):
     gate, names = _gate(gp.checks(pr["head"]))  # re-read right before merging: a check may have turned red
     if gate == "failed":
         return _set(ch, "checks_failed", "Checks failed: " + ", ".join(names) + ". Nothing was merged")
-    if gate == "pending" or pr["head"] != ch["head_sha"]:
-        ch["head_sha"] = pr["head"]
+    if pr["head"] != ch["head_sha"]:
+        _moved(ch, pr["head"])
         return _set(ch, "checks", "New checks are running; the merge waits for them")
-    if gate == "none" and not (conn.get("allow_no_checks") or ch.get("approved")):
+    if gate == "pending":
+        return _set(ch, "checks", "New checks are running; the merge waits for them")
+    if not (_auto(conn, ch) or _approved(ch)):  # e.g. approved, then new commits arrived before the merge
+        ch["reason"] = "The pull request changed after it was approved; review it again, then approve"
+        return _set(ch, "awaiting_approval", ch["reason"])
+    if gate == "none" and not (conn.get("allow_no_checks") or _approved(ch)):
         return _set(ch, "awaiting_approval", "No checks ran; approve to merge anyway")
     if "baseline" not in ch:
         ch["baseline"] = baseline(conn["site_url"])
@@ -1059,7 +1074,7 @@ def changes_approve(req: Request, cid: str):
     if _paused(key):
         raise HTTPException(409, "Publishing is paused by workspace governance")
     who = accounts.current(req).get("email", "operator")
-    return _change_out(_transition(key, cid, ("awaiting_approval",), "merging", f"Approved by {who}", approved=True, approved_by=who))
+    return _change_out(_transition(key, cid, ("awaiting_approval",), "merging", f"Approved by {who}", approved=True, approved_by=who, approved_sha=_get(key, cid).get("head_sha")))
 
 
 @router.post("/api/site-repo/changes/{cid}/retry")

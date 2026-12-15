@@ -93,6 +93,40 @@ def test_blog_lifecycle_seo_and_domains(c, monkeypatch):
     assert 'name="robots" content="noindex"' in pv and "Preview" in pv
 
 
+def test_app_hosts_are_never_blog_domains(c, monkeypatch):
+    """Audit H1: the app's own hostnames can't be claimed or served as a blog; a pending domain serves only its verification
+    file; a blog's domain serves only that blog; an unverified claim stops blocking others after 7 days."""
+    monkeypatch.setattr(server, "env_keys", lambda: dict(KEYS, PUBLIC_URL="https://app.papermark.test", APP_HOSTS="papermark.onrender.com"))
+    other_h = {"X-Company": "co2", "X-Project": "p2"}
+    a = c.post("/api/blogs", headers=H, json={"name": "Acme Notes"}).json()
+    o = c.post("/api/blogs", headers=other_h, json={"name": "Other Co"}).json()
+    for host in ("app.papermark.test", "https://www.app.papermark.test/", "papermark.onrender.com"):
+        assert c.post(f"/api/blogs/{a['id']}/domain", headers=H, json={"domain": host}).status_code == 422
+
+    def set_domain(key, bid, **d):
+        with g._ws(key) as ws:
+            ws["blogs"][bid]["domain"] = {"token": "t0k", "verified": False, "pending": False, **d}
+        br._DOMAINS["at"] = 0
+
+    set_domain("co1::p1", a["id"], name="app.papermark.test", verified=True)  # claimed before this fix
+    assert "<title>Papermark" in c.get("/", headers={"Host": "app.papermark.test"}).text
+    assert c.post(f"/api/blogs/{a['id']}/domain/verify", headers=H).status_code == 422
+
+    d = c.post(f"/api/blogs/{a['id']}/domain", headers=H, json={"domain": "blog.acme.com"}).json()  # pending
+    assert c.get(br.VERIFY_PATH, headers={"Host": "blog.acme.com"}).text == d["domain"]["token"]
+    assert "Acme Notes" not in c.get("/", headers={"Host": "blog.acme.com"}).text  # not the blog until verified
+
+    set_domain("co1::p1", a["id"], name="blog.acme.com", verified=True)
+    assert "Acme Notes" in c.get("/", headers={"Host": "blog.acme.com"}).text
+    assert c.get(f"/b/{o['slug']}/", headers={"Host": "blog.acme.com"}).status_code == 404  # never another tenant's blog
+
+    set_domain("co2::p2", o["id"], name="squat.example.com", pending=True, added_at="2026-01-01T00:00:00+00:00")
+    took = c.post(f"/api/blogs/{a['id']}/domain", headers=H, json={"domain": "squat.example.com"})
+    assert took.status_code == 200
+    assert c.get(br.VERIFY_PATH, headers={"Host": "squat.example.com"}).text == took.json()["domain"]["token"]  # the new claim's file
+    assert c.post(f"/api/blogs/{o['id']}/domain", headers=other_h, json={"domain": "squat.example.com"}).status_code == 409
+
+
 DRAFT = {"title": "How to choose an AI automation partner in India", "slug": "Choose AI Partner!", "meta_title": "Choose an AI automation partner",
          "meta_description": "x" * 150, "excerpt": "Short.", "tags": ["ai", "automation", "india"],
          "markdown": ("An AI automation partner maps your manual work, builds the workflows and trains your team so the systems keep running "
