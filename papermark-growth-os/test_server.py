@@ -62,6 +62,37 @@ def test_all(tmp_path, monkeypatch):
     assert "dimensionFilterGroups" not in bodies[-1]
 
 
+def test_project_keys_are_per_company_and_ids_stay_unique(tmp_path, monkeypatch):
+    """Audit 2026-12-15 N2 + N3: two companies with the same project id never share keys; saves can't add duplicate ids."""
+    monkeypatch.setattr(server, "KEYS_FILE", tmp_path / "keys.json")
+    monkeypatch.setattr(server, "STATE_FILE", tmp_path / "root.json")
+    monkeypatch.setattr(server, "env_keys", lambda: {})
+    c = TestClient(server.app)
+    a, b = {"X-Company": "AG1", "X-Project": "P1002"}, {"X-Company": "AG9", "X-Project": "P1002"}
+
+    # old store: keys under the bare project id, which only AG1 uses; an id two companies use goes to both
+    root = {"savedAt": 1, "agencies": [{"id": "AG1", "projects": [{"id": "P1002"}, {"id": "P7"}]}, {"id": "AG9", "projects": [{"id": "P7"}]}]}
+    (tmp_path / "root.json").write_text(json.dumps(root))
+    (tmp_path / "keys.json").write_text(json.dumps({"company": {}, "project": {"P1002": {"SEMRUSH_KEY": "old-1111"}, "P7": {"AHREFS_KEY": "x-7777"}}}))
+    assert c.get("/api/keys/status", headers=a).json()["project"] == {"SEMRUSH_KEY": "…1111"}
+    assert c.get("/api/keys/status", headers=b).json()["project"] == {}
+    assert sorted(server.store()["project"]) == ["AG1::P1002", "AG1::P7", "AG9::P7"]
+
+    c.post("/api/keys", json={"level": "project", "keys": {"AHREFS_KEY": "other-co-abcd"}}, headers=b)
+    assert "AHREFS_KEY" not in c.get("/api/keys/status", headers=a).json()["project"]
+    assert server.keys_for(type("R", (), {"headers": {"x-company": "AG9", "x-project": "P1002"}})())["AHREFS_KEY"] == "other-co-abcd"
+
+    # a save that adds a duplicate company or project id is refused; the stored copy stays as it was
+    dup_co = {**root, "savedAt": 2, "agencies": root["agencies"] + [{"id": "AG1", "projects": [{"id": "P5"}]}]}
+    dup_pr = {**root, "savedAt": 2, "agencies": [{"id": "AG1", "projects": [{"id": "P1002"}, {"id": "P1002"}]}, root["agencies"][1]]}
+    assert c.post("/api/state", json=dup_co).status_code == 422
+    assert c.post("/api/state", json=dup_pr).status_code == 422
+    assert c.get("/api/state").json()["root"] == root
+    # a duplicate already in the stored copy doesn't block saving everything else
+    (tmp_path / "root.json").write_text(json.dumps(dup_co))
+    assert c.post("/api/state", json={**dup_co, "savedAt": 3}).status_code == 200
+
+
 def test_search_console_connection(tmp_path, monkeypatch):
     monkeypatch.setattr(server, "KEYS_FILE", tmp_path / "keys.json")
     monkeypatch.setattr(server, "env_keys", lambda: {})

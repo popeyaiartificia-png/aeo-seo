@@ -150,7 +150,7 @@ def _keys_for_ws(key: str) -> dict:
     co, pr = key.split("::", 1)
     co, pr = ("" if co == "default" else co), ("" if pr == "default" else pr)
     s = srv.store()
-    return {**srv.env_keys(), **s["company"].get(co, {}), **s["project"].get(pr, {})}
+    return {**srv.env_keys(), **s["company"].get(co, {}), **s["project"].get(srv.pkey(co, pr), {})}
 
 
 def _meter(ws: dict, kind: str, n: int = 1) -> None:

@@ -981,7 +981,7 @@ def repo_connect(req: Request, body: dict = Body(...)):
                 raise HTTPException(422, "The post URL pattern must start with / and contain {slug}, e.g. /blog/{slug}")
             conn["blog"]["url"] = u
     s = srv.store()
-    level, owner = ("project", co_pr[1]) if co_pr[1] else ("company", co_pr[0])
+    level, owner = ("project", srv.pkey(*co_pr)) if co_pr[1] else ("company", co_pr[0])
     if not owner:
         raise HTTPException(400, "no company/project id")
     bucket = s[level].setdefault(owner, {})
@@ -1012,7 +1012,7 @@ def repo_disconnect(req: Request):
         sr["conn"] = None
     s = srv.store()
     for name in ("SITE_GIT_TOKEN", "SITE_HOST_TOKEN"):
-        s["project" if pr else "company"].get(pr or co, {}).pop(name, None)
+        s["project" if pr else "company"].get(srv.pkey(co, pr) if pr else co, {}).pop(name, None)
     srv.save_store(s)
     return {"ok": True}
 

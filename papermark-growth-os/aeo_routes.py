@@ -361,12 +361,12 @@ def indexnow_key(req: Request) -> str:
         return k["INDEXNOW_KEY"]
     import secrets
 
-    _, project = srv.ids(req)
+    company, project = srv.ids(req)
     if not project:
         raise HTTPException(400, "Open a project first")
     s = srv.store()
     key = secrets.token_hex(16)
-    s["project"].setdefault(project, {})["INDEXNOW_KEY"] = key
+    s["project"].setdefault(srv.pkey(company, project), {})["INDEXNOW_KEY"] = key
     srv.save_store(s)
     return key
 

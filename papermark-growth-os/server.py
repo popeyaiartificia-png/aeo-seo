@@ -33,10 +33,31 @@ def env_keys():
                 out[k.strip()] = v.strip().strip('"')
     return out
 
+def pkey(co, pr):
+    """A project's key bucket. Project ids are only unique within a company, so the bucket carries both."""
+    return f"{co}::{pr}"
+
 def store():
     if db.enabled():
-        return db.load("keys", KEYS_FILE) or {"company": {}, "project": {}}
-    return json.loads(KEYS_FILE.read_text(encoding="utf-8")) if KEYS_FILE.exists() else {"company": {}, "project": {}}
+        s = db.load("keys", KEYS_FILE) or {"company": {}, "project": {}}
+    else:
+        s = json.loads(KEYS_FILE.read_text(encoding="utf-8")) if KEYS_FILE.exists() else {"company": {}, "project": {}}
+    if any("::" not in p for p in s["project"]):
+        _migrate_keys(s)
+    return s
+
+def _migrate_keys(s):
+    """Buckets saved before 2026-12-15 sit under the bare project id, which two companies could share. Each moves to
+    company::project for every company that has that project id (each read it before), or to ::id if none does."""
+    owners = {}
+    for a in (state_get()["root"] or {}).get("agencies") or []:
+        for p in a.get("projects") or []:
+            owners.setdefault(p.get("id"), []).append(a.get("id"))
+    for pr in [p for p in s["project"] if "::" not in p]:
+        keys = s["project"].pop(pr)
+        for co in owners.get(pr) or [""]:
+            s["project"][pkey(co, pr)] = {**keys, **s["project"].get(pkey(co, pr), {})}
+    save_store(s)
 
 def save_store(s):
     if db.enabled():
@@ -51,11 +72,11 @@ def keys_for(req: Request):
     """Project keys override company keys, which override server (.env) keys."""
     co, pr = ids(req)
     s = store()
-    return {**env_keys(), **s["company"].get(co, {}), **s["project"].get(pr, {})}
+    return {**env_keys(), **s["company"].get(co, {}), **s["project"].get(pkey(co, pr), {})}
 
 def client_keys(req: Request):
     """A client login's keys: only their project's own, never the company's or the server's."""
-    return store()["project"].get(ids(req)[1], {})
+    return store()["project"].get(pkey(*ids(req)), {})
 
 def need(k, name):
     if not k.get(name):
@@ -76,10 +97,10 @@ def keys_status(req: Request):
     co, pr = ids(req)
     s = store()
     if accounts.current(req)["role"] == "client":  # a client sees only the tools they connected, never ours
-        return {"company": {}, "project": {k: mask(k, v) for k, v in s["project"].get(pr, {}).items()}, "server": []}
+        return {"company": {}, "project": {k: mask(k, v) for k, v in s["project"].get(pkey(co, pr), {}).items()}, "server": []}
     return {
         "company": {k: mask(k, v) for k, v in s["company"].get(co, {}).items()},
-        "project": {k: mask(k, v) for k, v in s["project"].get(pr, {}).items()},
+        "project": {k: mask(k, v) for k, v in s["project"].get(pkey(co, pr), {}).items()},
         "server": sorted(k for k, v in env_keys().items() if v and k.endswith(("_KEY", "_SITE", "_ACCOUNT", "_PROPERTY", "_COUNTRY"))),
     }
 
@@ -99,7 +120,7 @@ async def keys_save(req: Request):
         # a new site address with the old login would send that login (maybe the agency's) to the new address
         if keys.get("WP_URL") and str(keys["WP_URL"]).strip() != client_keys(req).get("WP_URL") and not (keys.get("WP_USER") and keys.get("WP_APP_PASSWORD")):
             raise HTTPException(422, "Enter the username and application password again when you change the site address")
-    owner = co if level == "company" else pr
+    owner = co if level == "company" else pr and pkey(co, pr)
     if not owner:
         raise HTTPException(400, "no company/project id")
     if keys.get("GSC_SERVICE_ACCOUNT"):
@@ -131,6 +152,14 @@ def state_get(req: Request = None):
     root = json.loads(STATE_FILE.read_text(encoding="utf-8"))
     return {"root": root, "savedAt": root.get("savedAt", 0)}
 
+def _dupes(root):
+    """Company ids, and company::project ids, used more than once: each keys a workspace, its keys and a client's access."""
+    seen, out = set(), set()
+    for a in (root or {}).get("agencies") or []:
+        for k in [str(a.get("id"))] + [f"{a.get('id')}::{p.get('id')}" for p in a.get("projects") or []]:
+            (out if k in seen else seen).add(k)
+    return out
+
 @app.post("/api/state")
 async def state_put(req: Request):
     raw = await req.body()
@@ -147,6 +176,8 @@ async def state_put(req: Request):
     if user["role"] == "client":  # only their own projects change; re-serialise the merged whole
         root = accounts.merge_root(current.get("root"), root, user)
         raw = json.dumps(root).encode()
+    if new := _dupes(root) - _dupes(current.get("root")):  # ones already stored don't block saving everything else
+        raise HTTPException(422, f"Two companies or projects share an id ({', '.join(sorted(new))}). Reload the page and create it again.")
     if db.enabled():
         await run_in_threadpool(db.save, "root", root)
         return {"ok": True, "savedAt": root.get("savedAt", 0), "bytes": len(raw)}
@@ -490,7 +521,7 @@ def google_callback(req: Request, state: str = "", code: str = "", error: str = 
         except httpx.HTTPError:
             pass
     s = store()
-    bucket = s["project"].setdefault(p["project"], {})
+    bucket = s["project"].setdefault(pkey(p["company"], p["project"]), {})
     old = bucket.get("GOOGLE_REFRESH_TOKEN")
     bucket.update({k: v for k, v in found.items() if v})
     save_store(s)
@@ -507,9 +538,8 @@ def google_status(req: Request):
 
 @app.post("/api/google/disconnect")
 def google_disconnect(req: Request):
-    _, pr = ids(req)
     s = store()
-    bucket = s["project"].get(pr, {})
+    bucket = s["project"].get(pkey(*ids(req)), {})
     rt = bucket.pop("GOOGLE_REFRESH_TOKEN", None)
     bucket.pop("GOOGLE_EMAIL", None)
     save_store(s)
