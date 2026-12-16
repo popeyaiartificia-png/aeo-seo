@@ -1,0 +1,137 @@
+# OSDM SEO — Global Audit Output Schema — v4.0
+# Every specialist skill's audit finding must emit output conforming to this shape.
+# Consumed by seo-master orchestrator to merge multi-skill audit outputs into 17-section master run.
+
+schema_version: "4.0"
+type: audit_finding
+
+required_fields:
+
+  finding:
+    type: string
+    max_length: 200
+    description: "One-sentence description of what was observed. Must be specific, not vague."
+    good_example: "Missing Service schema on /all-on-4/ despite 2,400 monthly searches for the target keyword"
+    bad_example: "SEO could be improved"
+
+  evidence:
+    type: object
+    required: true
+    fields:
+      evidence_type:
+        type: enum
+        values: [url, screenshot, code_snippet, tool_output, gsc_data, ahrefs_data, api_response]
+      value:
+        type: string
+        description: "The actual evidence — URL, byte-level captured content, exact tool output"
+      source:
+        type: string
+        description: "Which skill or tool produced this evidence"
+      captured_at:
+        type: iso8601
+        description: "Timestamp of evidence capture"
+
+  impact:
+    type: enum
+    values: [P0_critical, P1_high, P2_medium, P3_low]
+    description: |
+      P0 — Blocks publish/ship. Compliance breach, indexation blocker, cannibalisation.
+      P1 — Substantial revenue/ranking impact. Money-page issue, missing schema on high-value page.
+      P2 — Meaningful improvement. Content gap, internal linking gap.
+      P3 — Nice-to-have. Cosmetic fix, minor optimisation.
+
+  priority:
+    type: integer
+    range: [1, 100]
+    description: "Numeric priority within impact tier. 90+ = fix this sprint. 50-89 = fix in next 30 days."
+
+  recommended_action:
+    type: string
+    max_length: 300
+    description: "Specific action, not 'consider optimising'. Must be actionable by the assigned owner."
+    good_example: "Add Service schema JSON-LD block to /all-on-4/ with hasOfferCatalog + areaServed properties per schema-intelligence template"
+    bad_example: "Optimise schema"
+
+  assigned_skill:
+    type: string
+    description: "Which specialist skill owns implementation"
+    valid_values_from: registry/skill-registry.yaml
+
+  expected_outcome:
+    type: string
+    max_length: 200
+    description: "What measurable change we expect. Must be quantified where possible."
+    good_example: "Rich Results Test pass + eligibility for Service rich result within 30 days"
+
+  verification_method:
+    type: object
+    required: true
+    fields:
+      leading_indicator:
+        type: string
+        description: "Metric to watch in 0-30 day window"
+      lagging_indicator:
+        type: string
+        description: "Metric to watch in 30-90 day window"
+      check_frequency:
+        type: enum
+        values: [daily, weekly, fortnightly, monthly]
+
+  falsifiability:
+    type: string
+    max_length: 200
+    required: true
+    description: |
+      The "how would we know this failed?" clause.
+      Explicit statement of what would prove this recommendation wrong.
+    good_example: "If GSC impressions on target query don't rise by 20% within 60 days, hypothesis is dead — likely intent misalignment, not schema issue"
+    bad_example: (missing this field = INCOMPLETE)
+
+# ─────────────────────────────────────────────────────────────────
+# OPTIONAL FIELDS
+# ─────────────────────────────────────────────────────────────────
+
+optional_fields:
+
+  citation_trace:
+    type: array
+    description: |
+      Required when finding cites external authority.
+      Per system/no-invention-rules.md primary-source-only rule.
+    items:
+      - claim: string
+        primary_source: string
+        source_url: string
+        access_date: iso8601
+
+  cross_skill_dependencies:
+    type: array
+    description: "Other findings this one depends on or blocks"
+
+  client_input_required:
+    type: boolean
+    description: "True if action cannot proceed without client-supplied info"
+
+  compliance_flags:
+    type: array
+    description: "Compliance layers this finding touches"
+    values: [ahpra, apvma, as_3660_1, acl, state_licensing]
+
+# ─────────────────────────────────────────────────────────────────
+# VALIDATION RULES
+# ─────────────────────────────────────────────────────────────────
+
+validation:
+
+  reject_finding_if:
+    - "finding is vague (no specific artifact named)"
+    - "evidence is a paraphrase, not captured byte-level content"
+    - "recommended_action starts with 'consider' or 'think about'"
+    - "verification_method missing"
+    - "falsifiability missing"
+    - "citation cites folklore ('best practice recommends...') instead of primary source"
+
+  block_master_run_if:
+    - "any P0 finding lacks falsifiability"
+    - "any dental/healthcare finding lacks compliance_flags check"
+    - "any content-producing finding lacks assigned_skill"

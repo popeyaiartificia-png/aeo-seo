@@ -1,0 +1,17 @@
+preflight:
+  required:
+    - seo-client-classifier
+
+  after_classification:
+    dental:
+      run:
+        - ahpra-compliance-reviewer
+        - dental-seo-workflows
+
+    healthcare:
+      run:
+        - ahpra-compliance-reviewer
+
+    non_healthcare:
+      skip:
+        - ahpra-compliance-reviewer

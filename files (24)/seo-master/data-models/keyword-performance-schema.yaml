@@ -1,0 +1,125 @@
+# Keyword Performance Schema
+# Canonical shape for keyword-level performance data used across the OSDM SEO stack.
+# Any skill that emits or consumes keyword performance data should conform to this shape.
+# Consumed by: reporting-intelligence, forensics-recovery, growth-loop-engine, next-action-engine,
+#              opportunity-prioritisation-engine, ranking-response-monitor-engine.
+
+keyword_performance:
+  # Identity
+  keyword: string                        # exact query string as it appears in the data source
+  keyword_variants: list                 # optional: known variants (plural, misspelling, word order)
+  keyword_group: string                  # optional: cluster or topic this keyword belongs to
+  intent: enum                           # informational | navigational | commercial | transactional | local | mixed
+  language_code: string                  # BCP 47, e.g. en-AU
+  country_code: string                   # ISO 3166-1 alpha-2, e.g. AU
+  device: enum                           # desktop | mobile | tablet | all
+
+  # Client + target
+  client_slug: string
+  target_url: string                     # the URL this keyword is expected to rank for
+  currently_ranking_url: string          # the URL that actually ranks (may differ from target — cannibalisation signal)
+
+  # Ranking (from AWR / Ahrefs / GSC)
+  position: number                       # current position, decimal permitted (GSC averages)
+  position_source: enum                  # awr | ahrefs | gsc | manual
+  position_captured_at: datetime
+  position_previous: number              # position at previous measurement
+  position_previous_captured_at: datetime
+  position_change: number                # positive = improved, negative = declined
+  position_change_window_days: integer   # days between current and previous
+
+  # SERP context
+  serp_features_present: list            # ai_overview | featured_snippet | people_also_ask | local_pack | shopping | image_pack | video_pack | knowledge_panel | site_links | reviews
+  serp_feature_captured_by_client: list  # subset of above where client's URL appears
+  ranking_type: enum                     # organic | featured_snippet | local_pack | image_pack | ai_overview_citation | none
+
+  # Volume + value
+  search_volume_monthly: integer         # from Ahrefs / GSC estimate
+  search_volume_source: enum             # ahrefs | gsc_estimated | keyword_planner
+  search_volume_captured_at: datetime
+  search_volume_seasonality: object      # optional: monthly index if known
+    peak_months: list
+    trough_months: list
+
+  cpc_aud: number                        # cost per click estimate in AUD
+  competition_score: number              # 0-1, Ahrefs keyword difficulty or equivalent
+  commercial_value_score: number         # 0-10, derived from intent + volume + cpc
+
+  # Traffic (from GSC + GA4)
+  impressions_last_28d: integer          # GSC impressions
+  clicks_last_28d: integer               # GSC clicks
+  ctr_last_28d: number                   # clicks / impressions
+  sessions_last_28d: integer             # GA4 organic sessions attributed
+  conversions_last_28d: integer          # GA4 conversions attributed
+  revenue_last_28d_aud: number           # GA4 revenue attributed, optional
+
+  # Benchmarks
+  ctr_benchmark_at_position: number      # expected CTR at current position based on industry curve
+  ctr_gap: number                        # actual CTR minus benchmark (negative = underperforming)
+
+  # State + tracking
+  is_priority_keyword: boolean           # flag: keyword tied to current-quarter client goal
+  is_regression_watch: boolean           # flag: keyword under active regression monitoring
+  first_ranked_at: date                  # when this URL first appeared in top 100 for this keyword
+  best_ever_position: number             # historical best
+  best_ever_position_date: date
+
+  # Data quality
+  data_reconciled: boolean               # true if data-reconciliation-engine has cleared discrepancies
+  discrepancies_flagged: list            # list of flagged discrepancies from data-reconciliation
+  data_confidence: enum                  # high | medium | low
+  known_data_issues: list                # e.g. "Windsor.ai truncation applied", "AWR crawl 2 days stale"
+
+  # Meta
+  captured_at: datetime                  # when this record was assembled
+  captured_by: string                    # skill or engine that produced this record
+  bundle_hash: string                    # for cache invalidation
+
+# Example: Warner Lakes All-on-4 primary keyword
+example:
+  keyword: all on 4 dental implants brisbane
+  keyword_variants: [all-on-4 dental implants brisbane, all on 4 implants brisbane, all-on-four dental implants brisbane]
+  keyword_group: all-on-4-brisbane-cluster
+  intent: commercial
+  language_code: en-AU
+  country_code: AU
+  device: mobile
+  client_slug: warner-lakes-dental
+  target_url: https://warnerlakesdental.com.au/all-on-4-dental-implants-warner/
+  currently_ranking_url: https://warnerlakesdental.com.au/all-on-4-dental-implants-warner/
+  position: 6.2
+  position_source: gsc
+  position_captured_at: 2026-09-16T09:00:00+10:00
+  position_previous: 14.1
+  position_previous_captured_at: 2026-08-16T09:00:00+10:00
+  position_change: 7.9
+  position_change_window_days: 31
+  serp_features_present: [ai_overview, people_also_ask]
+  serp_feature_captured_by_client: []
+  ranking_type: organic
+  search_volume_monthly: 480
+  search_volume_source: ahrefs
+  search_volume_captured_at: 2026-09-15
+  cpc_aud: 22.40
+  competition_score: 0.68
+  commercial_value_score: 9.1
+  impressions_last_28d: 3120
+  clicks_last_28d: 84
+  ctr_last_28d: 0.0269
+  sessions_last_28d: 79
+  conversions_last_28d: 4
+  revenue_last_28d_aud: null
+  ctr_benchmark_at_position: 0.075
+  ctr_gap: -0.0481
+  is_priority_keyword: true
+  is_regression_watch: true
+  first_ranked_at: 2026-03-04
+  best_ever_position: 6.2
+  best_ever_position_date: 2026-09-16
+  data_reconciled: true
+  discrepancies_flagged: []
+  data_confidence: high
+  known_data_issues: []
+  captured_at: 2026-09-16T09:15:00+10:00
+  captured_by: reporting-intelligence.data-collection-engine
+  bundle_hash: a3f9b2c1

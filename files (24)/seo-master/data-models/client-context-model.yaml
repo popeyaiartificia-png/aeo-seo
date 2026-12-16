@@ -1,0 +1,297 @@
+# OSDM SEO — Client Context Memory Layer — v4.0
+# Persistent per-client context so master runs don't re-ask the same questions.
+# Consumed by seo-master orchestrator + seo-client-classifier at every session start.
+
+schema_version: "4.0"
+type: client_context_snapshot
+
+# ─────────────────────────────────────────────────────────────────
+# WHY THIS EXISTS
+# ─────────────────────────────────────────────────────────────────
+# Without persistent context:
+#   - Every audit re-asks: "which industry?" (already classified)
+#   - Every content brief re-asks: "who's the dentist?" (already captured)
+#   - Every strategy re-asks: "what's the primary service?" (already known)
+#   - Every report re-asks: "what did we ship last month?" (already logged)
+# With persistent context:
+#   - Classifier reads snapshot first, skips re-asks where data is fresh
+#   - Content skills read expert voice source once, not per session
+#   - Reporting skills reference completed shipping records
+# ─────────────────────────────────────────────────────────────────
+
+client_context_snapshot:
+
+  # ─── Business identity ─────────────────────────────────────────
+
+  business:
+    business_name: string
+    trading_names: array
+    legal_entity: string
+    abn: string
+    industry_primary: enum [dental, healthcare, pest_control, trades, ecommerce, local_business, saas, other]
+    industry_secondary: array  # for hybrid businesses
+    industry_confidence: enum [high, medium, low]
+    industry_evidence: array  # [website, gbp, abn, linkedin, user_confirmation]
+
+  # ─── Location + service area ───────────────────────────────────
+
+  location:
+    physical_addresses: array
+    service_area_model: boolean  # SAB business (mobile trades, pest control)
+    service_regions:
+      type: array
+      items:
+        region_name: string
+        region_type: enum [suburb, city, region, state, national]
+        priority: enum [primary, secondary, tertiary]
+    timezone: string
+    country: string
+    country_default: "AU"
+
+  # ─── Services + products ───────────────────────────────────────
+
+  services:
+    primary_service_lines: array
+    service_categories:
+      type: array
+      items:
+        category_name: string
+        service_pages_live: array  # URLs
+        keywords_primary: array
+        keywords_secondary: array
+        monthly_search_volume_total: integer
+        current_avg_position: number
+
+  # ─── Expert voice (from classifier v1.4) ───────────────────────
+
+  expert_voice:
+    source_type: enum [main_dentist, lead_technician, lead_tradesperson, subject_matter_expert, business_owner_or_manager]
+    source_status: enum [captured, partial, pending_client_input, generic_brand_voice_only]
+    source_details_captured:
+      name: string
+      credentials: array
+      years_experience: integer
+      specialisations: array
+      bio_source_url: string
+      ahpra_registration: string  # for dental/healthcare only
+      licence_numbers: array  # for pest control, trades
+    source_captured_at: iso8601
+    source_last_verified: iso8601
+    invention_allowed: false  # always false, hard rule
+
+  # ─── Compliance layers active ──────────────────────────────────
+
+  compliance:
+    layers_active:
+      type: array
+      items:
+        layer_name: enum [ahpra, apvma, as_3660_1, acl, state_licensing, privacy_act, tga]
+        activated_by: string  # which rule triggered activation
+        blocking: boolean
+    last_compliance_review: iso8601
+    known_client_restrictions: array
+
+  # ─── Target keywords + priorities ──────────────────────────────
+
+  target_keywords:
+    money_keywords:
+      type: array
+      items:
+        keyword: string
+        monthly_volume: integer
+        current_position: integer
+        target_position: integer
+        assigned_page: string
+        priority: enum [P0, P1, P2, P3]
+    supporting_keywords:
+      type: array
+      items:
+        keyword: string
+        cluster: string  # which topical cluster this belongs to
+        assigned_page: string
+    branded_keywords: array
+    negative_keywords: array  # do NOT target these
+
+  # ─── Competitors ───────────────────────────────────────────────
+
+  competitors:
+    direct_competitors:
+      type: array
+      items:
+        competitor_name: string
+        competitor_url: string
+        shared_keyword_count: integer
+        why_they_outrank: string  # captured analysis from seo-competitive-intelligence
+    aspirational_competitors: array  # non-local benchmarks
+
+  # ─── SEO work history ──────────────────────────────────────────
+
+  seo_work_history:
+
+    completed_tasks:
+      type: array
+      items:
+        task_type: enum [audit, content_rewrite, new_page, technical_fix, schema_add, internal_linking, backlink_outreach, gbp_optimisation]
+        page_or_scope: string
+        shipped_at: iso8601
+        shipped_by: string
+        outcome_measured_at: iso8601
+        outcome: string
+        reference_implementation_record: string  # link to per implementation-schema.yaml
+
+    pending_tasks:
+      type: array
+      items:
+        task_type: enum
+        page_or_scope: string
+        priority: enum [P0, P1, P2, P3]
+        blocked_by: string  # dependency or client input
+        target_ship_date: iso8601
+
+    known_issues:
+      type: array
+      items:
+        issue_description: string
+        raised_at: iso8601
+        raised_by: string  # which skill/audit
+        status: enum [open, in_progress, resolved, wont_fix]
+
+  # ─── Tool + data connections ───────────────────────────────────
+
+  data_connections:
+    gsc_connected: boolean
+    gsc_property_url: string
+    ga4_connected: boolean
+    ga4_property_id: string
+    ahrefs_project_id: string
+    semrush_project_id: string
+    awr_project_id: string
+    windsor_ai_project_id: string
+    call_tracking_enabled: boolean
+    call_tracking_provider: enum [voicestack, callrail, other]
+    conversion_tracking_events: array
+
+  # ─── Client preferences ────────────────────────────────────────
+
+  client_preferences:
+    communication_frequency: enum [weekly, fortnightly, monthly]
+    approval_required_for:
+      type: array
+      values: [content_publish, schema_change, redirect, url_change, meta_change_over_threshold]
+    do_not_do:
+      type: array
+      description: "Things the client has explicitly said not to do"
+    style_preferences:
+      language: enum [australian_english, british_english, us_english]
+      language_default: australian_english
+      tone: string  # e.g. "warm but professional"
+      house_rules: array  # e.g. "no em-dashes", "no 'delve'"
+
+  # ─── Snapshot metadata ─────────────────────────────────────────
+
+  snapshot_metadata:
+    snapshot_created_at: iso8601
+    snapshot_last_updated: iso8601
+    snapshot_version: string
+    completeness_score: percent  # 0-100, based on required-field coverage
+    stale_fields: array  # fields not updated in >90 days
+
+# ─────────────────────────────────────────────────────────────────
+# USAGE PROTOCOL
+# ─────────────────────────────────────────────────────────────────
+
+usage_protocol:
+
+  read_at_session_start:
+    - seo-master reads snapshot for [business, industry, expert_voice, compliance]
+    - seo-client-classifier verifies snapshot freshness, refreshes if >90 days stale
+    - specialists consuming this data must check completeness_score before proceeding
+
+  refresh_triggers:
+    - client_reports_team_change: refresh expert_voice
+    - client_changes_industry_focus: full re-classification
+    - >90_days_since_last_update: mark fields as stale, prompt refresh
+    - major_algorithm_update_detected: refresh known_issues, revisit target_keywords
+
+  fields_never_persist:
+    - api_keys
+    - auth_tokens
+    - client_passwords
+    - internal-only working notes not client-relevant
+
+  fields_client_can_view:
+    - business
+    - location
+    - services
+    - target_keywords
+    - competitors
+    - seo_work_history
+    - client_preferences
+
+  fields_internal_only:
+    - compliance.layers_active details (client-facing summary OK)
+    - snapshot_metadata
+
+# ─────────────────────────────────────────────────────────────────
+# EXAMPLE SNAPSHOT (Warner Lakes Dental — illustrative)
+# ─────────────────────────────────────────────────────────────────
+
+example_snapshot:
+
+  business:
+    business_name: "Warner Lakes Dental"
+    industry_primary: dental
+    industry_confidence: high
+    industry_evidence: [website, gbp, abn, user_confirmation]
+
+  location:
+    physical_addresses: ["[Warner Lakes suburb address]"]
+    service_area_model: false
+    service_regions:
+      - region_name: "Warner"
+        region_type: suburb
+        priority: primary
+      - region_name: "North Brisbane"
+        region_type: region
+        priority: secondary
+    timezone: "Australia/Brisbane"
+    country: "AU"
+
+  expert_voice:
+    source_type: main_dentist
+    source_status: captured
+    source_details_captured:
+      name: "[Captured name]"
+      credentials: ["BDS", "[additional captured qualifications]"]
+      years_experience: "[captured]"
+      specialisations: ["[captured]"]
+      bio_source_url: "warnerlakesdental.com.au/about"
+      ahpra_registration: "[captured]"
+    source_captured_at: "2026-09-15"
+    invention_allowed: false
+
+  compliance:
+    layers_active:
+      - layer_name: ahpra
+        activated_by: "industry == dental"
+        blocking: true
+      - layer_name: acl
+        activated_by: "always"
+        blocking: true
+
+  target_keywords:
+    money_keywords:
+      - keyword: "all on 4 dental implants brisbane"
+        monthly_volume: 480
+        current_position: 8
+        target_position: 3
+        assigned_page: "/all-on-4/"
+        priority: P0
+
+  client_preferences:
+    style_preferences:
+      language: australian_english
+      house_rules:
+        - "no em-dashes"
+        - "no invented practitioner claims"
+        - "AHPRA-safe wording throughout"

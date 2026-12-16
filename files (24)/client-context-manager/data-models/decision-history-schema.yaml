@@ -1,0 +1,130 @@
+# Decision History Schema
+# Records every strategic decision made for a client so future recommendations don't repeat past mistakes.
+# Each entry is appended to /client-context/clients/[client-slug]/decision-history.md as a YAML block.
+
+decision_entry:
+  # Required fields
+  id: string                        # unique id, format: [client-slug]-YYYY-MM-DD-NNN, e.g. warner-lakes-dental-2026-09-16-001
+  date: date                        # ISO 8601, e.g. 2026-09-16
+  client_slug: string               # matches folder name in /clients/
+  decision_type: enum               # see decision_types list below
+  description: string               # one-line summary of what was decided
+  full_context: string              # 2-4 sentences: what problem this addressed, why this approach
+
+  # Approval + implementation
+  proposed_by: enum                 # skill_name | human_agency | client_request
+  approved_by: enum                 # agency_lead | client | auto (for low-risk changes)
+  approval_date: date
+  implemented_date: date            # when actually deployed
+  implementation_ref: string        # optional: URL, sprint id, PR number, task tracker id
+
+  # Alternatives + rationale
+  alternatives_considered: list     # list of alternative approaches evaluated and rejected
+    - approach: string
+      rejected_because: string
+
+  # Outcome (populated post-implementation, may take 30-90 days)
+  outcome_measured_date: date       # when the outcome was assessed, nullable until measured
+  outcome_status: enum              # working | partial | failed | reverted | inconclusive | too_early
+  outcome_evidence: string          # ranking movement, traffic change, GBP impact, etc. with numbers
+  outcome_notes: string             # human notes on why it worked/failed
+
+  # Follow-up
+  rollback_required: boolean
+  rollback_date: date               # nullable
+  learnings: string                 # what was learned; feeds future recommendation filtering
+  do_not_repeat: boolean            # flag: if true, similar recommendations should be filtered out for this client
+  do_not_repeat_scope: enum         # this_page | this_client_all_pages | this_client_this_service | this_industry
+
+  # Cross-references
+  related_decisions: list           # list of related decision ids
+  affected_urls: list               # URLs impacted by this decision
+  affected_keywords: list           # keywords impacted
+
+decision_types:
+  # Content decisions
+  - content_rewrite
+  - content_new_page
+  - content_refresh
+  - content_consolidation           # merged multiple pages
+  - content_removal                 # deleted/deindexed page
+  - content_expansion               # extended existing page
+
+  # Technical decisions
+  - schema_added
+  - schema_updated
+  - schema_removed
+  - canonical_change
+  - redirect_added
+  - redirect_removed
+  - robots_directive_change
+  - hreflang_change
+  - sitemap_change
+  - core_web_vitals_fix
+  - indexation_fix
+
+  # Link decisions
+  - internal_link_added
+  - internal_link_removed
+  - internal_link_restructured
+  - backlink_acquired
+  - backlink_disavowed
+  - anchor_plan_approved
+
+  # Local decisions
+  - gbp_update
+  - citation_added
+  - citation_corrected
+  - review_response_strategy
+  - service_area_change
+
+  # Strategic decisions
+  - keyword_target_added
+  - keyword_target_dropped
+  - competitor_targeted
+  - compliance_correction           # AHPRA/APVMA/TGA correction
+  - migration                       # site move, CMS change, domain change
+  - experiment_started
+  - experiment_concluded
+
+  # Rejected recommendations
+  - rejected_recommendation         # captures a proposal that client refused
+
+# Example decision entry (Warner Lakes Dental)
+example:
+  id: warner-lakes-dental-2026-09-15-003
+  date: 2026-09-15
+  client_slug: warner-lakes-dental
+  decision_type: content_rewrite
+  description: All-on-4 page rewritten to 2,400 words with FAQPage schema added
+  full_context: |
+    Page was stuck at position #14-16 for "all on 4 dental implants brisbane" for 3 months.
+    Competitor analysis showed top 3 pages averaged 2,800 words with FAQPage. Decision to
+    rewrite with brief-adherence approach + add FAQPage schema.
+  proposed_by: content-gap-warfare-intelligence
+  approved_by: agency_lead
+  approval_date: 2026-09-12
+  implemented_date: 2026-09-15
+  implementation_ref: WLD-SPRINT-42
+  alternatives_considered:
+    - approach: Add more service pages targeting long-tail variations
+      rejected_because: Cannibalisation risk with existing implants hub page
+    - approach: Buy backlinks to existing page
+      rejected_because: Agency does not use paid link schemes; AHPRA-adjacent risk
+  outcome_measured_date: null
+  outcome_status: too_early
+  outcome_evidence: null
+  outcome_notes: Baseline captured pre-deployment via ranking-response-monitor
+  rollback_required: false
+  rollback_date: null
+  learnings: null
+  do_not_repeat: false
+  do_not_repeat_scope: null
+  related_decisions:
+    - warner-lakes-dental-2026-08-20-001    # earlier internal link plan for this page
+  affected_urls:
+    - https://warnerlakesdental.com.au/all-on-4-dental-implants-warner/
+  affected_keywords:
+    - all on 4 dental implants brisbane
+    - all on 4 warner
+    - full mouth dental implants brisbane

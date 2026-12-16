@@ -367,10 +367,10 @@
     document.body.classList.toggle('gq-cv', isClient());
     document.body.classList.toggle('gq-setup', S.view==='onboard');
     const search = document.activeElement?.id === 'gq-nav-search' ? document.activeElement : null;
-    const details = [...document.querySelectorAll('#view [data-workspace-detail][open]')].map(el=>el.dataset.workspaceDetail);
+    const details = [...document.querySelectorAll('#root [data-workspace-detail][open]')].map(el=>el.dataset.workspaceDetail);
     const openOptions = document.querySelector('.tb-options[open]');
     const r = prevRender.apply(this, arguments);
-    details.forEach(key=>{ const detail=document.querySelector(`#view [data-workspace-detail="${key}"]`); if(detail) detail.open=true; });
+    details.forEach(key=>{ const detail=document.querySelector(`#root [data-workspace-detail="${key}"]`); if(detail) detail.open=true; });
     if(openOptions && !openOptions.isConnected){
       const options=document.querySelector('.tb-options');
       if(options) options.open=true;
@@ -390,6 +390,7 @@
   document.addEventListener('click',e=>{
     const options=document.querySelector('.tb-options[open]');
     if(options&&!options.contains(e.target)) options.open=false;
+    document.querySelectorAll('.more-menu[open]').forEach(m=>{ if(!m.contains(e.target)) m.open=false; });
   }, true);
   document.addEventListener('keydown',e=>{
     const options=document.querySelector('.tb-options[open]');
@@ -401,8 +402,8 @@
   // (for blocks with no hook of their own): the closest card around the matching heading is removed.
   // How the agency works (agents, models, autopilot, setup gates, cost meters) — never shown to clients.
   const CL_HIDE = ['.fab', '#gqaibar', '.vos-fab', '.panel-chat', '.mchat', '.tb-options', '[data-a="notif"]',
-    '.ap-hd-st', '.ovx-gate', '.aph-set', 'details.aplg', '.ov-next', '.ov-feat-cta', '.aq-budget',
-    '.ob-fill', '.cmd', '.mf-flow', '.flow', '.fast-strip', '.setup-help', '.aph-bar', '.pill.ai', '[data-sec="score"]'];
+    '.ap-hd-st', '.p9-act', '.ovx-gate', '.aph-set', 'details.aplg', '.ov-next', '.ov-feat-cta', '.aq-budget',
+    '.ob-fill', '.cmd', '.mf-flow', '.flow', '.fast-strip', '.setup-help', '.aph-bar', '.pill.ai', '[data-sec="score"]', '[data-workspace-detail="is-upload"]'];
   const CL_HIDE_TEXT = [ // [selector, text, closest block to remove]
     ['.nav-footer .navsec', /^\s*Demo\s*$/],
     ['summary', /How it.s tracked|Client config|Add API keys|^\s*RUN-\d/, 'details'],
@@ -561,7 +562,7 @@
       return `<tr><td><b>${esc(m.name)}</b></td><td class="mono" style="font-size:11.5px">${esc(m.email)}</td><td>${u ? pill(u.role, u.role === 'client' ? 'acc' : '') : '<span class="faint">—</span>'}</td><td>${!u ? '<span class="faint">No login</span>' : u.active ? pill('Active', 'ok') : pill('Invited ' + (u.invited_at || ''), 'warn')}</td>
         <td><button class="btn sm ghost" data-a="loginInvite" data-x="${esc(m.email)}">${u ? (u.active ? 'Reset password' : 'Resend invite') : 'Create login'}</button></td></tr>`; }).join('');
     return html + `<div class="card col"><h3>Logins</h3><p class="faint" style="font-size:12px;margin:0">Each person signs in with their own email and password. Clients only see the client portal for their projects. Removing a member removes their login.</p>
-      ${link ? `<div class="row" style="gap:6px"><span>Set-password link for <b>${esc(link.email)}</b>:</span><input type="text" readonly value="${esc(link.url)}" style="flex:1;min-width:260px" onfocus="this.select()" aria-label="Set-password link"></div>` : ''}
+      ${link ? `<div class="row" style="gap:6px"><span>Set-password link for <b>${esc(link.email)}</b>:</span><input type="text" readonly value="${esc(link.url)}" style="flex:1;min-width:260px" data-select-all aria-label="Set-password link"></div>` : ''}
       <div class="tbl"><table><thead><tr><th>Member</th><th>Email</th><th>Login role</th><th>Status</th><th></th></tr></thead><tbody>${rows || '<tr><td colspan="5" class="faint">Invite members above to give them logins.</td></tr>'}</tbody></table></div></div>`;
   };
 })();

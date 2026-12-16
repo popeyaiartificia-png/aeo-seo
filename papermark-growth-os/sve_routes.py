@@ -21,8 +21,8 @@ from pathlib import Path
 from types import SimpleNamespace
 from urllib.parse import urlsplit
 
+import accounts
 import db
-import httpx
 from fastapi import APIRouter, Body, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import HTMLResponse, JSONResponse, Response
 
@@ -172,25 +172,26 @@ def _verify_chain(chain: list[dict]) -> dict:
 
 
 class _SimpleHTTP:
-    """Lightweight synchronous HTTP client matching sve.search_data / sve.channels expectations."""
+    """The client for providers, webhooks and WordPress: sve's AdapterHTTP (public HTTPS on 443 only, IP pinned, no
+    redirects), so a user-set URL can't reach this server's network. A failure is a 502 that never echoes the reply."""
 
     def __init__(self, timeout: float = 30.0):
-        self._client = httpx.Client(timeout=timeout, follow_redirects=False)
+        self._http = sve_int.AdapterHTTP(timeout=timeout)
 
     def __enter__(self):
         return self
 
     def __exit__(self, *args):
-        self._client.close()
+        self._http.close()
 
     def close(self):
-        self._client.close()
+        self._http.close()
 
     def request(self, method: str, url: str, **kwargs):
-        r = self._client.request(method, url, **kwargs)
-        if r.status_code >= 400:
-            raise HTTPException(502, f"Provider HTTP {r.status_code}: {r.text[:200]}")
-        return r
+        try:
+            return self._http.request(method, url, **kwargs)
+        except sve_int.ProviderFailure as e:
+            raise HTTPException(502, f"Provider: {e}") from None
 
 
 def _dfs_conn(k: dict) -> SimpleNamespace:
@@ -252,13 +253,10 @@ def list_tools():
 def execute_tool(name: str, values: dict = Body(default={}), req: Request = None):
     if name not in sve_tools.TOOLS:
         raise HTTPException(404, f"Unknown tool: {name}")
-    # Allow operator env fallback for YouTube / Safe Browsing keys from project/company keys if set
-    if req is not None:
-        k = srv.keys_for(req)
-        for env_k in ("SVE_YOUTUBE_API_KEY", "SVE_SAFE_BROWSING_API_KEY"):
-            if k.get(env_k) and not os.environ.get(env_k):
-                os.environ[env_k] = k[env_k]
-    return {"tool": name, "result": _run_sve(sve_tools.run_tool, name, values, fetcher=_fx())}
+    # this workspace's YouTube / Safe Browsing keys go with this call only (the server's env is the fallback)
+    k = srv.keys_for(req) if req is not None else {}
+    keys = {n: k[n] for n in ("SVE_YOUTUBE_API_KEY", "SVE_SAFE_BROWSING_API_KEY") if k.get(n)}
+    return {"tool": name, "result": _run_sve(sve_tools.run_tool, name, values, fetcher=_fx(), keys=keys)}
 
 
 # ================================================================ 2. JS-Rendered vs Raw HTML Diff
@@ -458,7 +456,7 @@ def wp_publish(
         if ws["pauses"].get("publishing"):
             raise HTTPException(409, "Publishing is currently paused by workspace governance")
     k = srv.keys_for(req)
-    base = srv.need(k, "WP_URL").rstrip("/")
+    base = srv.wp_base(k)
     auth_pair = (srv.need(k, "WP_USER"), srv.need(k, "WP_APP_PASSWORD"))
     if resource_type not in ("posts", "pages", "products"):
         raise HTTPException(422, "resource_type must be posts, pages, or products")
@@ -517,7 +515,7 @@ def wp_rollback(req: Request, snapshot_id: str):
         if snap.get("rolled_back_at"):
             return snap
     k = srv.keys_for(req)
-    base = srv.need(k, "WP_URL").rstrip("/")
+    base = srv.wp_base(k)
     auth_pair = (srv.need(k, "WP_USER"), srv.need(k, "WP_APP_PASSWORD"))
     rt = snap["resource_type"]
     api_path = "wc/v3/products" if rt == "products" else f"wp/v2/{rt}"
@@ -1141,7 +1139,7 @@ def shares_create(req: Request, body: dict = Body(...)):
         "title": title,
         "html": report_html,
         "protected": bool(password),
-        "password_hash": hashlib.sha256(password.encode("utf-8")).hexdigest() if password else None,
+        "password_hash": accounts.hash_pw(password) if password else None,  # salted scrypt, as sign-in passwords
         "created_at": _now(),
         "expires_at": (datetime.now(UTC) + timedelta(days=expires_days)).isoformat(timespec="seconds"),
         "views": 0,
@@ -1191,9 +1189,17 @@ def share_unlock(token: str, password: str = Form(...)):
         rec = state["shares"].get(token)
         if not rec or rec["expires_at"] < _now():
             raise HTTPException(404, "Shared report not found or expired")
-        h = hashlib.sha256(password.encode("utf-8")).hexdigest()
-        if h != rec.get("password_hash"):
-            raise HTTPException(403, "Incorrect password")
+        stored = rec.get("password_hash") or ""
+    # checked outside the lock (scrypt is slow on purpose); shares made before 2026-12-16 keep their sha256 hash
+    ok = accounts.check_pw(password, stored) if stored.startswith("scrypt$") else \
+        bool(stored) and secrets.compare_digest(hashlib.sha256(password.encode("utf-8")).hexdigest(), stored)
+    if not ok:
+        raise HTTPException(403, "Incorrect password")
+    with _LOCK:
+        state = _load_state()
+        rec = state["shares"].get(token)
+        if not rec:
+            raise HTTPException(404, "Shared report not found or expired")
         rec["views"] = rec.get("views", 0) + 1
         _save_state(state)
         return rec["html"]
@@ -1389,6 +1395,7 @@ def free_audit_page(ws_id: str):
 
 @router.post("/free-audit/{ws_id}", response_class=HTMLResponse)
 def free_audit_submit(
+    req: Request,
     ws_id: str,
     name: str = Form(...),
     email: str = Form(...),
@@ -1397,6 +1404,9 @@ def free_audit_submit(
 ):
     if consent != "yes":
         raise HTTPException(422, "Consent is required")
+    import free_audit_routes  # here: it imports growth_routes, which imports this module
+
+    free_audit_routes._allow(req.client.host if req.client else "?", "lead", 10)  # each post crawls a page
     u = normalize_url(website)
     if not u:
         raise HTTPException(422, "Enter a valid http(s) website URL")
@@ -1444,6 +1454,7 @@ def free_audit_submit(
                 "created_at": _now(),
             }
             ws["leads"].insert(0, lead)
+            del ws["leads"][5000:]  # anyone with the page link can post: the oldest drop off past 5,000
             _append_audit(ws, "lead.captured", actor="public", detail={"website": r.url, "score": lead["score"]})
             _save_state(state)
     items_html = "".join(f"<li>{html_lib.escape(i)}</li>" for i in issues) or "<li>No critical homepage issues detected</li>"

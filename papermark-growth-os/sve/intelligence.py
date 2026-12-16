@@ -673,7 +673,7 @@ def review_response(text_: str) -> dict:
     return {"draft": "Thank you for sharing your feedback. Please contact our team directly so we can understand your experience and help.",
             "state": "draft", "needs_approval": True,
             "privacy_flags": ["Personal or sensitive detail may be present; avoid repeating it publicly"] if (
-                re.search(r"[\w.+-]+@[\w.-]+\.[a-z]{2,}|\b\d{8,}\b", text_) or SENSITIVE.search(text_)) else [],
+                re.search(r"(?<![\w.+-])[\w.+-]+@[\w.-]+\.[a-z]{2,}|\b\d{8,}\b", text_) or SENSITIVE.search(text_)) else [],
             "limitations": "Template suggestion only; a reviewer must adapt it to the actual review. No public response is sent."}
 
 
@@ -738,7 +738,7 @@ def redact_input(value):
     if isinstance(value, list):
         return [redact_input(v) for v in value]
     if isinstance(value, str):
-        value = re.sub(r"[\w.+-]+@[\w.-]+\.[a-zA-Z]{2,}", "[email redacted]", value)
+        value = re.sub(r"(?<![\w.+-])[\w.+-]+@[\w.-]+\.[a-zA-Z]{2,}", "[email redacted]", value)
         value = re.sub(r"\b(?:sk|api)[-_][A-Za-z0-9_-]{12,}\b", "[key redacted]", value)
         value = re.sub(r"\bBearer\s+\S+", "Bearer [redacted]", value, flags=re.I)
         value = re.sub(r"([?&](?:access_token|api_key|token|secret|password)=)[^&#\s]+", r"\1[redacted]", value, flags=re.I)

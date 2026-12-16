@@ -17,6 +17,7 @@ def test_accounts(tmp_path, monkeypatch):
     monkeypatch.setattr(server, "STATE_FILE", tmp_path / "root.json")
     monkeypatch.setattr(server, "APP_PASSWORD", "break-glass")
     monkeypatch.setattr(server, "env_keys", lambda: {})
+    monkeypatch.setattr(server, "system_resolver", lambda h, p: ["93.184.216.34"])  # WP_URL must resolve to a public IP
     (tmp_path / "root.json").write_text(json.dumps(ROOT))
     c = TestClient(server.app)
     owner = ("anyone", "break-glass")

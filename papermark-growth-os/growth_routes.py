@@ -49,6 +49,7 @@ from sve import crawler as sve_crawler
 from sve import findings as sve_findings
 from sve import integrations as sve_int
 from sve import intelligence as sve_intel
+from sve import net as sve_net
 from sve import parse as sve_parse
 from sve import readiness as sve_ready
 from sve import reports as sve_reports
@@ -148,9 +149,7 @@ def _key(req: Request) -> str:
 def _keys_for_ws(key: str) -> dict:
     """Same precedence as server.keys_for, for work that runs without a request (scheduler, threads)."""
     co, pr = key.split("::", 1)
-    co, pr = ("" if co == "default" else co), ("" if pr == "default" else pr)
-    s = srv.store()
-    return {**srv.env_keys(), **s["company"].get(co, {}), **s["project"].get(srv.pkey(co, pr), {})}
+    return srv.merged_keys("" if co == "default" else co, "" if pr == "default" else pr)
 
 
 def _meter(ws: dict, kind: str, n: int = 1) -> None:
@@ -653,7 +652,7 @@ def wp_schema(req: Request, url: str = Body(...), jsonld: dict | list | str = Bo
     if errors := sve_intel.validate_schema_graph(obj):
         raise HTTPException(422, "Schema check failed: " + "; ".join(errors[:8]))
     k = srv.keys_for(req)
-    base = srv.need(k, "WP_URL").rstrip("/")
+    base = srv.wp_base(k)
     auth = (srv.need(k, "WP_USER"), srv.need(k, "WP_APP_PASSWORD"))
     host = lambda u: (urlsplit(u if "//" in u else "https://" + u).hostname or "").removeprefix("www.")  # noqa: E731
     if host(url) != host(base):
@@ -1179,12 +1178,19 @@ def audit_rules():
     return {"version": sve_rules.RULESET_VERSION, "rules": [{k: v for k, v in r.items()} for r in sve_rules.catalogue()]}
 
 
+def _cell(v):
+    """A CSV cell. Text from crawled pages (titles, descriptions) that starts like a formula gets a leading ', so a
+    spreadsheet shows it instead of running it (=HYPERLINK(... can send the neighbouring cells to another site)."""
+    v = json.dumps(v) if isinstance(v, list | dict) else v
+    return "'" + v if isinstance(v, str) and v[:1] in ("=", "+", "-", "@", "\t", "\r") else v
+
+
 def _csv(rows: list[dict], cols: list[str]) -> str:
     buf = io.StringIO()
     w = csv.DictWriter(buf, fieldnames=cols, extrasaction="ignore")
     w.writeheader()
     for r in rows:
-        w.writerow({c: (json.dumps(v) if isinstance(v, list | dict) else v) for c, v in r.items()})
+        w.writerow({c: _cell(v) for c, v in r.items()})
     return buf.getvalue()
 
 
@@ -1241,7 +1247,8 @@ SF_TABS = (
 
 
 def _sf_cli(k: dict) -> str | None:
-    for c in (k.get("SF_CLI_PATH"), shutil.which("ScreamingFrogSEOSpiderCli"), shutil.which("screamingfrogseospider"), *SF_PATHS):
+    # the binary to run comes from the server's own settings only: a workspace key here would let any login run any file
+    for c in (srv.env_keys().get("SF_CLI_PATH"), shutil.which("ScreamingFrogSEOSpiderCli"), shutil.which("screamingfrogseospider"), *SF_PATHS):
         if c and Path(c).is_file():
             return c
     return None
@@ -1300,6 +1307,11 @@ def sf_crawl(
     k, key = srv.keys_for(req), _key(req)
     cli = _sf_cli(k) if engine != "builtin" else None
     if cli:
+        parts = urlsplit(u)  # SF fetches by itself, outside the pinned fetcher: refuse internal addresses up front
+        try:
+            sve_net.resolve_public(parts.hostname or "", parts.port or (443 if parts.scheme == "https" else 80), sve_net.system_resolver)
+        except (sve_net.UnsafeURL, OSError):
+            raise HTTPException(400, "That address isn't a public website") from None
         with tempfile.TemporaryDirectory() as out:
             tabs = ",".join(SF_TABS)
             p = subprocess.run(  # noqa: S603  argv list: the server-configured binary and a normalised URL

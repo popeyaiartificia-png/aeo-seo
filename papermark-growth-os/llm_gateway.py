@@ -37,6 +37,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 from fastapi import HTTPException
+from starlette.datastructures import Headers
 
 log = logging.getLogger("papermark.llm")
 LOG_FILE = Path(__file__).parent / "data" / "llm_usage.jsonl"
@@ -103,10 +104,15 @@ class ContextMiddleware:
     async def __call__(self, scope, receive, send):
         if scope["type"] != "http":
             return await self.app(scope, receive, send)
-        h = {k.decode("latin-1").lower(): v.decode("latin-1") for k, v in scope.get("headers") or []}
-        user = ((scope.get("state") or {}).get("user") or {}).get("email") or "anonymous"
-        token = _ctx.set({"tenant": f"{h.get('x-company') or 'default'}::{h.get('x-project') or 'default'}", "user": user,
-                          "memory": brand_memory(h.get("x-brand-memory") or "")})
+        state = scope.get("state") or {}
+        user = (state.get("user") or {}).get("email") or "anonymous"
+        if state.get("public"):  # a public page (free audit): its own budget, and no caller-chosen workspace or brand memory
+            ctx = {"tenant": "public::free-audit", "user": user, "memory": ""}
+        else:
+            h = Headers(scope=scope)  # the first of repeated headers, as the routes and the sign-in check read them
+            ctx = {"tenant": f"{h.get('x-company') or 'default'}::{h.get('x-project') or 'default'}", "user": user,
+                   "memory": brand_memory(h.get("x-brand-memory") or "")}
+        token = _ctx.set(ctx)
         try:
             return await self.app(scope, receive, send)
         finally:
@@ -349,7 +355,7 @@ def _load_ledger() -> None:
 
 
 def _record(rec: dict) -> None:
-    rec = {"at": datetime.now(UTC).isoformat(timespec="seconds"), **_ctx.get(), **rec}
+    rec = {"at": datetime.now(UTC).isoformat(timespec="seconds"), **{k: v for k, v in _ctx.get().items() if k != "memory"}, **rec}
     with _lock:
         _load_ledger()
         _add_to_ledger(rec)

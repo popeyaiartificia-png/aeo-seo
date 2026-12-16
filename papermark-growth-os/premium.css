@@ -172,3 +172,45 @@ html[data-theme="dark"] #view .hd h1{background:linear-gradient(92deg,var(--ink)
   box-shadow:0 0 0 3px rgba(99,102,241,.14),var(--pm-card-sh)}
 /* tables: wrap at word breaks, never letter by letter; wide tables scroll inside their frame */
 #view .tbl td,#view .tbl th,#view .card table td{overflow-wrap:break-word;word-break:normal}
+
+/* ---------------------------------------------------------------- declutter: folded sections, "More" menus, smooth motion */
+/* folded section: one-line summary (title + faint hint + chevron), content on demand */
+.dr-more>summary{display:flex;align-items:center;gap:10px;cursor:pointer;list-style:none;font-size:13.5px}
+.dr-more>summary::-webkit-details-marker{display:none}
+.dr-more>summary .faint{font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.dr-more>summary::after{content:"";margin-left:auto;flex:none;width:7px;height:7px;border:solid var(--ink3,#888);border-width:0 1.5px 1.5px 0;transform:rotate(45deg) translateY(-2px);transition:transform .2s ease}
+.dr-more[open]>summary::after{transform:rotate(225deg) translateY(-2px)}
+details.dr-more:not(.card){border-top:1px solid var(--line);padding-top:10px}
+/* toolbar: filters left, actions right, one line where it fits */
+.tb-bar{flex-wrap:wrap;gap:8px;align-items:center}
+.tb-bar select{width:auto;max-width:220px}
+.tb-bar-end{display:flex;gap:6px;margin-left:auto;align-items:center}
+/* "More ▾" / "⋯" menus */
+.more-menu{position:relative}
+.more-menu>summary{list-style:none}
+.more-menu>summary::-webkit-details-marker{display:none}
+.more-menu-panel{position:absolute;right:0;top:calc(100% + 6px);z-index:30;min-width:200px;display:flex;flex-direction:column;padding:5px;background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 32px rgba(15,18,30,.16);animation:mm-in .14s ease-out}
+.more-menu-panel>button{all:unset;box-sizing:border-box;padding:8px 10px;border-radius:8px;font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap}
+.more-menu-panel>button:hover,.more-menu-panel>button:focus-visible{background:var(--soft)}
+.more-menu-panel>button[disabled]{opacity:.45;cursor:default}
+.more-menu-panel>button.danger{color:var(--bad,#d92d20)}
+.more-menu:has(.more-menu-panel:empty){display:none}
+.bs-tbl:has(.more-menu[open]){overflow:visible}
+.bs-more .more-menu>summary{font-size:16px;line-height:1;padding:4px 9px}
+/* extra type chips folded behind "+N more" */
+.chip-more{display:contents}
+.chip-more>summary{list-style:none;cursor:pointer}
+.chip-more>summary::-webkit-details-marker{display:none}
+.chip-more[open]>summary{order:1}
+.chip-more .cm-less,.chip-more[open] .cm-more{display:none}
+.chip-more[open] .cm-less{display:inline}
+/* smooth: sections open with a height ease (Chrome/Edge; elsewhere they open instantly), controls ease on hover */
+:root{interpolate-size:allow-keywords}
+details::details-content{transition:height .22s ease,content-visibility .22s allow-discrete}
+details:not([open])::details-content{height:0;overflow:clip}
+.chip-more[open]::details-content{display:contents;transition:none}
+.chip-more:not([open])::details-content{display:none}
+.btn,.tab,.pill,.kcard,.card{transition:background-color .15s ease,border-color .15s ease,box-shadow .2s ease,color .15s ease,transform .15s ease}
+.kcard:hover{transform:translateY(-1px)}
+@keyframes mm-in{from{opacity:0;transform:translateY(-4px)}}
+@media (prefers-reduced-motion:reduce){.more-menu-panel{animation:none}details::details-content,.btn,.tab,.pill,.kcard,.card,.dr-more>summary::after{transition:none}.kcard:hover{transform:none}}

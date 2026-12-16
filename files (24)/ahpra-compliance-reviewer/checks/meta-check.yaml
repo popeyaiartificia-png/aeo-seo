@@ -1,0 +1,5 @@
+page_type: metadata
+checks:
+  - title_claims
+  - description_claims
+  - promotional_language

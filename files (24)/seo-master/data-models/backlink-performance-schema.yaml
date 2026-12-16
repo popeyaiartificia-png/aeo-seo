@@ -1,0 +1,183 @@
+# Backlink Performance Schema
+# Canonical shape for backlink-level data used across the OSDM SEO stack.
+# Consumed by: authority-building-intelligence, forensics-recovery (backlink-loss-investigation),
+#              seo-competitive-intelligence (link gap analysis), reporting-intelligence.
+
+# Two schemas: (A) per-backlink record, (B) client-level backlink summary
+
+# ─────────────────────────────────────────────────────────────
+# A: Per-backlink record
+# ─────────────────────────────────────────────────────────────
+
+backlink:
+  # Identity
+  id: string                             # hash of source_url + target_url + first_seen
+  target_client_slug: string
+  target_url: string                     # URL on client's site being linked to
+  source_url: string                     # URL of external page linking in
+  source_domain: string                  # apex domain of source
+
+  # Link characteristics
+  anchor_text: string
+  anchor_type: enum                      # exact_match | partial_match | branded | naked_url | generic | image | empty
+  rel_attributes: list                   # dofollow | nofollow | sponsored | ugc | noopener | noreferrer
+  link_type: enum                        # text | image | button | redirect
+  link_position: enum                    # header | body | sidebar | footer | in_content | navigation | comment
+
+  # Source page context
+  source_page_title: string
+  source_page_language: string
+  source_page_last_crawled: date
+  source_page_status_code: integer       # 200 = live, 4xx/5xx = broken
+  source_page_indexed: boolean
+
+  # Source domain authority
+  source_domain_rating: number           # Ahrefs DR of source domain
+  source_domain_referring_domains: integer
+  source_domain_organic_traffic: integer
+  source_domain_country: string
+  source_domain_language: string
+  source_domain_first_seen: date         # when this domain was first crawled by Ahrefs
+
+  # Client-facing evaluation
+  link_value_score: number               # 0-10 OSDM-internal score
+  link_value_factors: list               # relevance | authority | traffic | placement | anchor | context
+  is_editorial: boolean                  # earned vs placed
+  is_reciprocal: boolean                 # client also links back
+  is_pbn_suspicion: boolean              # flag if source shows PBN signals
+  is_toxic: boolean                      # flag if source is spam / low-quality / penalty risk
+
+  # Timeline
+  first_seen: date                       # when Ahrefs first saw this link
+  last_seen: date                        # when Ahrefs last confirmed the link
+  status: enum                           # live | lost | broken_link | broken_source | redirected | disavowed
+  status_last_checked: date
+  lost_at: date                          # when link was lost (nullable if live)
+  recovery_attempted: boolean            # if outreach attempted after loss
+
+  # Cross-references
+  approved_anchor_plan_match: boolean    # matches client's approved anchor plan
+  campaign_id: string                    # if part of a link-building campaign
+  outreach_id: string                    # if acquired via outreach
+
+  # Data source
+  captured_from: enum                    # ahrefs | gsc_links | manual | competitor_analysis
+  captured_at: datetime
+  data_confidence: enum                  # high | medium | low
+
+# ─────────────────────────────────────────────────────────────
+# B: Client-level backlink summary
+# ─────────────────────────────────────────────────────────────
+
+backlink_summary:
+  # Identity
+  client_slug: string
+  captured_at: datetime
+
+  # Aggregate counts
+  total_backlinks: integer
+  total_referring_domains: integer
+  total_referring_ips: integer
+  total_referring_subnets: integer
+
+  # Delta over time
+  referring_domains_change_30d: integer  # positive = gained, negative = lost
+  referring_domains_change_90d: integer
+  backlinks_lost_last_30d: integer
+  backlinks_gained_last_30d: integer
+
+  # Quality distribution
+  dofollow_backlinks_count: integer
+  nofollow_backlinks_count: integer
+  editorial_backlinks_count: integer
+  toxic_backlinks_count: integer
+  pbn_suspicion_backlinks_count: integer
+
+  # Authority distribution
+  referring_domains_by_dr:
+    dr_0_10: integer
+    dr_11_20: integer
+    dr_21_30: integer
+    dr_31_50: integer
+    dr_51_70: integer
+    dr_71_100: integer
+
+  # Anchor text profile
+  anchor_distribution:
+    exact_match_pct: number
+    partial_match_pct: number
+    branded_pct: number
+    naked_url_pct: number
+    generic_pct: number
+    image_pct: number
+    empty_pct: number
+  anchor_distribution_flag: enum         # healthy | over_optimised | under_optimised | branded_heavy
+
+  # Country distribution (matters for AU clients)
+  au_referring_domains_pct: number       # % of RDs from AU-based domains
+  target_country_alignment_score: number # 0-10
+
+  # Top pages
+  top_linked_pages: list                 # URLs receiving most backlinks
+    - url: string
+      referring_domains: integer
+      backlinks: integer
+
+  # Health flags
+  velocity_flag: enum                    # normal | suspicious_spike | suspicious_drop | flat_growth
+  disavow_needed_count: integer
+  approved_anchor_plan_violations: list
+
+  # Meta
+  captured_by: string
+  data_reconciled: boolean
+  known_data_issues: list
+
+# Example (abbreviated): Warner Lakes Dental backlink summary
+example_summary:
+  client_slug: warner-lakes-dental
+  captured_at: 2026-09-16T09:00:00+10:00
+  total_backlinks: 148
+  total_referring_domains: 62
+  total_referring_ips: 58
+  total_referring_subnets: 51
+  referring_domains_change_30d: 3
+  referring_domains_change_90d: 8
+  backlinks_lost_last_30d: 2
+  backlinks_gained_last_30d: 5
+  dofollow_backlinks_count: 118
+  nofollow_backlinks_count: 30
+  editorial_backlinks_count: 41
+  toxic_backlinks_count: 2
+  pbn_suspicion_backlinks_count: 0
+  referring_domains_by_dr:
+    dr_0_10: 12
+    dr_11_20: 18
+    dr_21_30: 15
+    dr_31_50: 11
+    dr_51_70: 5
+    dr_71_100: 1
+  anchor_distribution:
+    exact_match_pct: 8.1
+    partial_match_pct: 22.3
+    branded_pct: 45.9
+    naked_url_pct: 12.2
+    generic_pct: 9.5
+    image_pct: 2.0
+    empty_pct: 0.0
+  anchor_distribution_flag: healthy
+  au_referring_domains_pct: 82.3
+  target_country_alignment_score: 8.5
+  top_linked_pages:
+    - url: https://warnerlakesdental.com.au/
+      referring_domains: 34
+      backlinks: 78
+    - url: https://warnerlakesdental.com.au/all-on-4-dental-implants-warner/
+      referring_domains: 4
+      backlinks: 7
+  velocity_flag: normal
+  disavow_needed_count: 2
+  approved_anchor_plan_violations: []
+  captured_by: authority-building-intelligence.backlink-monitor
+  data_reconciled: true
+  known_data_issues: []

@@ -45,7 +45,7 @@
     if(v === true) return '<span class="pill ok">Yes</span>';
     if(v === false) return '<span class="pill bad">No</span>';
     if(v === null || v === undefined || v === '') return '<span class="faint">—</span>';
-    if(typeof v === 'string' && v.startsWith('data:image/')) return `<img src="${v}" alt="Generated preview" style="max-width:220px;border-radius:10px;border:1px solid var(--line);background:#fff;padding:6px">`;
+    if(typeof v === 'string' && v.startsWith('data:image/')) return `<img src="${esc(v)}" alt="Generated preview" style="max-width:220px;border-radius:10px;border:1px solid var(--line);background:#fff;padding:6px">`;
     if(typeof v === 'string' && /^https?:\/\//i.test(v)) return `<a href="${esc(v)}" target="_blank" rel="noopener noreferrer" class="mono" style="font-size:11.5px">${esc(v)}</a>`;
     if(typeof v === 'string' && (v.includes('\n') || v.length > 140)) return `<pre style="margin:0;white-space:pre-wrap;word-break:break-word;font-family:var(--f-mono);font-size:11.5px;background:var(--soft);padding:10px;border-radius:8px;max-height:280px;overflow:auto">${esc(v)}</pre>`;
     if(Array.isArray(v)){
@@ -191,14 +191,14 @@
       </div>
       <div class="row" style="gap:8px"><input type="file" id="fimg_file" accept="image/*">${busyBtn('sveFileImg', 'Optimize image')}</div>
       ${imgRes ? `<div class="grid g3"><div class="card kpi"><span class="l">Original</span><span class="v">${imgRes.summary.original_kb} KB</span><span class="faint">${esc(imgRes.original)}</span></div><div class="card kpi"><span class="l">Optimized</span><span class="v">${imgRes.summary.optimized_kb} KB</span><span class="faint">${esc(imgRes.output)}</span></div><div class="card kpi"><span class="l">Saved</span><span class="v" style="color:var(--ok)">${imgRes.summary.saved_percent}%</span></div></div>
-        <div class="row" style="gap:10px;align-items:center"><a class="btn pri sm" href="${imgRes.download}" download="${esc(imgRes.download_name)}">⬇ Download ${esc(imgRes.download_name)}</a><span class="faint" style="font-size:12px">${esc(imgRes.note)}</span></div>
-        <img src="${imgRes.download}" alt="Optimized preview" style="max-width:340px;border-radius:10px;border:1px solid var(--line)">` : ''}
+        <div class="row" style="gap:10px;align-items:center"><a class="btn pri sm" href="${safeUrl(imgRes.download)}" download="${esc(imgRes.download_name)}">⬇ Download ${esc(imgRes.download_name)}</a><span class="faint" style="font-size:12px">${esc(imgRes.note)}</span></div>
+        <img src="${safeUrl(imgRes.download)}" alt="Optimized preview" style="max-width:340px;border-radius:10px;border:1px solid var(--line)">` : ''}
     </div>` : ''}
     ${tab === 'tbl' ? `<div class="card col" style="gap:10px">
       <b>Convert CSV ↔ JSON</b>
       <div class="fields"><label class="f">Direction<select id="ftbl_dir">${opt('csv_to_json', 'CSV → JSON')}${opt('json_to_csv', 'JSON → CSV')}</select></label></div>
       <div class="row" style="gap:8px"><input type="file" id="ftbl_file" accept=".csv,.json,.txt">${busyBtn('sveFileTbl', 'Convert file')}</div>
-      ${tblRes ? `<div class="row" style="gap:8px"><a class="btn pri sm" href="${tblRes.download}" download="${esc(tblRes.download_name)}">⬇ Download ${esc(tblRes.download_name)}</a><span class="faint" style="font-size:12px">${tblRes.summary.rows} rows</span></div>${fmtCell(tblRes.preview)}` : ''}
+      ${tblRes ? `<div class="row" style="gap:8px"><a class="btn pri sm" href="${safeUrl(tblRes.download)}" download="${esc(tblRes.download_name)}">⬇ Download ${esc(tblRes.download_name)}</a><span class="faint" style="font-size:12px">${tblRes.summary.rows} rows</span></div>${fmtCell(tblRes.preview)}` : ''}
     </div>` : ''}
     ${tab === 'ocr' ? `<div class="card col" style="gap:10px">
       <b>Extract text from an image (Tesseract OCR)</b>
@@ -541,7 +541,7 @@
           ${busyBtn('sveMfaStart', mfa.enabled ? 'Rotate TOTP secret' : 'Enable TOTP MFA')}
           <span class="pill ${mfa.vapid_configured ? 'ok' : ''}">${mfa.vapid_configured ? 'Browser Push Ready' : 'Push: awaiting VAPID'}</span>
         </div>
-        ${mfaSetup ? `<div class="row" style="gap:10px;align-items:center"><img src="${mfaSetup.qr_svg}" alt="TOTP QR" style="width:120px;height:120px;border-radius:8px;border:1px solid var(--line)"><div class="col" style="gap:6px"><span class="mono" style="font-size:11.5px">Secret: ${esc(mfaSetup.secret)}</span><div class="row" style="gap:6px"><input type="text" id="mfa_code" placeholder="6-digit code" style="width:120px">${busyBtn('sveMfaVerify', 'Verify code')}</div></div></div>` : ''}
+        ${mfaSetup ? `<div class="row" style="gap:10px;align-items:center"><img src="${safeUrl(mfaSetup.qr_svg)}" alt="TOTP QR" style="width:120px;height:120px;border-radius:8px;border:1px solid var(--line)"><div class="col" style="gap:6px"><span class="mono" style="font-size:11.5px">Secret: ${esc(mfaSetup.secret)}</span><div class="row" style="gap:6px"><input type="text" id="mfa_code" placeholder="6-digit code" style="width:120px">${busyBtn('sveMfaVerify', 'Verify code')}</div></div></div>` : ''}
         <div class="row" style="gap:8px;align-items:center;margin-top:4px">
           <label class="row" style="gap:6px">Language & layout <select data-ch="sveLang">${[['en', 'English (LTR)'], ['es', 'Español (LTR)'], ['fr', 'Français (LTR)'], ['ar', 'العربية (RTL)']].map(([c, l]) => opt(c, l, lang)).join('')}</select></label>
           ${busyBtn('sveExportJson', '⬇ Export Workspace JSON', '')}
@@ -559,7 +559,7 @@
   // VIEWS (and the module frames) captured the original view functions before this file loaded; remember them so the
   // enhanced versions below can be routed in afterwards.
   const ENH = ['vAiVis', 'vMaster', 'vReports', 'vApiKeys', 'vBacklinks', 'vKwi', 'vGmb'];
-  const viewFn = n => { try{ return eval(n); }catch(_){ return null; } };
+  const viewFn = n => typeof window[n] === 'function' ? window[n] : null;  // top-level function declarations; no eval under the CSP
   const ENH_ORIG = Object.fromEntries(ENH.map(n => [n, viewFn(n)]));
 
   // B) Master Report & Reports: Shareable Expiring/Password Links + White-Label Domain Verify + GSC Content Decay

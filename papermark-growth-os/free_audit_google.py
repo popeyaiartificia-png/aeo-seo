@@ -230,11 +230,15 @@ def callback(req: Request, state: str = "", code: str = "", error: str = ""):
         g.log.warning("free audit Google token exchange failed: HTTP %s", t.status_code)
         return RedirectResponse(f"{back}#google=error")
     tok = t.json()
+    if not tok.get("access_token"):
+        return RedirectResponse(f"{back}#google=error")
     with _client(tok["access_token"]) as c:
         u = c.get("https://openidconnect.googleapis.com/v1/userinfo")
+    info = u.json() if u.status_code == 200 else {}
     with _lock:
         old = _sessions.get(bid)
-        _sessions[bid] = {"token": tok["access_token"], "email": u.json().get("email", "") if u.status_code == 200 else "",
+        # only an address Google has verified: paid access and report emails go by it
+        _sessions[bid] = {"token": tok["access_token"], "email": info.get("email", "") if info.get("email_verified") is True else "",
                           "exp": time.time() + int(tok.get("expires_in", 3600)) - 60}
     if old:
         _revoke(old["token"])

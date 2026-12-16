@@ -1,0 +1,672 @@
+# OSDM SEO Trigger Map — v4.5
+# Maps user-intent patterns to skill activation sequences.
+# Consumed by seo-master orchestrator to decide which skills fire, in what order.
+
+schema_version: "4.5"
+last_updated: "2026-09-17"
+
+# Every trigger pattern points to:
+#   - primary_skill: the first specialist that owns this task
+#   - flow: the ordered sequence of skills that follow
+#   - flow_mode: sequential (each waits for prior) | parallel (all fire together) | conditional (depends on prior output)
+
+triggers:
+
+  # ─────────────────────────────────────────────────────────────────
+  # AUDIT INTENTS
+  # ─────────────────────────────────────────────────────────────────
+
+  full_seo_audit:
+    patterns:
+      - "full SEO audit"
+      - "audit my site"
+      - "site audit"
+      - "SEO health check"
+      - "complete audit"
+      - "why isn't my site ranking"
+    primary_skill: seo-master
+    flow:
+      - seo-client-classifier
+      - technical-seo-auditor
+      - keyword-research-intelligence
+      - seo-competitive-intelligence
+      - content-optimizer
+      - internal-linking-intelligence
+      - schema-intelligence
+      - local-seo-intelligence
+      - seo-ai-search-intelligence
+      - content-gap-warfare-intelligence
+      - ahpra-compliance-reviewer  # conditional on dental/healthcare
+      - seo-reporting-intelligence
+    flow_mode: sequential
+    output: outputs/master-run-final-output.md
+
+  technical_only_audit:
+    patterns:
+      - "technical SEO audit"
+      - "check crawl issues"
+      - "core web vitals"
+      - "indexation issues"
+    primary_skill: technical-seo-auditor
+    flow:
+      - seo-client-classifier
+      - technical-seo-auditor
+      - schema-intelligence
+    flow_mode: sequential
+
+  # ─────────────────────────────────────────────────────────────────
+  # COMPETITIVE INTENTS
+  # ─────────────────────────────────────────────────────────────────
+
+  outrank_competitor:
+    patterns:
+      - "outrank competitor"
+      - "beat competitor"
+      - "compete with"
+      - "why is competitor ranking"
+      - "overtake competitor"
+    primary_skill: seo-competitive-intelligence
+    flow:
+      - seo-client-classifier
+      - seo-competitive-intelligence
+      - serp-domination-intelligence
+      - content-gap-warfare-intelligence
+      - topical-authority-intelligence
+      - authority-building-intelligence
+      - content-optimizer
+      - seo-implementation-manager
+      - seo-reporting-intelligence
+    flow_mode: sequential
+
+  serp_analysis:
+    patterns:
+      - "SERP analysis"
+      - "SERP features"
+      - "PAA opportunities"
+      - "AI Overview eligibility"
+    primary_skill: serp-domination-intelligence
+    flow:
+      - seo-client-classifier
+      - keyword-research-intelligence
+      - serp-domination-intelligence
+      - seo-ai-search-intelligence
+    flow_mode: sequential
+
+  # ─────────────────────────────────────────────────────────────────
+  # CONTENT INTENTS
+  # ─────────────────────────────────────────────────────────────────
+
+  content_rewrite:
+    patterns:
+      - "rewrite this page"
+      - "optimise this content"
+      - "improve this page"
+      - "audit this content"
+    primary_skill: content-optimizer
+    flow:
+      - seo-client-classifier
+      - keyword-research-intelligence
+      - technical-seo-auditor
+      - content-gap-warfare-intelligence
+      - content-optimizer
+      - internal-linking-intelligence
+      - ahpra-compliance-reviewer  # conditional
+    flow_mode: sequential
+    output: outputs/implementation-ready-content-file.md
+
+  new_page_build:
+    patterns:
+      - "write new page"
+      - "create service page"
+      - "new landing page"
+      - "build page from scratch"
+    primary_skill: content-optimizer
+    flow:
+      - seo-client-classifier
+      - keyword-research-intelligence
+      - seo-competitive-intelligence
+      - content-gap-warfare-intelligence
+      - content-optimizer
+      - internal-linking-intelligence
+      - schema-intelligence
+      - ahpra-compliance-reviewer  # conditional
+    flow_mode: sequential
+
+  suburb_batch_build:
+    patterns:
+      - "suburb pages"
+      - "location pages"
+      - "programmatic pages"
+      - "N suburbs"
+      - "service area pages"
+    primary_skill: programmatic-seo-intelligence
+    flow:
+      - seo-client-classifier
+      - keyword-research-intelligence
+      - programmatic-seo-intelligence
+      - content-optimizer
+      - internal-linking-intelligence
+      - schema-intelligence
+    flow_mode: sequential
+    critical_gate: first_fold_uniqueness_40_percent
+
+  # ─────────────────────────────────────────────────────────────────
+  # LOCAL INTENTS
+  # ─────────────────────────────────────────────────────────────────
+
+  local_seo:
+    patterns:
+      - "local SEO"
+      - "GBP optimisation"
+      - "Google Business Profile"
+      - "map pack"
+      - "local rankings"
+    primary_skill: local-seo-intelligence
+    flow:
+      - seo-client-classifier
+      - local-seo-intelligence
+      - schema-intelligence
+      - content-optimizer
+    flow_mode: sequential
+
+  # ─────────────────────────────────────────────────────────────────
+  # RECOVERY INTENTS
+  # ─────────────────────────────────────────────────────────────────
+
+  traffic_drop:
+    patterns:
+      - "traffic drop"
+      - "rankings dropped"
+      - "keyword dropped"
+      - "ranking decrease"
+      - "lost traffic"
+      - "lost positions"
+      - "lost rankings"
+      - "recover rankings"
+      - "improve rankings"
+      - "algorithm hit"
+      - "why traffic fell"
+    primary_skill: seo-forensics-recovery-intelligence
+    flow:
+      - seo-client-classifier
+      - technical-seo-auditor
+      - seo-forensics-recovery-intelligence
+      - keyword-research-intelligence
+      - content-optimizer
+      - internal-linking-intelligence
+    flow_mode: sequential
+
+  keyword_rank_push_to_top3:
+    patterns:
+      - "move keyword to top 3"
+      - "push to top 3"
+      - "push rankings"
+      - "get to top 3"
+      - "improve ranking position"
+      - "outrank competitors"
+      - "keyword stuck on page 2"
+      - "keyword stuck position 4"
+      - "move from position"
+    primary_skill: serp-domination-intelligence
+    flow:
+      - seo-client-classifier
+      - keyword-research-intelligence
+      - seo-competitive-intelligence
+      - serp-domination-intelligence
+      - content-optimizer
+      - internal-linking-intelligence
+      - schema-intelligence
+      - authority-building-intelligence
+      - seo-implementation-manager
+      - seo-reporting-intelligence
+    flow_mode: sequential
+    purpose: "Offensive push for keywords already ranking on page 1-2 but not top 3 — different from traffic_drop which handles drops"
+
+  content_refresh_for_recovery:
+    patterns:
+      - "refresh this page"
+      - "update this page"
+      - "revive this page"
+      - "page lost rankings"
+      - "content refresh"
+      - "refresh old content"
+    primary_skill: seo-content-production-intelligence
+    flow:
+      - seo-client-classifier
+      - keyword-research-intelligence
+      - seo-forensics-recovery-intelligence
+      - content-gap-warfare-intelligence
+      - seo-content-production-intelligence
+      - content-optimizer
+      - internal-linking-intelligence
+      - seo-implementation-manager
+    flow_mode: sequential
+    purpose: "Refresh workflow for existing pages losing rankings — distinct from new page authoring"
+
+  # ─────────────────────────────────────────────────────────────────
+  # AI SEARCH INTENTS
+  # ─────────────────────────────────────────────────────────────────
+
+  ai_search_visibility:
+    patterns:
+      - "AI Overview"
+      - "ChatGPT search"
+      - "Perplexity citation"
+      - "AI Search visibility"
+      - "GEO optimisation"
+      - "AEO"
+    primary_skill: seo-ai-search-intelligence
+    flow:
+      - seo-client-classifier
+      - schema-intelligence
+      - seo-ai-search-intelligence
+      - content-optimizer
+      - authority-building-intelligence
+    flow_mode: sequential
+
+  # ─────────────────────────────────────────────────────────────────
+  # REPORTING INTENTS
+  # ─────────────────────────────────────────────────────────────────
+
+  monthly_report:
+    patterns:
+      - "monthly report"
+      - "KPI report"
+      - "SEO dashboard"
+      - "performance report"
+    primary_skill: seo-reporting-intelligence
+    flow:
+      - seo-client-classifier
+      - seo-reporting-intelligence
+    flow_mode: sequential
+
+# ─────────────────────────────────────────────────────────────────
+# COMPLIANCE ACTIVATION RULES
+# ─────────────────────────────────────────────────────────────────
+
+compliance_activation:
+  ahpra-compliance-reviewer:
+    condition: "industry IN [dental, healthcare]"
+    runs_after: [content-optimizer]
+    blocks_publish: true
+
+  apvma-compliance:
+    condition: "industry == pest_control AND content mentions chemistry/products"
+    handled_by: content-optimizer/industry-rules/pest-control.md
+    blocks_publish: true
+
+  state-licensing-compliance:
+    condition: "industry == trades"
+    handled_by: content-optimizer/industry-rules/trades.md
+    blocks_publish: true
+
+  australian-consumer-law:
+    condition: "always (all industries)"
+    handled_by: content-optimizer/industry-rules
+    blocks_publish: true
+
+# ─────────────────────────────────────────────────────────────────
+# CONFLICT RESOLUTION
+# ─────────────────────────────────────────────────────────────────
+
+conflict_resolution:
+  multiple_trigger_matches:
+    strategy: "select_highest_specificity"
+    example: |
+      User says: "outrank competitor by writing a new suburb page"
+      Matches: outrank_competitor + suburb_batch_build
+      Resolution: run outrank_competitor as primary, invoke suburb_batch_build
+      as sub-flow inside step "content_creation" of the outrank flow
+
+  skill_dependency_missing:
+    strategy: "auto_run_dependencies_first"
+    example: |
+      User says: "run schema-intelligence"
+      Dependency: technical-seo-auditor must run first
+      Resolution: auto-run technical-seo-auditor, then schema-intelligence
+
+  ambiguous_intent:
+    strategy: "ask_user_one_question"
+    fallback: full_seo_audit
+
+  # Phase 3 additions
+  shopify-ecommerce-seo-intelligence:
+    fires_on:
+      - "shopify"
+      - "collection page audit"
+      - "product page optimization"
+      - "product page optimisation"
+      - "product metafields"
+      - "shopify migration"
+      - "faceted navigation"
+      - "product schema at scale"
+      - "shopify bulk content"
+      - "product variants seo"
+      - "shopify theme seo"
+      - "shopify sitemap"
+      - "shopify robots.txt"
+      - "adult ecommerce seo"
+      - "club x"
+      - "clubx"
+
+  pest-control-seo-intelligence:
+    fires_on:
+      - "pest control seo"
+      - "pest control audit"
+      - "termite content"
+      - "suburb page pest"
+      - "pest species page"
+      - "apvma product"
+      - "seasonal pest content"
+      - "pest technician credentials"
+      - "commercial pest"
+      - "HACCP pest"
+      - "haccp pest control"
+      - "toms pest control"
+      - "tom's pest control"
+      - "orbit pest"
+      - "bugfree pest"
+      - "dawson pest"
+      - "dawsons pest"
+      - "termite cost city"
+
+  seo-content-production-intelligence:
+    fires_on:
+      - "content production workflow"
+      - "author routing"
+      - "content brief"
+      - "review cycle"
+      - "publish gate"
+      - "photo capture"
+      - "content velocity"
+      - "client copy rewrite"
+      - "author onboarding"
+      - "content production audit"
+      - "blog production workflow"
+      - "service page rebuild"
+
+  # v4.3 NEW: Post-deployment verification cluster
+  deployment-verification-cluster:
+    parent_skill: seo-implementation-manager
+    engines:
+      - deployment-verification-orchestrator-engine
+      - content-deployment-verification-engine
+      - schema-deployment-verification-engine
+      - internal-link-verification-engine
+      - meta-technical-verification-engine
+    fires_on:
+      - "verify deployment"
+      - "check if changes went live"
+      - "post-deployment check"
+      - "post deployment verification"
+      - "check implementation"
+      - "verify implementation"
+      - "check if deployed properly"
+      - "did the changes go live"
+      - "verify page went live"
+      - "check content deployment"
+      - "verify schema deployment"
+      - "verify internal links deployed"
+      - "verify meta deployment"
+      - "check title tag deployed"
+      - "verify canonical"
+      - "check schema markup live"
+      - "did the schema deploy"
+      - "check for regression"
+      - "verify no regression"
+      - "check aggregaterating"
+      - "coolamon schema check"
+      - "brief adherence check"
+      - "did content match brief"
+
+  # v4.3 NEW: Ranking response monitor (Priority 2)
+  ranking-response-monitor:
+    parent_skill: seo-forensics-recovery-intelligence
+    engines:
+      - ranking-response-monitor-engine
+    fires_on:
+      - "check ranking response"
+      - "check rank movement"
+      - "rank monitor"
+      - "post-deploy rank check"
+      - "did rankings move"
+      - "capture baseline rank"
+      - "rank baseline"
+      - "T+7 rank check"
+      - "T+14 rank check"
+      - "T+30 rank check"
+      - "monitor rank after change"
+      - "ranking feedback loop"
+      - "did the change work"
+      - "ranking response"
+      - "growth loop check"
+
+  # ─────────────────────────────────────────────────────────────────
+  # v4.4 NEW: CONTEXT MANAGER (mandatory second step)
+  # ─────────────────────────────────────────────────────────────────
+
+  client-context-load:
+    parent_skill: client-context-manager
+    engines:
+      - context-builder-engine
+    fires_on:
+      - "load client context"
+      - "get context for"
+      - "what do we know about [client]"
+      - "show client facts"
+      - "assemble context bundle"
+      - "context for workflow"
+
+  decision-history-record:
+    parent_skill: client-context-manager
+    engines:
+      - decision-history-recorder-engine
+    fires_on:
+      - "record decision"
+      - "log decision"
+      - "record what we tried"
+      - "capture outcome"
+      - "update decision outcome"
+      - "record client rejection"
+      - "log AHPRA breach"
+      - "log APVMA breach"
+
+  context-consistency-check:
+    parent_skill: client-context-manager
+    engines:
+      - context-consistency-check-engine
+    fires_on:
+      - "check industry rule consistency"
+      - "check rule drift"
+      - "which skills have drifted rules"
+      - "consolidate industry rules"
+      - "migration status client context"
+
+  # ─────────────────────────────────────────────────────────────────
+  # v4.4 NEW: FORENSICS additions (anomaly + reconciliation)
+  # ─────────────────────────────────────────────────────────────────
+
+  anomaly-detection:
+    parent_skill: seo-forensics-recovery-intelligence
+    engines:
+      - anomaly-detection-engine
+    fires_on:
+      - "detect anomalies"
+      - "check for anomalies"
+      - "unusual traffic pattern"
+      - "unusual ranking pattern"
+      - "spike in impressions"
+      - "sudden drop in clicks"
+      - "ranking volatility"
+      - "CTR anomaly"
+      - "indexation anomaly"
+      - "seasonality break"
+
+  data-reconciliation:
+    parent_skill: seo-forensics-recovery-intelligence
+    engines:
+      - data-reconciliation-engine
+    fires_on:
+      - "reconcile data"
+      - "why is Ahrefs different from AWR"
+      - "why does GSC show different numbers"
+      - "data source discrepancy"
+      - "which tool is right"
+      - "reconcile ranking data"
+      - "GA4 vs GSC divergence"
+      - "Windsor truncation check"
+
+  # ─────────────────────────────────────────────────────────────────
+  # v4.4 NEW: GROWTH LOOP (portfolio orchestration)
+  # ─────────────────────────────────────────────────────────────────
+
+  next-action:
+    parent_skill: seo-growth-loop-engine
+    engines:
+      - next-action-engine
+    fires_on:
+      - "what's next for [client]"
+      - "next action for [client]"
+      - "highest impact this week"
+      - "what should we work on"
+      - "single best action"
+      - "weekly next action"
+      - "priority for this week"
+
+  opportunity-prioritisation:
+    parent_skill: seo-growth-loop-engine
+    engines:
+      - opportunity-prioritisation-engine
+    fires_on:
+      - "prioritise opportunities"
+      - "portfolio priorities"
+      - "rank opportunities across clients"
+      - "what should the agency work on"
+      - "portfolio schedule"
+      - "sprint prioritisation"
+      - "bi-weekly opportunity review"
+
+  growth-cycle-status:
+    parent_skill: seo-growth-loop-engine
+    engines:
+      - growth-cycle-engine
+    fires_on:
+      - "cycle status"
+      - "which cycles are open"
+      - "stalled cycles"
+      - "due cycles"
+      - "escalated cycles"
+      - "cycle review"
+
+  learning-loop:
+    parent_skill: seo-growth-loop-engine
+    engines:
+      - learning-loop-engine
+    fires_on:
+      - "extract learnings"
+      - "what did we learn"
+      - "learning loop"
+      - "propagate learnings"
+      - "learnings from last quarter"
+      - "what worked what failed"
+      - "anti-patterns"
+      - "do not repeat"
+
+  ranking-recovery-workflow:
+    parent_skill: seo-growth-loop-engine
+    workflows:
+      - ranking-recovery-workflow
+    fires_on:
+      - "recover [URL]"
+      - "recover ranking"
+      - "why did [keyword] drop"
+      - "recovery workflow"
+      - "recover from drop"
+      - "recover from algo update"
+
+  content-refresh-workflow:
+    parent_skill: seo-growth-loop-engine
+    workflows:
+      - content-refresh-workflow
+    fires_on:
+      - "refresh [URL]"
+      - "content refresh"
+      - "refresh cycle"
+      - "which pages need refresh"
+      - "content aging"
+      - "freshness check"
+
+  keyword-growth-workflow:
+    parent_skill: seo-growth-loop-engine
+    workflows:
+      - keyword-growth-workflow
+    fires_on:
+      - "grow rankings"
+      - "push [keyword] to top 3"
+      - "keyword growth"
+      - "move from page 2 to top 3"
+      - "growth push"
+      - "unstick keyword"
+
+  quarterly-growth-workflow:
+    parent_skill: seo-growth-loop-engine
+    workflows:
+      - quarterly-seo-growth-workflow
+    fires_on:
+      - "quarterly review"
+      - "quarterly seo growth"
+      - "QBR"
+      - "quarter end review"
+      - "90-day review"
+      - "new quarter goals"
+      - "portfolio quarterly review"
+
+  # ─────────────────────────────────────────────────────────────────
+  # v4.5 NEW TRIGGERS
+  # ─────────────────────────────────────────────────────────────────
+
+  keyword_cannibalisation_investigation:
+    patterns:
+      - "find cannibalisation"
+      - "which pages are competing for"
+      - "same keyword ranking multiple URLs"
+      - "cannibalisation audit"
+      - "keyword cannibalization" # US spelling
+      - "which page should rank for"
+      - "duplicate keyword targeting"
+    primary_workflow: seo-master/workflows/keyword-cannibalisation-investigation-workflow.md
+    flow:
+      - reporting-intelligence.data-collection-engine
+      - keyword-research-intelligence.cannibalisation-detection-engine
+      - content-optimizer.keyword-cannibalisation-classifier-engine
+      - seo-growth-loop-engine.opportunity-prioritisation-engine
+      - content-optimizer.cannibalisation-resolution-engine
+      - internal-linking-intelligence.cannibalisation-link-remediation-engine
+      - client-context-manager.context-consistency-check-engine
+      - client-context-manager.decision-history-recorder-engine
+      - seo-growth-loop-engine.growth-cycle-engine
+    flow_mode: sequential
+    compliance_gate_check: true
+
+  screaming_frog_ingest:
+    patterns:
+      - "process screaming frog export"
+      - "parse screaming frog"
+      - "ingest crawl data"
+      - "import sf export"
+      - "screaming frog audit"
+    primary_engine: technical-seo-auditor.screaming-frog-parser-engine
+    flow:
+      - technical-seo-auditor.screaming-frog-parser-engine
+      - seo-forensics-recovery-intelligence.data-reconciliation-engine
+      - seo-implementation-manager
+    flow_mode: sequential
+
+  mcp_capability_lookup:
+    patterns:
+      - "which MCP for"
+      - "how do I get [metric]"
+      - "which tool for [capability]"
+    primary_registry: seo-master/integrations/mcp-tool-registry.yaml
+    flow: []
+    flow_mode: lookup_only

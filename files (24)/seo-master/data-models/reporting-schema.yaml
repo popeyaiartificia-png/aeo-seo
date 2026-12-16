@@ -1,0 +1,175 @@
+# OSDM SEO — Global Reporting Schema — v4.0
+# Every reporting output must conform to this shape.
+# Consumed by seo-reporting-intelligence v4.0.
+
+schema_version: "4.0"
+type: reporting_output
+
+# ─────────────────────────────────────────────────────────────────
+# REPORT TYPES
+# ─────────────────────────────────────────────────────────────────
+
+report_types:
+
+  executive_dashboard:
+    audience: client_executive
+    frequency: monthly
+    format: one_page_summary
+    required_sections:
+      - headline_metric  # single most important KPI movement
+      - traffic_trend  # organic sessions vs prior month + prior year
+      - ranking_trend  # target keywords position movement
+      - conversion_trend  # if conversion tracking connected
+      - top_wins  # 3-5 biggest wins this month
+      - top_risks  # 2-3 issues needing client attention
+      - next_month_focus  # 1-2 sentence forward plan
+    max_words: 500
+
+  monthly_ranking_report:
+    audience: seo_manager
+    frequency: monthly
+    required_sections:
+      - keyword_position_matrix  # target keyword × week/day positions
+      - competitor_position_matrix
+      - serp_feature_capture  # PAA, AI Overview, video, image pack
+      - lost_positions  # keywords that dropped positions
+      - gained_positions  # keywords that gained positions
+      - new_ranking_pages  # pages that entered top 100 this month
+      - fallen_out_pages  # pages that dropped below top 100
+    data_sources: [gsc, ahrefs, semrush, manual_serp_checks]
+
+  traffic_impact_report:
+    audience: seo_manager
+    frequency: monthly
+    required_sections:
+      - organic_sessions_trend
+      - organic_pageviews_trend
+      - bounce_rate_trend
+      - avg_session_duration_trend
+      - traffic_by_channel
+      - top_landing_pages
+      - top_exit_pages
+      - device_breakdown
+    data_sources: [ga4, gsc]
+
+  conversion_impact_report:
+    audience: seo_manager + client_operations
+    frequency: monthly
+    required_sections:
+      - conversion_events_trend
+      - conversion_rate_trend
+      - conversions_by_source
+      - conversions_by_landing_page
+      - assisted_conversions
+      - top_converting_content
+      - revenue_impact  # if e-commerce
+    data_sources: [ga4, client_crm]
+    conditional: "requires conversion tracking connected"
+
+  ai_visibility_report:
+    audience: seo_manager + client
+    frequency: monthly
+    required_sections:
+      - ai_overview_appearances
+      - chatgpt_search_citations
+      - perplexity_citations
+      - brand_mention_frequency_in_ai
+      - competitor_ai_visibility_comparison
+      - ai_citation_gap_analysis
+    data_sources: [manual_ai_query_audits, brand_mention_monitoring]
+    reference_skill: seo-ai-search-intelligence v1.2
+
+# ─────────────────────────────────────────────────────────────────
+# COMMON REPORT METADATA (all report types)
+# ─────────────────────────────────────────────────────────────────
+
+common_metadata:
+
+  header:
+    client_name: string
+    report_period_start: iso8601
+    report_period_end: iso8601
+    report_generated_at: iso8601
+    orchestrator_version: string
+    report_type: enum
+
+  comparison_windows:
+    - period_over_period: "current vs prior period"
+    - year_over_year: "current vs same period prior year"
+    - baseline: "current vs first measured period"
+
+  data_freshness:
+    gsc_data_lag: "48 hours typical"
+    ga4_data_lag: "24-48 hours typical"
+    ahrefs_data_lag: "weekly full refresh"
+    ai_visibility_data_lag: "manually captured, timestamp per capture"
+
+# ─────────────────────────────────────────────────────────────────
+# VISUAL STANDARDS
+# ─────────────────────────────────────────────────────────────────
+
+visual_standards:
+  charts:
+    trend_line: "week-over-week for monthly reports, month-over-month for quarterly"
+    comparison_bars: "current period vs comparison window side-by-side"
+    heatmap: "keyword × week matrix for ranking reports"
+  colours:
+    positive: "#22C55E"  # green for gains
+    negative: "#EF4444"  # red for losses
+    neutral: "#94A3B8"   # grey for no change
+    brand: "client's brand colour where provided"
+  tables:
+    max_columns_on_mobile: 4
+    priority_columns_first: true
+
+# ─────────────────────────────────────────────────────────────────
+# NARRATIVE STANDARDS
+# ─────────────────────────────────────────────────────────────────
+
+narrative_standards:
+
+  headline_metric_phrasing:
+    template: "[metric] [direction] by [amount] to [current value], [context]"
+    example: "Organic sessions rose 34% to 12,400 this month, driven by All-on-4 page ranking gains"
+
+  wins_phrasing:
+    template: "[what happened] — [evidence] — [attribution to skill/action]"
+    example: |
+      "All-on-4 page moved from position 8 to position 3 for 'all on 4 brisbane' —
+      driven by full rewrite shipped 15 August incorporating captured dentist voice
+      and Service schema — attributed to content-optimizer + schema-intelligence work"
+
+  risks_phrasing:
+    template: "[what's concerning] — [why it matters] — [recommended action]"
+    example: |
+      "Core Web Vitals INP score degrading on mobile home page —
+      approaching Google's poor threshold (>500ms) —
+      recommend technical-seo-auditor sprint to fix render-blocking JavaScript"
+
+  forbidden_patterns:
+    - "generic AI-tell openers ('In today's fast-paced world...')"
+    - "vague trust signals ('trusted by many', 'renowned', 'leading')"
+    - "unattributed claims ('studies show', 'experts agree')"
+    - "fabricated statistics or attribution to un-named sources"
+
+# ─────────────────────────────────────────────────────────────────
+# VALIDATION
+# ─────────────────────────────────────────────────────────────────
+
+validation:
+
+  reject_report_if:
+    - "any narrative includes forbidden pattern"
+    - "any statistic lacks source attribution"
+    - "any recommendation lacks assigned skill"
+    - "comparison window not specified"
+    - "data_freshness not stated for stale metrics"
+
+  compliance_check_reports:
+    dental_healthcare_reports:
+      - "no fabricated patient outcomes"
+      - "no invented practitioner claims"
+      - "no unsupported clinical statements"
+    all_reports:
+      - "no fabricated numbers"
+      - "no invented client quotes"

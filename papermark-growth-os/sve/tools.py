@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import base64
 import colorsys
+import contextvars
 import difflib
 import html
 import ipaddress
@@ -736,7 +737,7 @@ def ip_hosting(domain: str, fetcher) -> dict:
 
 
 def _youtube(path: str, params: dict, fetcher) -> dict:
-    key = os.environ.get("SVE_YOUTUBE_API_KEY")
+    key = _key("SVE_YOUTUBE_API_KEY")
     if not key:
         raise ToolError("YouTube tools need the operator to configure SVE_YOUTUBE_API_KEY (YouTube Data API v3)")
     r = fetcher.get(f"https://www.googleapis.com/youtube/v3/{path}?{urlencode({**params, 'key': key})}", max_bytes=2_000_000)
@@ -766,7 +767,7 @@ def youtube_channel(channel: str, fetcher) -> dict:
         c = unquote(match_url[1].rstrip("/"))
     if m := re.fullmatch(r"(?:channel/)?(UC[A-Za-z0-9_-]{22})(?:/[^/]+)?", c):
         params = {"id": m[1]}
-        if not os.environ.get("SVE_YOUTUBE_API_KEY"):
+        if not _key("SVE_YOUTUBE_API_KEY"):
             return {"channel_id": m[1], "source": "Supplied channel ID",
                     "note": "A YouTube Data API key is needed to verify the channel and retrieve its statistics."}
     elif m := re.fullmatch(r"@([\w.\-·]{1,30})(?:/[^/]+)?", c):
@@ -803,7 +804,7 @@ def safe_browsing(url: str, fetcher) -> dict:
     """Google Safe Browsing Lookup API v4 (operator key). Non-commercial-use terms apply to the Lookup API."""
     import os
 
-    key = os.environ.get("SVE_SAFE_BROWSING_API_KEY")
+    key = _key("SVE_SAFE_BROWSING_API_KEY")
     if not key:
         raise ToolError("Safe-browsing checks need the operator to configure SVE_SAFE_BROWSING_API_KEY")
     import httpx
@@ -935,7 +936,15 @@ TOOLS = {
 TOOL_FIELD_MAX = 200_000
 
 
-def run_tool(name: str, values: dict, fetcher=None) -> dict:
+# the calling workspace's own keys for this call; os.environ is the operator's fallback and is never written per tenant
+_tool_keys: contextvars.ContextVar[dict] = contextvars.ContextVar("tool_keys", default={})
+
+
+def _key(name: str) -> str | None:
+    return _tool_keys.get().get(name) or os.environ.get(name)
+
+
+def run_tool(name: str, values: dict, fetcher=None, keys: dict | None = None) -> dict:
     spec = TOOLS.get(name)
     if not spec:
         raise ToolError("Unknown tool")
@@ -956,9 +965,12 @@ def run_tool(name: str, values: dict, fetcher=None) -> dict:
     required = [p.name for p in inspect.signature(spec["fn"]).parameters.values() if p.default is inspect.Parameter.empty and p.name != "fetcher"]
     if missing := [f["label"] for f in spec["fields"] if f["name"] in required and not kwargs.get(f["name"], "").strip()]:
         raise ToolError(f"Required: {', '.join(missing)}")
+    token = _tool_keys.set(keys or {})
     try:
         return spec["fn"](**kwargs)
     except ToolError:
         raise
     except (ValueError, KeyError, TypeError, json.JSONDecodeError) as e:
         raise ToolError(f"Could not process the input ({type(e).__name__})") from e
+    finally:
+        _tool_keys.reset(token)

@@ -1,0 +1,6 @@
+page_type: blog
+checks:
+  - health_claims
+  - author_information
+  - references
+  - internal_links

@@ -618,11 +618,7 @@ footer.site .wrap{display:flex;justify-content:space-between;gap:12px;flex-wrap:
   .landing .sec-h h2{font-size:24px;font-weight:600}
   .landing .sec-h .sub{margin-top:6px;max-width:680px}
   .checks{gap:12px;border-top:0}
-  .checks article{--c:var(--blue);--cs:var(--blue-s);--cd:var(--blue-d);background:var(--card);border:1px solid var(--rule)!important;border-radius:var(--rc);padding:20px!important}
-  .checks article:nth-child(2){--cs:var(--pink-s);--cd:var(--pink-d)}
-  .checks article:nth-child(3){--cs:var(--amber-s);--cd:var(--amber-d)}
-  .checks article:nth-child(4){--cs:var(--violet-s);--cd:var(--violet-d)}
-  .checks article:nth-child(5){--cs:var(--green-s);--cd:var(--green-d)}
+  .checks article{background:var(--card);border:1px solid var(--rule)!important;border-radius:var(--rc);padding:20px!important}
   .checks .tag{display:inline-block;font-family:var(--fb);letter-spacing:0;text-transform:none;font-size:12px;font-weight:600;color:var(--cd);background:var(--cs);border-radius:999px;padding:3px 10px;margin-bottom:12px}
   .checks h3{font-size:16px;font-weight:600}
   .checks p{font-size:14px;color:var(--ink2)}
@@ -751,6 +747,73 @@ footer.site .wrap{display:flex;justify-content:space-between;gap:12px;flex-wrap:
   .cta .btn{background:#fff;color:var(--ink);border-color:#fff}
   .cta .btn:hover{background:var(--wash)}
 }
+/* ===== Visuals and colour: area icon chips, colour stripes, example report, severity chart ===== */
+:root{--crit:#9C1C6B}  /* validated against high #E5484D: distinct for normal and colour-blind vision */
+[data-sev=critical]{--c:var(--crit)}[data-sev=high]{--c:var(--bad)}[data-sev=medium]{--c:var(--amber)}[data-sev=low]{--c:var(--blue)}[data-sev=info]{--c:#C3C8D0}
+@media screen{
+  [data-area=found]{--c:var(--blue);--cs:var(--blue-s);--cd:var(--blue-d)}
+  [data-area=click]{--c:var(--pink);--cs:var(--pink-s);--cd:var(--pink-d)}
+  [data-area=trust]{--c:var(--amber);--cs:var(--amber-s);--cd:var(--amber-d)}
+  [data-area=ai]{--c:var(--violet);--cs:var(--violet-s);--cd:var(--violet-d)}
+  [data-area=results]{--c:var(--green);--cs:var(--green-s);--cd:var(--green-d)}
+  .ico{display:inline-grid;place-items:center;flex:none;width:40px;height:40px;border-radius:12px;background:var(--c,var(--accent));color:#fff}
+  .ico svg{width:20px;height:20px}
+  .ico.sm{width:32px;height:32px;border-radius:10px}.ico.sm svg{width:17px;height:17px}
+  .ico.xs{width:24px;height:24px;border-radius:7px}.ico.xs svg{width:13px;height:13px}
+  .ico.g{background:var(--card);border:1px solid var(--rule)}
+
+  /* colour stripes on the main cards */
+  #stStart,.specimen-wrap,.qcard,.progress{position:relative;overflow:hidden}
+  #stStart::before,.specimen-wrap::before,.qcard::before,.progress::before,.dlg-h::before{content:"";position:absolute;inset:0 0 auto;height:5px;background:var(--grad)}
+  .dlg-h{position:relative}
+  #report::before{content:"";display:block;height:4px;background:var(--grad)}
+
+  /* example report on the start screen */
+  .mini{margin-top:24px;border:1px solid var(--rule);border-radius:var(--ri);overflow:hidden;background:var(--card)}
+  .mini-h{display:flex;justify-content:space-between;align-items:center;padding:10px 16px;background:var(--paper);border-bottom:1px solid var(--rule);font-size:13px;font-weight:600}
+  .mini-h small{font-weight:500;color:var(--ink2);font-size:12.5px}
+  .mini-b{display:grid;grid-template-columns:128px minmax(0,1fr);gap:22px;align-items:center;padding:18px 18px 14px}
+  .mini-score{position:relative;text-align:center}
+  .mini-score svg{display:block;width:128px;height:75px}
+  .mini-score .t,.mini-score .a{fill:none;stroke-width:12;stroke-linecap:round}
+  .mini-score .t{stroke:#E9EBEF}.mini-score .a{stroke:var(--amber)}
+  .mini-score b{position:absolute;left:0;right:0;top:34px;font-size:28px;font-weight:600;line-height:1}
+  .mini-score span{display:block;font-size:12.5px;color:var(--ink2);margin-top:4px}
+  .mini-bars{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+  .mini-bars li{display:grid;grid-template-columns:118px minmax(0,1fr) 26px;gap:10px;align-items:center;font-size:13px;color:var(--ink2)}
+  .mini-bars i{display:block;height:8px;border-radius:999px;background:var(--wash);overflow:hidden}
+  .mini-bars i::before{content:"";display:block;height:100%;width:var(--v);background:var(--c);border-radius:999px}
+  .mini-bars b{font-size:13px;font-weight:600;color:var(--ink);text-align:right}
+  .mini-sev{padding:0 18px 16px}
+  .mini-sev p{display:flex;flex-wrap:wrap;gap:4px 14px;margin:8px 0 0;font-size:12.5px;color:var(--ink2)}
+  .mini-sev p span::before,.sev span::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--c);margin-right:6px;vertical-align:1px}
+
+  /* severity chart: segments with a 2px gap, rounded ends, a native tooltip on each */
+  .sevbar{display:flex;gap:2px;height:10px;border-radius:999px;overflow:hidden;background:var(--wash)}
+  .sevbar i{display:block;height:100%;min-width:6px;background:var(--c)}
+  .sevbar.big{height:14px;margin:0 0 12px}
+
+  /* the five questions: icon chip and a wash of the area colour */
+  .checks article{background:linear-gradient(180deg,var(--cs),var(--card) 58%)}
+  .checks article .ico{margin:0 10px 12px 0;vertical-align:middle}
+  .steps li:nth-child(1)::before{background:var(--blue)}.steps li:nth-child(2)::before{background:var(--violet)}.steps li:nth-child(3)::before{background:var(--pink)}
+  .tools li{display:inline-flex;align-items:center;gap:8px;padding:5px 12px 5px 6px}
+
+  /* connect-your-data rows: icon on the left, the row's content beside it */
+  .src-row.has-ico{display:grid;grid-template-columns:32px minmax(0,1fr);column-gap:14px}
+  .src-row.has-ico>*{grid-column:2}
+  .src-row.has-ico>.gbtn{justify-self:start}
+  .src-row.has-ico>.ico{grid-column:1;grid-row:1/span 3;margin-top:-4px}
+
+  /* report */
+  .rsec h2,.report-section-heading h2{display:flex;align-items:center;gap:12px}
+  .area .ico{margin-bottom:6px}
+  .area h4::before{display:none}
+  .area{background:linear-gradient(180deg,var(--cs),var(--card) 60%)}
+  .pf-top{display:flex;align-items:center;gap:8px}
+  details.issue summary{grid-template-columns:auto minmax(0,1fr) auto;column-gap:14px}
+}
+@media screen and (max-width:520px){.mini-b{grid-template-columns:1fr;justify-items:center}.mini-bars{width:100%}.mini-bars li{grid-template-columns:104px minmax(0,1fr) 26px}}
 /* layout breakpoints after the rules above, so they win */
 @media screen and (max-width:980px){.hero .wrap{grid-template-columns:1fr}}
 @media screen and (max-width:950px){.rnav{top:64px;border-radius:0;border-width:1px 0}}
@@ -760,6 +823,22 @@ footer.site .wrap{display:flex;justify-content:space-between;gap:12px;flex-wrap:
 </style>
 </head>
 <body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-found" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4-4"/></symbol>
+  <symbol id="i-click" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3l12 7-5 1.5L9.5 17z"/><path d="m12 11.5 5 5"/></symbol>
+  <symbol id="i-trust" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M13 3 5 14h6l-1 7 8-11h-6z"/></symbol>
+  <symbol id="i-ai" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l2.2 5.8L20 11l-5.8 2.2L12 19l-2.2-5.8L4 11l5.8-2.2z"/></symbol>
+  <symbol id="i-results" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19V5M4 19h16"/><path d="m7 14 4-4 3 3 5-6"/></symbol>
+  <symbol id="i-flag" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M5 21V4"/><path d="M5 4h11l-2 4 2 4H5"/></symbol>
+  <symbol id="i-pulse" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l2-6 4 12 2-6h6"/></symbol>
+  <symbol id="i-bars" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M5 20V10M12 20V4M19 20v-7"/></symbol>
+  <symbol id="i-list" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6h11M9 12h11M9 18h11"/><path d="M4 6h.01M4 12h.01M4 18h.01"/></symbol>
+  <symbol id="i-db" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v12c0 1.7 3.1 3 7 3s7-1.3 7-3V6"/><path d="M5 12c0 1.7 3.1 3 7 3s7-1.3 7-3"/></symbol>
+  <symbol id="i-plug" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 7V3M15 7V3"/><path d="M7 7h10v4a5 5 0 0 1-10 0z"/><path d="M12 16v5"/></symbol>
+  <symbol id="i-gauge" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 17a8.5 8.5 0 1 1 15 0"/><path d="m12 13 4-4"/></symbol>
+  <symbol id="i-link" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></symbol>
+  <symbol id="g" viewBox="0 0 48 48"><path fill="#FFC107" d="M43.6 20.1H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.6-.4-3.9z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.1H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.6-.4-3.9z"/></symbol>
+</svg>
 <header class="top"><div class="wrap">
   <div class="brandrow"><a class="brand" href="/">Papermark<b>.</b></a>
     <span class="toptag" id="toptag">Free SEO &amp; AI search audit</span>
@@ -781,6 +860,20 @@ footer.site .wrap{display:flex;justify-content:space-between;gap:12px;flex-wrap:
     <p class="err" data-err role="alert"></p>
     <div id="mySites" hidden><div class="sites" id="sites" aria-label="Your Search Console sites"></div></div>
     <ul class="facts"><li>No sign-up</li><li>Up to 25 pages</li><li>Report signed by our server</li></ul>
+    <div class="mini" role="img" aria-label="Example report with sample numbers: score 68 of 100; technical health 72, mobile speed 58, indexing 91, search visibility 41; 14 problems: 2 critical, 4 high, 3 medium, 5 low">
+      <div class="mini-h"><span>Example report</span><small>Sample numbers</small></div>
+      <div class="mini-b">
+        <div class="mini-score"><svg viewBox="0 0 120 70"><path class="t" d="M10 64 A50 50 0 0 1 110 64"/><path class="a" d="M10 64 A50 50 0 0 1 110 64" pathLength="100" stroke-dasharray="100" stroke-dashoffset="32"/></svg><b>68</b><span>Audit score</span></div>
+        <ul class="mini-bars">
+          <li style="--c:var(--amber);--v:72%" title="Technical health: 72 of 100 (sample)"><span>Technical health</span><i></i><b>72</b></li>
+          <li style="--c:var(--amber);--v:58%" title="Mobile speed: 58 of 100 (sample)"><span>Mobile speed</span><i></i><b>58</b></li>
+          <li data-full style="--c:var(--green);--v:91%" title="Indexing: 91 of 100 (sample)"><span>Indexing</span><i></i><b>91</b></li>
+          <li data-full style="--c:var(--bad);--v:41%" title="Search visibility: 41 of 100 (sample)"><span>Search visibility</span><i></i><b>41</b></li>
+        </ul>
+      </div>
+      <div class="mini-sev"><div class="sevbar"><i data-sev="critical" style="flex:2" title="Critical: 2"></i><i data-sev="high" style="flex:4" title="High: 4"></i><i data-sev="medium" style="flex:3" title="Medium: 3"></i><i data-sev="low" style="flex:5" title="Low: 5"></i></div>
+        <p><span data-sev="critical">2 critical</span><span data-sev="high">4 high</span><span data-sev="medium">3 medium</span><span data-sev="low">5 low</span></p></div>
+    </div>
 
     <div class="gbox" id="gbox" hidden>
       <div id="gOff">
@@ -832,11 +925,11 @@ footer.site .wrap{display:flex;justify-content:space-between;gap:12px;flex-wrap:
   <div class="sec-h"><div><p class="eyebrow">What the audit answers</p><h2>Five questions every site owner should be able to answer.</h2></div>
     <p class="sub">Every finding is filed under one of these questions, ranked by how much it costs you, and comes with a plain-English fix.</p></div>
   <div class="checks">
-    <article><span class="tag">Indexing</span><h3>Can Google find your pages?</h3><p>Crawl errors, blocked pages, broken links and sitemaps.</p></article>
-    <article><span class="tag">Click appeal</span><h3>Will people click your result?</h3><p>Titles, descriptions, content and rich-result markup.</p></article>
-    <article><span class="tag">Experience</span><h3>Is your site fast, safe and mobile-friendly?</h3><p>Core Web Vitals, HTTPS, security headers and mobile layout.</p></article>
-    <article><span class="tag">AI search</span><h3>Are you ready for AI answers?</h3><p>Whether ChatGPT, Perplexity and AI Overviews can read and cite you.</p></article>
-    <article><span class="tag">Results</span><h3>Is search bringing you results?</h3><p>Clicks, rankings and engagement, when you connect your data.</p></article>
+    <article data-area="found"><span class="ico sm" aria-hidden="true"><svg><use href="#i-found"/></svg></span><span class="tag">Indexing</span><h3>Can Google find your pages?</h3><p>Crawl errors, blocked pages, broken links and sitemaps.</p></article>
+    <article data-area="click"><span class="ico sm" aria-hidden="true"><svg><use href="#i-click"/></svg></span><span class="tag">Click appeal</span><h3>Will people click your result?</h3><p>Titles, descriptions, content and rich-result markup.</p></article>
+    <article data-area="trust"><span class="ico sm" aria-hidden="true"><svg><use href="#i-trust"/></svg></span><span class="tag">Experience</span><h3>Is your site fast, safe and mobile-friendly?</h3><p>Core Web Vitals, HTTPS, security headers and mobile layout.</p></article>
+    <article data-area="ai"><span class="ico sm" aria-hidden="true"><svg><use href="#i-ai"/></svg></span><span class="tag">AI search</span><h3>Are you ready for AI answers?</h3><p>Whether ChatGPT, Perplexity and AI Overviews can read and cite you.</p></article>
+    <article data-area="results"><span class="ico sm" aria-hidden="true"><svg><use href="#i-results"/></svg></span><span class="tag">Results</span><h3>Is search bringing you results?</h3><p>Clicks, rankings and engagement, when you connect your data.</p></article>
   </div>
   <ol class="steps">
     <li><h3>Enter your address</h3><p>We crawl up to 25 pages the way a search engine does, and test mobile speed.</p></li>
@@ -856,7 +949,7 @@ footer.site .wrap{display:flex;justify-content:space-between;gap:12px;flex-wrap:
       <div class="target"><span id="dlgLogo"></span><span id="dlgUrl"></span><i>Required ✓</i></div>
     </div>
     <div class="credentials">
-      <div class="src-row" id="sourceGoogle" hidden>
+      <div class="src-row has-ico" id="sourceGoogle" hidden><span class="ico sm g" aria-hidden="true"><svg><use href="#g"/></svg></span>
         <div class="lbl">Google Search Console &amp; Analytics <span class="opt">Recommended</span></div>
         <label id="includeGoogleRow" hidden><input type="checkbox" id="includeGoogle" checked> Include my connected Search Console and Google Analytics data</label>
         <button type="button" class="gbtn" id="sourceConnect">Connect Google</button>
@@ -867,19 +960,19 @@ footer.site .wrap{display:flex;justify-content:space-between;gap:12px;flex-wrap:
         <span class="where" id="googlePropsWhere" hidden>Leave empty to pick automatically. Search Console → property menu · GA4 → Admin → Property details</span>
         <p class="sub" id="sourceGoogleHint">Read-only sign-in with Google. Connect first: you'll come back to this form.</p>
       </div>
-      <div class="src-row" id="speedField" hidden>
+      <div class="src-row has-ico" id="speedField" hidden><span class="ico sm" style="--c:var(--green)" aria-hidden="true"><svg><use href="#i-gauge"/></svg></span>
         <label for="f_pagespeed">Google PageSpeed API key <span class="opt">Needed for speed</span></label>
         <span class="sub">Unlocks the mobile speed score and Core Web Vitals. Free from Google.</span>
         <input type="password" id="f_pagespeed" name="pagespeed" maxlength="1024" autocomplete="new-password">
         <span class="where">console.cloud.google.com → enable “PageSpeed Insights API” → Credentials → Create API key</span>
       </div>
-      <div class="src-row">
+      <div class="src-row has-ico"><span class="ico sm" style="--c:#0E9384" aria-hidden="true"><svg><use href="#i-found"/></svg></span>
         <label for="f_bing">Bing Webmaster Tools API key <span class="opt">Optional</span></label>
         <span class="sub">Adds Bing indexing, crawl errors and clicks. Bing also feeds Copilot and ChatGPT search.</span>
         <input type="password" id="f_bing" name="bing" maxlength="1024" autocomplete="new-password">
         <span class="where">bing.com/webmasters → Settings → API access → API key</span>
       </div>
-      <div class="src-row">
+      <div class="src-row has-ico"><span class="ico sm" style="--c:#EA580C" aria-hidden="true"><svg><use href="#i-link"/></svg></span>
         <div class="lbl">Backlink data <span class="opt">Optional · one of</span></div>
         <span class="sub">Adds link authority to your score, plus links from other sites that point to dead pages.</span>
         <div class="pair">
@@ -986,12 +1079,12 @@ footer.site .wrap{display:flex;justify-content:space-between;gap:12px;flex-wrap:
 
   <main class="report">
     <section class="rsec report-priority" id="r-priority" hidden>
-      <header class="report-section-heading"><h2>Fix first</h2><span>Highest-priority findings</span></header>
+      <header class="report-section-heading"><h2><span class="ico sm" style="--c:var(--bad)" aria-hidden="true"><svg><use href="#i-flag"/></svg></span>Fix first</h2><span>Highest-priority findings</span></header>
       <div id="priorityFindings"></div>
     </section>
     <div class="report-pair">
     <section class="rsec" id="r-health">
-      <div class="sec-h"><div><p class="eyebrow">Score breakdown</p><h2>Health by area</h2></div>
+      <div class="sec-h"><div><p class="eyebrow">Score breakdown</p><h2><span class="ico sm" style="--c:var(--green)" aria-hidden="true"><svg><use href="#i-pulse"/></svg></span>Health by area</h2></div>
         <p class="sub">The audit score is a weighted average of the areas with data. Each measured area's effective weight is shown below.</p></div>
       <div class="card">
         <div class="weightbar" id="weightbar" aria-hidden="true"></div>
@@ -1001,7 +1094,7 @@ footer.site .wrap{display:flex;justify-content:space-between;gap:12px;flex-wrap:
     </section>
 
     <section class="rsec" id="r-findings">
-      <div class="sec-h"><div><p class="eyebrow">Interpretation</p><h2>What your data says</h2></div>
+      <div class="sec-h"><div><p class="eyebrow">Interpretation</p><h2><span class="ico sm" style="--c:var(--blue)" aria-hidden="true"><svg><use href="#i-bars"/></svg></span>What your data says</h2></div>
         <p class="sub">The most important facts from every source in this audit, in order of importance.</p></div>
       <div class="card"><ol class="insights" id="insights"></ol></div>
       <section class="card opp" id="opp" hidden>
@@ -1017,7 +1110,7 @@ footer.site .wrap{display:flex;justify-content:space-between;gap:12px;flex-wrap:
     </div>
 
     <section class="rsec" id="r-ai" hidden>
-      <div class="sec-h"><div><p class="eyebrow">Content authenticity</p><h2>Does this website look AI-written?</h2></div>
+      <div class="sec-h"><div><p class="eyebrow">Content authenticity</p><h2><span class="ico sm" style="--c:var(--violet)" aria-hidden="true"><svg><use href="#i-ai"/></svg></span>Does this website look AI-written?</h2></div>
         <p class="sub">An estimate from the text of every crawled page. Search engines and AI assistants reward original, first-hand content.</p></div>
       <div class="card ai-card">
         <div class="ai-top">
@@ -1032,8 +1125,9 @@ footer.site .wrap{display:flex;justify-content:space-between;gap:12px;flex-wrap:
     </section>
 
     <section class="rsec" id="r-problems">
-      <div class="sec-h"><div><p class="eyebrow">Action list</p><h2 id="listTitle">Problems found</h2></div>
+      <div class="sec-h"><div><p class="eyebrow">Action list</p><h2><span class="ico sm" style="--c:var(--pink)" aria-hidden="true"><svg><use href="#i-list"/></svg></span><span id="listTitle">Problems found</span></h2></div>
         <p class="sub">Most urgent first; problems on pages that get traffic rank higher. Filter by severity or area, and open any problem for the fix.</p></div>
+      <div class="sevbar big" id="sevBar" role="img" hidden></div>
       <div class="sev" id="sev"></div>
       <div class="areas" id="areas" aria-label="Filter by area"></div>
       <div class="issues-h">
@@ -1044,13 +1138,13 @@ footer.site .wrap{display:flex;justify-content:space-between;gap:12px;flex-wrap:
     </section>
 
     <section class="rsec" id="r-data">
-      <div class="sec-h"><div><p class="eyebrow">Evidence</p><h2>The data behind this report</h2></div>
+      <div class="sec-h"><div><p class="eyebrow">Evidence</p><h2><span class="ico sm" style="--c:#0E9384" aria-hidden="true"><svg><use href="#i-db"/></svg></span>The data behind this report</h2></div>
         <p class="sub">The raw numbers we read from each source, so you can check our working.</p></div>
       <div id="evidence"></div>
     </section>
 
     <section class="rsec" id="provSec" hidden>
-      <div class="sec-h"><div><p class="eyebrow">Authorization</p><h2>Data sources and how we accessed them</h2></div>
+      <div class="sec-h"><div><p class="eyebrow">Authorization</p><h2><span class="ico sm" style="--c:var(--accent)" aria-hidden="true"><svg><use href="#i-plug"/></svg></span>Data sources and how we accessed them</h2></div>
         <p class="sub">Every number in this report comes from one of these sources. Private data was read with your permission and is shown only in this browser.</p></div>
       <div class="card">
         <table class="prov"><thead><tr><th>Source</th><th>How access was authorized</th><th>Result</th><th>Fetched</th></tr></thead><tbody id="provRows"></tbody></table>
@@ -1212,12 +1306,15 @@ function tierContent(){
     : ['Up to 25 pages', 'AI fills in your details', 'Signed report']).map(t => `<li>${t}</li>`).join('');
   document.querySelector('.specimen-wrap h2').textContent = 'What\'s included';
   document.querySelector('.specimen-wrap > p.sub').hidden = true;
+  if(!paid) document.querySelectorAll('.mini [data-full]').forEach(e => { e.hidden = true; });  // free audit: no Google data
   const incl = paid ? ['Up to 100 pages crawled', 'A strict AI review of every page for SEO, AEO and GEO', 'The full fix for every issue: steps, an example and a check', 'Everything in the free audit']
     : ['Up to 25 pages crawled the way a search engine reads them', 'Checks for indexing, titles, speed, mobile and AI crawlers', 'An AI agent fills in your business details for you to check',
        SESSION.demo ? 'Your report on this page as soon as it is ready' : 'Your report by email in about 1 to 1.5 hours'];
-  const tools = ['Google Search Console', 'Google Analytics', 'PageSpeed Insights', 'Bing Webmaster Tools', 'Ahrefs or Semrush'];
+  const ic = (id, c) => `<span class="ico xs${id === 'g' ? ' g' : ''}"${c ? ` style="--c:${c}"` : ''} aria-hidden="true"><svg><use href="#${id}"/></svg></span>`;
+  const tools = [['Google Search Console', ic('g')], ['Google Analytics', ic('g')], ['PageSpeed Insights', ic('i-gauge', 'var(--green)')],
+    ['Bing Webmaster Tools', ic('i-found', '#0E9384')], ['Ahrefs or Semrush', ic('i-link', '#EA580C')]];
   $('tierInfo').innerHTML = `<ul class="incl">${incl.map(t => `<li>${t}</li>`).join('')}</ul>` + (paid
-    ? `<div class="tools"><b>Connect your tools</b><p>The step after you confirm your details. Optional and read-only.</p><ul>${tools.map(t => `<li>${t}</li>`).join('')}</ul></div>`
+    ? `<div class="tools"><b>Connect your tools</b><p>The step after you confirm your details. Optional and read-only.</p><ul>${tools.map(([t, i]) => `<li>${i}${t}</li>`).join('')}</ul></div>`
     : '<p class="upgrade">Want Search Console, Analytics and your SEO tools in the audit? <a href="/audit?tier=paid">That\'s the full audit \u2192</a></p>');
   $('tierInfo').hidden = false;
   const steps = paid ? [['Enter your address', 'We crawl up to 100 pages the way a search engine does, and test mobile speed.'],
@@ -1460,7 +1557,7 @@ function show(r){
   const priorities = r.issues.map((item, index) => ({item,index})).filter(({item}) => item.severity !== 'info').slice(0, 3);
   $('r-priority').hidden = !priorities.length;
   $('priorityFindings').innerHTML = priorities.map(({item,index}) => `<article class="card priority-finding">
-    <span class="pill p-${esc(item.severity)}">${esc(item.severity_label)}</span>
+    <div class="pf-top"><span class="ico xs" data-area="${esc(item.area)}" aria-hidden="true"><svg><use href="#i-${esc(item.area)}"/></svg></span><span class="pill p-${esc(item.severity)}">${esc(item.severity_label)}</span></div>
     <h3>${esc(item.headline)}</h3><button class="linkbtn" type="button" data-priority="${index}">Review fix ↗</button>
   </article>`).join('');
   drawAi(r.ai_content);
@@ -1513,9 +1610,14 @@ $('verifyReport').onclick = async () => {
 
 function draw(){
   const r = R;
+  // severity chart: one bar, each segment as wide as its count; the buttons below are its labelled legend
+  const total = SEV.reduce((n, sv) => n + (r.counts[sv] || 0), 0);
+  $('sevBar').innerHTML = SEV.filter(sv => r.counts[sv]).map(sv => `<i data-sev="${sv}" style="flex:${r.counts[sv]}" title="${SEV_LABEL[sv]}: ${r.counts[sv]}"></i>`).join('');
+  $('sevBar').setAttribute('aria-label', 'Problems by severity: ' + SEV.map(sv => `${r.counts[sv] || 0} ${SEV_LABEL[sv].toLowerCase()}`).join(', '));
+  $('sevBar').hidden = !total;
   $('sev').innerHTML = SEV.map(s => `<button aria-pressed="${filter.sev === s}" data-sev="${s}"><b class="s-${s}">${r.counts[s]}</b><span>${SEV_LABEL[s]}</span></button>`).join('');
   $('areas').innerHTML = r.areas.map(a => `<button class="area" aria-pressed="${filter.area === a.key}" data-area="${a.key}">
-      <h4>${esc(a.label)}</h4><p>${esc(a.why)}</p>
+      <span class="ico sm" aria-hidden="true"><svg><use href="#i-${a.key}"/></svg></span><h4>${esc(a.label)}</h4><p>${esc(a.why)}</p>
       ${a.issues ? `<span class="status s-${a.worst}">${a.issues} problem${a.issues > 1 ? 's' : ''} · worst: ${SEV_LABEL[a.worst]}</span>` : '<span class="status">No findings in this scan</span>'}</button>`).join('');
   drawIssues();
 }
@@ -1545,7 +1647,7 @@ function issue(i,index){
   const count = i.sitewide ? 'Whole site' : `${n} ${unit}${n === 1 ? '' : unit === 'search' ? 'es' : 's'}`;
   const more = n > i.sample_urls.length ? `<li>…and ${n - i.sample_urls.length} more</li>` : '';
   return `<details class="issue ${i.severity}" id="finding-${index}">
-    <summary><div><div class="hl">${esc(i.headline)}</div>
+    <summary><span class="ico sm" data-area="${esc(i.area)}" aria-hidden="true"><svg><use href="#i-${esc(i.area)}"/></svg></span><div><div class="hl">${esc(i.headline)}</div>
       <div class="tags"><span class="pill p-${i.severity}">${esc(i.severity_label)}</span><span class="srcpill">${esc(SRC[i.source] || i.source)}</span>${i.technical_deduction > 0 ? `<span class="srcpill">−${esc(i.technical_deduction)} pts technical</span>` : ''}${trafficTag(i.traffic)}</div></div>
       <div class="count">${count}<span class="chev" aria-hidden="true">›</span></div></summary>
     <div class="body">

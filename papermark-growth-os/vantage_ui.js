@@ -148,8 +148,8 @@
     const el = document.getElementById('vos-cmdk-root');
     if(!el) return;
     if(CMDK.shortcuts){
-      el.innerHTML = `<div class="vos-backdrop" data-a="vosCmdClose">
-        <div class="vos-palette" onclick="event.stopPropagation()" role="dialog" aria-label="Keyboard shortcuts">
+      el.innerHTML = `<div class="vos-backdrop" data-a="vosCmdClose" data-bg>
+        <div class="vos-palette" data-stop role="dialog" aria-label="Keyboard shortcuts">
           <div class="vos-pal-head"><b>Keyboard Shortcuts</b><span class="sp"></span><button class="btn sm ghost" data-a="vosCmdClose">Esc</button></div>
           <div class="vos-pal-list" style="padding:14px;gap:8px">
             ${[['Ctrl+K / ⌘K', 'Open Command Palette (jump to any view, tool, page, or task)'],
@@ -164,8 +164,8 @@
     if(!CMDK.open){ el.innerHTML = ''; return; }
     const items = cmdkItems();
     if(CMDK.idx >= items.length) CMDK.idx = Math.max(0, items.length - 1);
-    el.innerHTML = `<div class="vos-backdrop" data-a="vosCmdClose">
-      <div class="vos-palette" onclick="event.stopPropagation()" role="dialog" aria-label="Command Palette">
+    el.innerHTML = `<div class="vos-backdrop" data-a="vosCmdClose" data-bg>
+      <div class="vos-palette" data-stop role="dialog" aria-label="Command Palette">
         <div class="vos-pal-head">
           <span style="color:var(--cobalt);font-weight:700">⌘</span>
           <input id="vos_cmd_in" type="text" value="${esc(CMDK.q)}" placeholder="Jump to any module, 48 SEO tools, page, task, or action…" autocomplete="off">

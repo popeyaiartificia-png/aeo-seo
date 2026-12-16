@@ -444,9 +444,12 @@ def blog_file(blog: dict, d: dict, now: datetime) -> tuple[str, str, str]:
     faq = [f for f in d.get("faq") or [] if f.get("q") and f.get("a")]
     if faq and not re.search(r"^#+\s*(frequently asked|faq)", body, re.I | re.M):
         body += "\n\n## Frequently asked questions\n\n" + "\n\n".join(f"### {f['q']}\n\n{f['a']}" for f in faq)
-    if blog.get("ext") == "mdx":  # MDX reads < and { as JSX: escape them outside code
-        parts = re.split(r"(```.*?```|`[^`\n]*`)", body, flags=re.S)
-        body = "".join(p if i % 2 else p.replace("{", "\\{").replace("}", "\\}").replace("<", "&lt;") for i, p in enumerate(parts))
+    # outside code, < is escaped for every format: Markdown generators pass raw HTML through, and AI-written drafts merge
+    # to the live site on green CI, so a <script> in a draft must arrive as text. MDX also reads { as JSX.
+    parts = re.split(r"(```.*?```|`[^`\n]*`)", body, flags=re.S)
+    mdx = blog.get("ext") == "mdx"
+    body = "".join(p if i % 2 else (p.replace("{", "\\{").replace("}", "\\}") if mdx else p).replace("<", "&lt;")
+                   for i, p in enumerate(parts))
     text = f"{fence}\n" + "\n".join(f"{k}{sep}{v}" for k, v in fields) + f"\n{fence}\n\n{body}\n"
     fname = f"{day}-{slug}.{blog['ext']}" if blog.get("dated") else f"{slug}.{blog['ext']}"
     parts = {"slug": slug, "yyyy": now.strftime("%Y"), "mm": now.strftime("%m"), "dd": now.strftime("%d")}

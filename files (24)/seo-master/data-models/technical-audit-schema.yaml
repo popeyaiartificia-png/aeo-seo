@@ -1,0 +1,225 @@
+# Technical Audit Schema
+# Canonical shape for technical SEO audit output used across the OSDM SEO stack.
+# Consumed by: technical-seo-auditor, forensics-recovery, seo-implementation-manager,
+#              reporting-intelligence, growth-cycle-engine.
+
+technical_audit:
+  # Identity
+  client_slug: string
+  audit_id: string                       # format: audit-[client-slug]-YYYY-MM-DD-NNN
+  audit_scope: enum                      # single_url | page_set | full_site | domain
+  target_urls: list                      # URLs audited (or ["*"] for full-site)
+  audit_started_at: datetime
+  audit_completed_at: datetime
+  auditor: string                        # tool or engine that ran the audit
+
+  # Crawl summary (site-level or scope-level)
+  crawl:
+    urls_crawled: integer
+    urls_indexable: integer
+    urls_non_indexable: integer
+    urls_returning_200: integer
+    urls_returning_3xx: integer
+    urls_returning_4xx: integer
+    urls_returning_5xx: integer
+    urls_blocked_by_robots: integer
+    urls_meta_noindex: integer
+    urls_canonicalised_away: integer
+    average_response_time_ms: number
+    crawl_depth_max: integer
+
+  # Indexation state
+  indexation:
+    indexed_pages_gsc: integer            # from GSC coverage report
+    submitted_urls: integer               # via sitemap
+    submitted_indexed: integer
+    submitted_not_indexed: integer
+    discovered_not_indexed: integer
+    crawled_not_indexed: integer
+    excluded_by_noindex: integer
+    excluded_by_canonical: integer
+    excluded_by_robots: integer
+    error_pages: integer
+
+  # Core Web Vitals aggregate
+  core_web_vitals:
+    urls_good: integer
+    urls_needs_improvement: integer
+    urls_poor: integer
+    lcp_p75_seconds: number               # 75th percentile largest contentful paint
+    inp_p75_ms: number                    # 75th percentile interaction to next paint
+    cls_p75: number                       # 75th percentile cumulative layout shift
+    field_data_available: boolean         # true if CrUX data available
+    lab_data_only: boolean                # true if only Lighthouse used
+
+  # Structured data
+  structured_data:
+    urls_with_schema: integer
+    schema_types_detected: list
+    schema_errors: integer
+    schema_warnings: integer
+    forbidden_properties_detected: list   # e.g. aggregateRating on non-review pages
+    per_type_summary: dict                # keyed by schema type
+
+  # Content quality signals (crawl-derived)
+  content:
+    urls_with_title: integer
+    urls_missing_title: integer
+    urls_duplicate_title: integer
+    urls_with_meta_description: integer
+    urls_missing_meta_description: integer
+    urls_duplicate_meta_description: integer
+    urls_with_h1: integer
+    urls_missing_h1: integer
+    urls_multiple_h1: integer
+    urls_thin_content: integer            # word count below threshold
+    thin_content_threshold_words: integer
+
+  # Internal linking
+  internal_linking:
+    total_internal_links: integer
+    orphan_pages: integer                 # pages with 0 inbound internal links
+    dead_end_pages: integer               # pages with 0 outbound internal links
+    broken_internal_links: integer
+    average_click_depth: number
+    deepest_page_clicks: integer
+
+  # Image issues
+  images:
+    total_images: integer
+    images_missing_alt: integer
+    images_empty_alt: integer
+    images_over_size_limit: integer       # e.g. > 500KB
+    images_not_webp_or_avif: integer
+
+  # Redirects + chains
+  redirects:
+    total_redirects: integer
+    redirect_chains_detected: integer     # > 1 hop
+    redirect_loops: integer
+    internal_links_to_redirects: integer  # bad: links should go to final destination
+
+  # Hreflang (multi-region clients only)
+  hreflang:
+    hreflang_declared: boolean
+    hreflang_pairs_valid: integer
+    hreflang_pairs_broken: integer
+    hreflang_return_tag_errors: integer
+
+  # Security + protocols
+  security:
+    https_deployed: boolean
+    mixed_content_urls: integer           # HTTPS pages with HTTP resources
+    hsts_configured: boolean
+    tls_version: string
+
+  # Mobile
+  mobile:
+    mobile_first_indexed: boolean
+    viewport_configured: integer          # count of URLs
+    tap_target_issues: integer
+    text_readability_issues: integer
+
+  # Sitemap + robots
+  sitemap:
+    sitemap_present: boolean
+    sitemap_urls: integer
+    sitemap_last_modified: date
+    sitemap_pings_google: boolean
+  robots_txt:
+    robots_txt_present: boolean
+    robots_txt_valid: boolean
+    disallow_rules_count: integer
+    sitemap_reference_present: boolean
+
+  # Client-specific compliance layer (dental / pest / healthcare)
+  compliance_scan:
+    scan_ran: boolean
+    gates_applied: list                   # ahpra | apvma | tga | acl
+    violations_detected: integer
+    critical_violations: integer
+    violations: list                      # list of specific issue references
+
+  # Issue prioritisation
+  issues:
+    p0_critical: list                     # blocking issues (indexation, security, compliance)
+    p1_high: list                         # major impact (CWV poor, broken canonicals)
+    p2_medium: list                       # moderate impact (title/meta issues, image alt)
+    p3_low: list                          # minor (formatting, style)
+
+  # Data sources used
+  data_sources:
+    used: list                            # screaming_frog | gsc | ahrefs | lighthouse | crux | manual
+    tool_versions: dict                   # e.g. {screaming_frog: "20.2"}
+
+  # Meta
+  data_reconciled: boolean                # via data-reconciliation-engine
+  data_confidence: enum                   # high | medium | low
+  known_data_issues: list
+  bundle_hash: string
+
+# Example (abbreviated): Warner Lakes Dental site audit
+example:
+  client_slug: warner-lakes-dental
+  audit_id: audit-warner-lakes-dental-2026-09-16-001
+  audit_scope: full_site
+  target_urls: ["*"]
+  audit_started_at: 2026-09-16T08:00:00+10:00
+  audit_completed_at: 2026-09-16T08:42:00+10:00
+  auditor: technical-seo-auditor + screaming-frog-parser-engine
+  crawl:
+    urls_crawled: 87
+    urls_indexable: 74
+    urls_non_indexable: 13
+    urls_returning_200: 84
+    urls_returning_3xx: 2
+    urls_returning_4xx: 1
+    urls_returning_5xx: 0
+    urls_blocked_by_robots: 6
+    urls_meta_noindex: 7
+    urls_canonicalised_away: 4
+    average_response_time_ms: 348
+    crawl_depth_max: 4
+  indexation:
+    indexed_pages_gsc: 68
+    submitted_urls: 74
+    submitted_indexed: 68
+    submitted_not_indexed: 6
+    discovered_not_indexed: 3
+    crawled_not_indexed: 2
+    excluded_by_noindex: 7
+    excluded_by_canonical: 4
+    excluded_by_robots: 6
+    error_pages: 0
+  core_web_vitals:
+    urls_good: 61
+    urls_needs_improvement: 12
+    urls_poor: 1
+    lcp_p75_seconds: 2.4
+    inp_p75_ms: 178
+    cls_p75: 0.06
+    field_data_available: true
+    lab_data_only: false
+  compliance_scan:
+    scan_ran: true
+    gates_applied: [ahpra, tga, acl]
+    violations_detected: 0
+    critical_violations: 0
+    violations: []
+  issues:
+    p0_critical: []
+    p1_high:
+      - 1 URL with 4xx (broken team page image link)
+    p2_medium:
+      - 3 URLs missing meta description
+      - 2 URLs with duplicate H1
+    p3_low:
+      - 12 images missing alt text
+  data_sources:
+    used: [screaming_frog, gsc, ahrefs, crux]
+    tool_versions:
+      screaming_frog: "20.2"
+  data_reconciled: true
+  data_confidence: high
+  known_data_issues: []
+  bundle_hash: c4d5e6f7

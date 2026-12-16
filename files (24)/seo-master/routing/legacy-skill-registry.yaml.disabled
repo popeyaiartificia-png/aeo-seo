@@ -1,0 +1,37 @@
+# ============================================================
+# DEPRECATED — DO NOT USE FOR ROUTING
+# ============================================================
+# This file is an archived v1 sketch with obsolete skill names
+# (technical-seo, content-seo, local-seo) that no longer match
+# the actual v4.2 skill folders.
+#
+# The authoritative registry is:
+#   seo-master/registry/skill-registry.yaml       (machine-readable)
+#   seo-master/registry/seo-skill-registry.md     (human-readable)
+#
+# The authoritative routing map is:
+#   seo-master/registry/skill-trigger-map.yaml
+#
+# This file is kept only for historical reference. seo-master
+# orchestrator must ignore it. Filename ends in .disabled so no
+# YAML loader picks it up automatically.
+# ============================================================
+
+skills:
+  seo-client-classifier:
+    purpose: Industry detection
+
+  ahpra-compliance-reviewer:
+    purpose: Dental healthcare compliance review
+    trigger:
+      - dental
+      - healthcare
+
+  technical-seo:
+    purpose: Technical audits
+
+  content-seo:
+    purpose: Content optimisation
+
+  local-seo:
+    purpose: Local search optimisation

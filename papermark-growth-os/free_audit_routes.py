@@ -109,8 +109,11 @@ def _allow(ip: str, bucket: str = "audit", limit: int = PER_IP_PER_HOUR) -> None
         recent = [t for t in _hits.get(k, []) if now - t < 3600]
         if len(recent) >= limit:
             raise HTTPException(429, "You've run the free check several times this hour. Please try again later."
-                                if bucket == "audit" else "Too many API keys checked this hour. Please try again later.")
+                                if bucket == "audit" else "Too many requests this hour. Please try again later.")
         _hits[k] = recent + [now]
+        if len(_hits) > 50_000:  # forget addresses with nothing in the last hour, so the table can't grow without end
+            for old in [key for key, ts in _hits.items() if now - ts[-1] >= 3600]:
+                del _hits[old]
 
 
 def _find(ws: dict, run_id: str) -> dict | None:

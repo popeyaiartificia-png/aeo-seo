@@ -1,0 +1,183 @@
+# Page Performance Schema
+# Canonical shape for URL-level performance data used across the OSDM SEO stack.
+# Centralised version — replaces per-skill copies that existed in v4.4 (programmatic-seo had a local copy).
+# Consumed by: reporting-intelligence, forensics-recovery, growth-loop-engine, content-refresh workflow,
+#              ranking-response-monitor-engine, opportunity-detection-engine.
+
+page_performance:
+  # Identity
+  url: string                            # canonical URL (protocol + host + path, no query strings unless meaningful)
+  url_slug: string                       # path-only for cross-domain grouping
+  client_slug: string
+  page_type: enum                        # homepage | service | condition | location | blog | product | collection | landing | legal | team | faq
+  page_purpose: enum                     # commercial | informational | navigational | brand | conversion
+
+  # Content state
+  title: string                          # current <title>
+  meta_description: string
+  h1: string
+  word_count: integer
+  content_last_significant_update: date  # when substantive content changed (not just typo fixes)
+  content_freshness_days: integer        # days since last significant update
+  freshness_threshold_days: integer      # per page-type freshness threshold from client-context
+  freshness_status: enum                 # fresh | approaching | overdue | stale
+
+  # Rankings summary
+  primary_keyword: string
+  primary_keyword_position: number
+  keywords_top_3_count: integer
+  keywords_top_10_count: integer
+  keywords_top_20_count: integer
+  keywords_top_100_count: integer
+  ranking_change_last_30d: number        # aggregate weighted change
+
+  # Traffic (from GSC + GA4)
+  impressions_last_28d: integer
+  clicks_last_28d: integer
+  ctr_last_28d: number
+  average_position_last_28d: number
+  sessions_last_28d: integer
+  engaged_sessions_last_28d: integer     # GA4 metric
+  average_engagement_time_seconds: number
+  conversions_last_28d: integer
+  revenue_last_28d_aud: number
+
+  # Traffic delta
+  clicks_change_vs_prior_28d: number     # positive = growing, negative = declining
+  impressions_change_vs_prior_28d: number
+  ctr_change_vs_prior_28d: number
+
+  # Technical health
+  indexation_status: enum                # indexed | not_indexed | discovered_not_indexed | crawled_not_indexed | excluded_noindex | excluded_canonical | excluded_robots | error
+  index_status_last_checked: date
+  canonical_url: string                  # what canonical is currently declared
+  canonical_matches_url: boolean         # true if self-canonical
+  robots_directive: string               # index,follow | noindex,nofollow | etc.
+  http_status_code: integer              # 200 expected; anything else is a flag
+  core_web_vitals:
+    lcp_seconds: number                  # largest contentful paint
+    inp_ms: number                       # interaction to next paint
+    cls: number                          # cumulative layout shift
+    cwv_status: enum                     # good | needs_improvement | poor
+  mobile_friendly: boolean
+  page_size_kb: number
+  has_structured_data: boolean
+  schema_types_present: list
+
+  # Content quality signals
+  has_faq_schema: boolean
+  has_review_schema: boolean
+  internal_links_inbound: integer
+  internal_links_outbound: integer
+  external_links_outbound: integer
+  images_count: integer
+  images_missing_alt: integer
+
+  # Backlink profile
+  referring_domains: integer
+  total_backlinks: integer
+  domain_rating_of_page: number          # URL rating
+  referring_domain_change_30d: integer
+
+  # Compliance state (applicable for dental / pest / healthcare)
+  compliance_last_reviewed: date         # when ahpra-compliance-reviewer or equivalent last cleared this page
+  compliance_flags_open: list            # any active compliance issues
+  compliance_gates_applicable: list      # ahpra | apvma | tga | acl
+
+  # Cannibalisation state
+  cannibalisation_flagged: boolean
+  cannibalisation_partner_urls: list     # URLs that compete with this one on primary keyword
+  cannibalisation_severity: enum         # none | low | medium | high
+
+  # Cycles + decisions
+  active_cycles: list                    # cycle ids currently open on this URL
+  last_decision_id: string               # most recent decision-history entry affecting this URL
+  last_decision_date: date
+  regression_watches: list               # watches active on this URL
+
+  # Data quality
+  data_reconciled: boolean
+  data_confidence: enum                  # high | medium | low
+  known_data_issues: list
+
+  # Meta
+  captured_at: datetime
+  captured_by: string
+  bundle_hash: string
+
+# Example: Warner Lakes All-on-4 page
+example:
+  url: https://warnerlakesdental.com.au/all-on-4-dental-implants-warner/
+  url_slug: /all-on-4-dental-implants-warner/
+  client_slug: warner-lakes-dental
+  page_type: service
+  page_purpose: commercial
+  title: All-On-4 Dental Implants Warner | Warner Lakes Dental
+  meta_description: Full arch replacement with All-On-4 dental implants at Warner Lakes Dental. Warner clinic, experienced dentists, transparent pricing.
+  h1: All-On-4 Dental Implants at Warner Lakes
+  word_count: 2380
+  content_last_significant_update: 2026-09-15
+  content_freshness_days: 1
+  freshness_threshold_days: 270
+  freshness_status: fresh
+  primary_keyword: all on 4 dental implants brisbane
+  primary_keyword_position: 6.2
+  keywords_top_3_count: 0
+  keywords_top_10_count: 4
+  keywords_top_20_count: 11
+  keywords_top_100_count: 47
+  ranking_change_last_30d: 7.9
+  impressions_last_28d: 8420
+  clicks_last_28d: 194
+  ctr_last_28d: 0.023
+  average_position_last_28d: 8.4
+  sessions_last_28d: 189
+  engaged_sessions_last_28d: 142
+  average_engagement_time_seconds: 187
+  conversions_last_28d: 7
+  revenue_last_28d_aud: null
+  clicks_change_vs_prior_28d: 168
+  impressions_change_vs_prior_28d: 6120
+  ctr_change_vs_prior_28d: 0.011
+  indexation_status: indexed
+  index_status_last_checked: 2026-09-16
+  canonical_url: https://warnerlakesdental.com.au/all-on-4-dental-implants-warner/
+  canonical_matches_url: true
+  robots_directive: index,follow
+  http_status_code: 200
+  core_web_vitals:
+    lcp_seconds: 2.1
+    inp_ms: 145
+    cls: 0.04
+    cwv_status: good
+  mobile_friendly: true
+  page_size_kb: 1240
+  has_structured_data: true
+  schema_types_present: [Dentist, LocalBusiness, FAQPage, Service]
+  has_faq_schema: true
+  has_review_schema: false
+  internal_links_inbound: 18
+  internal_links_outbound: 12
+  external_links_outbound: 3
+  images_count: 8
+  images_missing_alt: 0
+  referring_domains: 4
+  total_backlinks: 7
+  domain_rating_of_page: 12
+  referring_domain_change_30d: 2
+  compliance_last_reviewed: 2026-09-15
+  compliance_flags_open: []
+  compliance_gates_applicable: [ahpra, tga, acl]
+  cannibalisation_flagged: false
+  cannibalisation_partner_urls: []
+  cannibalisation_severity: none
+  active_cycles: [cycle-ranking_response-warner-lakes-dental-2026-09-15-001]
+  last_decision_id: warner-lakes-dental-2026-09-15-003
+  last_decision_date: 2026-09-15
+  regression_watches: [FAQPage schema, title tag exact match]
+  data_reconciled: true
+  data_confidence: high
+  known_data_issues: []
+  captured_at: 2026-09-16T09:15:00+10:00
+  captured_by: reporting-intelligence.data-collection-engine
+  bundle_hash: b7c2a4f1

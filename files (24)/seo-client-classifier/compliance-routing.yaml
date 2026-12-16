@@ -1,0 +1,92 @@
+# ============================================================
+# OSDM Compliance Routing v1.2
+# ============================================================
+
+rules:
+
+  # -----------------------------------------------------------
+  # AHPRA + National Law advertising (dental / healthcare only)
+  # -----------------------------------------------------------
+  ahpra:
+    enable_only_when:
+      - industry_is_dental
+      - industry_is_healthcare
+    require_all_of:
+      - website_confirms_dental_or_healthcare
+      - official_business_information_confirms_dental_or_healthcare
+    do_not_enable_when:
+      - only_memory_signal_exists
+      - ambiguous_business_name
+      - weak_keyword_match
+      - industry_is_pest_control
+      - industry_is_ecommerce
+      - industry_is_saas
+      - industry_is_trades
+      - industry_is_local_business
+      - industry_is_other
+    gate_action: block_publish_until_review_passes
+    reviewer_skill: ahpra-compliance-reviewer
+
+  # -----------------------------------------------------------
+  # APVMA + Australian Standard 3660.1 (pest control)
+  # -----------------------------------------------------------
+  apvma_label_rules:
+    enable_only_when:
+      - industry_is_pest_control
+    do_not_enable_when:
+      - industry_is_not_pest_control
+    scope:
+      - product_efficacy_claims
+      - chemical_active_ingredient_claims
+      - safety_period_claims
+      - treatment_guarantee_wording
+    gate_action: flag_claim_for_manual_review
+    reviewer_skill: null  # no dedicated skill yet — flag for human QA
+
+  # -----------------------------------------------------------
+  # Therapeutic Goods Act (healthcare only, non-dental)
+  # -----------------------------------------------------------
+  therapeutic_goods_act:
+    enable_only_when:
+      - industry_is_healthcare
+      - content_mentions_therapeutic_goods
+    gate_action: flag_claim_for_manual_review
+
+  # -----------------------------------------------------------
+  # Australian Consumer Law (applies to almost everyone)
+  # -----------------------------------------------------------
+  australian_consumer_law:
+    enable_only_when:
+      - industry_is_any_commercial   # dental, healthcare, pest_control, ecommerce, trades, local_business, saas
+    scope:
+      - guarantee_wording
+      - refund_wording
+      - price_display
+      - free_offer_claims
+      - comparison_claims
+    gate_action: flag_claim_for_manual_review
+    reviewer_skill: null
+
+  # -----------------------------------------------------------
+  # State licensing (trades only — VBA, QBCC, NSW Fair Trading etc.)
+  # -----------------------------------------------------------
+  state_licensing_checks:
+    enable_only_when:
+      - industry_is_trades
+    scope:
+      - licence_number_display
+      - insurance_disclosure
+    gate_action: flag_missing_disclosure_for_review
+
+# ============================================================
+# Global rule
+# ============================================================
+global:
+  never:
+    - apply_healthcare_compliance_to_non_healthcare_client
+    - use_previous_memory_as_primary_classification_evidence
+    - guess_industry_when_evidence_is_ambiguous
+  always:
+    - cite_specific_website_or_business_information_evidence_when_classifying
+    - ask_user_to_confirm_when_evidence_is_insufficient
+    - return_confidence_score_with_every_classification

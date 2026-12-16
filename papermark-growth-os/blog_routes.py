@@ -43,7 +43,8 @@ LEGACY_VERIFY_PATH = "/.well-known/vantage-blog.txt"
 # ================================================================ markdown (safe subset, escapes all raw HTML)
 
 _INLINE = [
-    (re.compile(r"!\[([^\]]*)\]\((https?://[^\s)]+)\)"), lambda m: f'<img src="{m[2]}" alt="{m[1]}" loading="lazy" decoding="async">'),
+    # no [ or ] in an image's alt or src: the link rule below would otherwise write <a href="…"> (with quotes) inside them
+    (re.compile(r"!\[([^\[\]]*)\]\((https?://[^\s()\[\]]+)\)"), lambda m: f'<img src="{m[2]}" alt="{m[1]}" loading="lazy" decoding="async">'),
     (re.compile(r"\[([^\]]+)\]\(((?:https?://|/|#)[^\s)]*)\)"), lambda m: f'<a href="{m[2]}">{m[1]}</a>'),
     (re.compile(r"`([^`]+)`"), lambda m: f"<code>{m[1]}</code>"),
     (re.compile(r"\*\*([^*]+)\*\*"), lambda m: f"<strong>{m[1]}</strong>"),
@@ -1332,7 +1333,7 @@ def engine_publish(req: Request, body: dict = Body(...)):
                 "status": "draft" if mode == "draft" else "scheduled" if mode == "schedule" else "published"}
     if dest == "wordpress":
         k = srv.keys_for(req)
-        base = srv.need(k, "WP_URL").rstrip("/")
+        base = srv.wp_base(k)
         auth = (srv.need(k, "WP_USER"), srv.need(k, "WP_APP_PASSWORD"))
         ld = json.dumps(_article_ld(d, "", brand)[1:], ensure_ascii=False).replace("</", "<\\/")  # FAQPage; WP themes/SEO plugins add BlogPosting
         fig = f'<figure><img src="{html.escape(d["cover"])}" alt="{html.escape(d["cover_alt"] or d["title"])}"></figure>\n' if d["cover"] else ""

@@ -1,0 +1,199 @@
+# OSDM SEO Skill Version Map — v4.4
+# Machine-readable version tracking.
+# Consumed by seo-master orchestrator to warn on version mismatches.
+# Human-readable version: registry/skill-version-matrix.md
+
+schema_version: "4.5"
+last_updated: "2026-09-17"
+stack_version: v4.5
+
+# ─────────────────────────────────────────────────────────────────
+# CURRENT PRODUCTION VERSIONS
+# ─────────────────────────────────────────────────────────────────
+
+skills:
+  seo-client-classifier: v1.4
+  seo-master: v4.5
+  # v4.4 NEW skills
+  client-context-manager: v1.0
+  seo-growth-loop-engine: v1.0
+  ahpra-compliance-reviewer: v1.1
+  technical-seo-auditor: v3.1
+  keyword-research-intelligence: v2.0
+  content-optimizer: v3.2
+  internal-linking-intelligence: v4.0
+  schema-intelligence: v5.0
+  local-seo-intelligence: v4.0
+  seo-competitive-intelligence: v4.0
+  seo-ai-search-intelligence: v2.0
+  authority-building-intelligence: v1.0
+  topical-authority-intelligence: v1.1
+  serp-domination-intelligence: v1.0
+  seo-experimentation-intelligence: v1.0
+  programmatic-seo-intelligence: v1.2
+  content-gap-warfare-intelligence: v4.1
+  seo-forensics-recovery-intelligence: v1.1  # v4.4 added anomaly-detection + data-reconciliation engines
+  seo-conversion-intelligence: v1.1
+  seo-implementation-manager: v3.0
+  seo-reporting-intelligence: v5.0
+  seo-automation-workflow: v3.0
+
+# ─────────────────────────────────────────────────────────────────
+# COMPATIBILITY MATRIX
+# ─────────────────────────────────────────────────────────────────
+# Which orchestrator version requires which minimum skill version
+
+compatibility:
+  seo-master_v4_0:
+    requires_minimum:
+      seo-client-classifier: v1.4
+      ahpra-compliance-reviewer: v1.1
+      content-optimizer: v3.2
+      schema-intelligence: v5.0
+      seo-ai-search-intelligence: v2.0
+      content-gap-warfare-intelligence: v4.1
+      topical-authority-intelligence: v1.1
+      seo-conversion-intelligence: v1.1
+      programmatic-seo-intelligence: v1.2
+    reason: |
+      v4.0 orchestrator relies on:
+      - expert_voice_source field (classifier v1.4+)
+      - invented-claims check (ahpra v1.1+)
+      - 7-verdict output format (content-optimizer v3.2+)
+      - schema currency 2024-2026 updates (v4.1+)
+      - passage citability + 3 myths rejection (ai-search v1.2+)
+      - Deliverable Standard section (all v1.1+ growth/gap skills)
+
+# ─────────────────────────────────────────────────────────────────
+# BATCH PROGRESSION HISTORY
+# ─────────────────────────────────────────────────────────────────
+
+batch_history:
+  batch_A:
+    scope: "seo-client-classifier v1.1 → v1.3, 237 triggers, 8 industries"
+    date: 2026-09-15
+  batch_B1:
+    scope: "Foundation SKILL.md rebuilds: technical-seo-auditor, keyword-research, content-optimizer, internal-linking, schema-intelligence"
+    date: 2026-09-15
+  batch_B2:
+    scope: "Growth SKILL.md rebuilds: seo-ai-search, authority-building, topical-authority, serp-domination, seo-experimentation"
+    date: 2026-09-15
+  batch_B3:
+    scope: "Lifecycle SKILL.md rebuilds: seo-forensics-recovery, seo-conversion, seo-implementation-manager, seo-reporting, seo-automation-workflow"
+    date: 2026-09-15
+  batch_C:
+    scope: "programmatic-seo-intelligence rebuilt from scratch"
+    date: 2026-09-15
+  batch_D:
+    scope: "seo-master v3.0 orchestrator + registry MD files + skill-routing + compliance-routing + 4 duplicate merges"
+    date: 2026-09-15
+  batch_E:
+    scope: "Expert voice + no-invention: classifier v1.4, expert-voice-protocol, no-invention-rules, content-optimizer 5 industry-rules, ahpra v1.1"
+    date: 2026-09-15
+  batch_F:
+    scope: "Implementation-ready 12-section output format + 6 content-producing skills enforced"
+    date: 2026-09-15
+  batch_G:
+    scope: "17-section master run wrapper + 16-item unified QA + worked example"
+    date: 2026-09-15
+  batch_H:
+    scope: "GitHub research (claude-seo MIT + marketingskills MIT) + 4 methodology upgrades: 10-Principle Thinking Framework, 8-field falsifiability, primary-source-only citations, schema currency 2024-2026, passage citability, 3 AI Search myths rejection"
+    date: 2026-09-15
+  batch_I:
+    scope: "seo-master v3.4 → v4.0 with machine-readable YAML registry (skill-registry, skill-trigger-map, skill-dependency-map, skill-version-map) + data-models (audit-output-schema, recommendation-schema, implementation-schema, reporting-schema, client-context-model)"
+    date: 2026-09-15
+
+# ─────────────────────────────────────────────────────────────────
+# DEPRECATION LOG
+# ─────────────────────────────────────────────────────────────────
+
+deprecated:
+  - name: competitor-intelligence
+    version: v3.0
+    reason: "Merged into seo-competitive-intelligence v4.0 in Batch D"
+
+  - name: local-seo-intelligence
+    version: v3.0
+    reason: "Merged into local-seo-intelligence v4.0 in Batch D"
+
+  - name: AI-content-gap-warfare-intelligence
+    version: v1.0
+    reason: "Byte-identical duplicate of content-gap-warfare-intelligence, removed in Batch D"
+
+  - name: OSDM-seo-master
+    version: v1.1
+    reason: "Superseded by seo-master v3.0 → v4.0"
+
+# ─────────────────────────────────────────────────────────────────
+# UPGRADE ADVISORIES
+# ─────────────────────────────────────────────────────────────────
+
+upgrade_advisories:
+  - from: seo-master v3.x
+    to: seo-master v4.0
+    breaking_changes:
+      - registry_files_now_yaml: "Orchestrator reads YAML registry files; MD versions retained as human-readable docs"
+      - data_models_required: "All specialists must emit output conforming to data-models/*.yaml schemas"
+    non_breaking:
+      - MD_files_retained: "Human-readable MD versions still present for docs/review"
+      - specialist_SKILL_md_unchanged: "No specialist SKILL.md changes required by orchestrator v4.0"
+
+  # Phase 3 additions — vertical-specific + production skills
+  shopify-ecommerce-seo-intelligence: v1.0
+  pest-control-seo-intelligence: v1.0
+  seo-content-production-intelligence: v1.0
+
+# ─────────────────────────────────────────────────────────────────
+# v4.5 CHANGELOG (2026-09-17)
+# ─────────────────────────────────────────────────────────────────
+
+v45_changelog:
+  release_date: 2026-09-17
+  release_type: micro_patch
+  new_skills: 0
+  new_engines: 1
+  new_workflows: 1
+  new_schemas: 4
+  new_registries: 1
+
+  changes:
+    - path: seo-master/data-models/keyword-performance-schema.yaml
+      type: NEW
+      purpose: Canonical keyword-level performance shape
+
+    - path: seo-master/data-models/page-performance-schema.yaml
+      type: NEW
+      purpose: Canonical URL-level performance shape (centralised from programmatic-seo local copy)
+
+    - path: seo-master/data-models/backlink-performance-schema.yaml
+      type: NEW
+      purpose: Canonical backlink data shape (per-link + client summary)
+
+    - path: seo-master/data-models/technical-audit-schema.yaml
+      type: NEW
+      purpose: Canonical technical audit output shape
+
+    - path: technical-seo-auditor/engines/screaming-frog-parser-engine.md
+      type: NEW
+      purpose: Ingests Screaming Frog CSV exports into standard technical-audit-schema output
+      version: 1.0
+      bumps_skill: technical-seo-auditor v3.0 → v3.1
+
+    - path: seo-master/integrations/mcp-tool-registry.yaml
+      type: NEW
+      purpose: Central catalogue of 16 connected MCPs with capability routing
+
+    - path: seo-master/workflows/keyword-cannibalisation-investigation-workflow.md
+      type: NEW
+      purpose: Orchestration workflow routing cannibalisation investigation across 5 skills
+
+    - path: seo-master/workflows/ranking-drop-recovery-workflow.md
+      type: REFACTOR
+      purpose: Replaced stub with pointer to seo-growth-loop-engine authoritative workflow
+      bumps_skill: seo-master v4.4 → v4.5
+
+  stack_stats_after_v45:
+    total_skills: 27
+    total_engines: 340
+    total_workflows: 26
+    total_schemas: 50

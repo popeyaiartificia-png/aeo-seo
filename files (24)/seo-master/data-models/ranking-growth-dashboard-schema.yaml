@@ -1,0 +1,292 @@
+# Ranking Growth Dashboard Schema — v4.2
+# Machine-readable schema for tracking keyword ranking movement across the client portfolio.
+# Consumed by seo-reporting-intelligence and seo-forensics-recovery-intelligence.
+# Purpose: track keywords across the "position 20 → 10 → 5 → top 3" journey.
+
+schema_version: "4.2"
+last_updated: "2026-09-16"
+purpose: "Portfolio-level ranking movement tracker — every keyword's journey toward top 3, with the skill that owns each move"
+
+# ─────────────────────────────────────────────────────────────────
+# ROW SCHEMA — one row per (client, keyword) pair per reporting period
+# ─────────────────────────────────────────────────────────────────
+
+row_schema:
+
+  identity:
+    client_id:
+      type: string
+      required: true
+      example: "warner-lakes-dental"
+    client_industry:
+      type: enum
+      values: [dental, pest_control, ecommerce, local_business, trades, allied_health]
+      required: true
+    keyword:
+      type: string
+      required: true
+      example: "all on 4 dental implants brisbane"
+    target_url:
+      type: string
+      required: true
+      example: "https://warnerlakesdental.com.au/all-on-4-dental-implants-warner/"
+    reporting_period:
+      type: string
+      format: "YYYY-MM"
+      required: true
+
+  position_data:
+    current_position:
+      type: integer
+      required: true
+      range: [1, 100]
+    previous_position:
+      type: integer
+      required: true
+      range: [1, 100]
+    position_delta:
+      type: integer
+      computed: "previous_position - current_position"
+      note: "Positive = improvement (moved up), negative = decline"
+    best_position_lifetime:
+      type: integer
+      required: true
+    weeks_at_current_position:
+      type: integer
+      required: false
+
+  target_data:
+    target_position:
+      type: integer
+      required: true
+      default: 3
+      note: "Default target is top 3; override for keywords targeting featured snippet (0) or top 1"
+    gap_to_target:
+      type: integer
+      computed: "current_position - target_position"
+    projected_traffic_at_target:
+      type: integer
+      required: false
+      note: "Volume × CTR curve for target_position"
+    projected_traffic_delta:
+      type: integer
+      computed: "projected_traffic_at_target - current_estimated_traffic"
+
+  volume_and_value:
+    monthly_search_volume:
+      type: integer
+      required: true
+      source: "Ahrefs or GSC impressions"
+    cpc_estimate:
+      type: number
+      required: false
+    conversion_potential:
+      type: enum
+      values: [high, medium, low]
+      required: true
+    keyword_intent:
+      type: enum
+      values: [transactional, commercial, informational, navigational, local]
+      required: true
+
+  diagnosis:
+    ranking_issue:
+      type: enum
+      values:
+        - stuck_page_2
+        - dropped_after_update
+        - lost_to_competitor
+        - cannibalisation
+        - content_gap
+        - authority_gap
+        - technical_issue
+        - intent_mismatch
+        - schema_issue
+        - internal_link_starvation
+        - new_target_never_ranked
+      required: true
+    root_cause_evidence:
+      type: string
+      required: false
+      note: "Reference to forensics report or competitive analysis"
+
+  action_plan:
+    assigned_skill:
+      type: enum
+      values:
+        - serp-domination-intelligence
+        - seo-forensics-recovery-intelligence
+        - content-optimizer
+        - seo-content-production-intelligence  # for content_refresh_for_recovery
+        - internal-linking-intelligence
+        - authority-building-intelligence
+        - technical-seo-auditor
+        - schema-intelligence
+        - content-gap-warfare-intelligence
+      required: true
+    action_type:
+      type: enum
+      values:
+        - offensive_push_to_top_3
+        - content_refresh
+        - content_rewrite
+        - technical_fix
+        - schema_fix
+        - internal_link_boost
+        - backlink_acquisition
+        - cannibalisation_resolution
+        - new_content_creation
+      required: true
+    action_description:
+      type: string
+      required: true
+      example: "Add Brisbane cost comparison table + 3 video testimonials to All-on-4 page, refresh dateModified schema"
+    priority_score:
+      type: integer
+      range: [1, 10]
+      required: true
+      note: "From content-refresh-engine priority framework OR ranking-opportunity-scoring-engine"
+
+  status_tracking:
+    status:
+      type: enum
+      values:
+        - identified
+        - queued
+        - in_progress
+        - published
+        - measuring
+        - target_achieved
+        - target_missed_iterate
+        - target_missed_escalate
+      required: true
+    started_date:
+      type: string
+      format: "YYYY-MM-DD"
+      required: false
+    published_date:
+      type: string
+      format: "YYYY-MM-DD"
+      required: false
+    verification_date:
+      type: string
+      format: "YYYY-MM-DD"
+      required: true
+      note: "When the ranking movement will be checked. Type A refresh = 4wk, Type B = 6-12wk, Type C = 8-16wk"
+
+  verification_outcome:
+    outcome:
+      type: enum
+      values: [target_achieved, moved_toward_target, no_movement, moved_away_from_target, worse]
+      required: false
+    outcome_position:
+      type: integer
+      required: false
+    outcome_notes:
+      type: string
+      required: false
+    next_action:
+      type: string
+      required: false
+      note: "If outcome not target_achieved: iterate, escalate, or accept"
+
+# ─────────────────────────────────────────────────────────────────
+# PORTFOLIO-LEVEL AGGREGATES (for dashboards)
+# ─────────────────────────────────────────────────────────────────
+
+portfolio_aggregates:
+  # Per-client rollups
+  keywords_in_top_3:
+    type: integer
+    note: "Count of keywords where current_position <= 3"
+  keywords_page_1_not_top_3:
+    type: integer
+    note: "Count of keywords 4-10 — highest-ROI push targets"
+  keywords_page_2:
+    type: integer
+    note: "Count of keywords 11-20 — refresh candidates"
+  keywords_page_3_plus:
+    type: integer
+    note: "Count of keywords 21+ — usually needs rebuild not refresh"
+
+  # Movement metrics
+  keywords_improved_period:
+    type: integer
+    note: "Count of keywords with positive position_delta"
+  keywords_declined_period:
+    type: integer
+    note: "Count of keywords with negative position_delta"
+  net_position_movement:
+    type: integer
+    note: "Sum of all position_deltas — positive = portfolio moving up"
+
+  # Journey stage counts
+  stage_20_to_10_active:
+    type: integer
+    note: "Keywords currently 11-20 with an assigned action toward top 10"
+  stage_10_to_5_active:
+    type: integer
+    note: "Keywords currently 6-10 with an assigned action toward top 5"
+  stage_5_to_3_active:
+    type: integer
+    note: "Keywords currently 4-5 with an assigned action toward top 3"
+
+# ─────────────────────────────────────────────────────────────────
+# INTEGRATION POINTS
+# ─────────────────────────────────────────────────────────────────
+
+produced_by:
+  - seo-reporting-intelligence  # monthly rollup owner
+  - seo-forensics-recovery-intelligence  # diagnosis field owner
+  - serp-domination-intelligence  # push-to-top-3 action owner
+
+consumed_by:
+  - seo-master  # for portfolio-wide dashboards
+  - seo-automation-workflow  # for sprint planning
+  - seo-implementation-manager  # for verification-date reminders
+
+storage_options:
+  - google_sheets  # simple client-facing view
+  - big_query      # cross-client portfolio analysis (via Windsor.ai)
+  - postgres       # if agency runs own DB
+  - airtable       # if agency wants collaborative editing
+
+# ─────────────────────────────────────────────────────────────────
+# EXAMPLE ROW (Warner Lakes Dental pilot)
+# ─────────────────────────────────────────────────────────────────
+
+example_row:
+  identity:
+    client_id: "warner-lakes-dental"
+    client_industry: dental
+    keyword: "all on 4 dental implants brisbane"
+    target_url: "https://warnerlakesdental.com.au/all-on-4-dental-implants-warner/"
+    reporting_period: "2026-09"
+  position_data:
+    current_position: 12
+    previous_position: 15
+    position_delta: 3
+    best_position_lifetime: 8
+    weeks_at_current_position: 6
+  target_data:
+    target_position: 3
+    gap_to_target: 9
+    projected_traffic_at_target: 320
+    projected_traffic_delta: 280
+  volume_and_value:
+    monthly_search_volume: 480
+    cpc_estimate: 12.40
+    conversion_potential: high
+    keyword_intent: commercial
+  diagnosis:
+    ranking_issue: content_gap
+    root_cause_evidence: "Forensics report 2026-09-10 — top 3 competitors cover cost comparison + video testimonials which target page lacks"
+  action_plan:
+    assigned_skill: serp-domination-intelligence
+    action_type: offensive_push_to_top_3
+    action_description: "Add Brisbane cost comparison table, 3 video testimonials, AHPRA-compliant risk disclosure section; refresh schema dateModified"
+    priority_score: 9
+  status_tracking:
+    status: in_progress
+    started_date: "2026-09-15"
+    verification_date: "2026-11-15"

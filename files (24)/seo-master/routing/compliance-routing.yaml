@@ -1,0 +1,73 @@
+# Compliance Routing
+# Maps client industry → mandatory compliance layers loaded before content ships.
+# Source of truth: seo-client-classifier v1.3 compliance_layers.
+
+industries:
+  dental:
+    mandatory_gates:
+      - ahpra_compliance_reviewer
+    additional_layers:
+      - therapeutic_goods_act
+      - australian_consumer_law
+    enforcement: hard_gate
+    scope: all_content_touching_actions
+
+  healthcare:
+    mandatory_gates:
+      - ahpra_compliance_reviewer
+    additional_layers:
+      - therapeutic_goods_act
+      - australian_consumer_law
+    enforcement: hard_gate
+    scope: all_content_touching_actions
+
+  pest_control:
+    mandatory_gates: []
+    additional_layers:
+      - apvma_label_rules
+      - australian_standard_3660_1
+      - australian_consumer_law
+      - state_licensing_checks
+    enforcement: content_review_step
+    scope: claim_language + guarantee_wording
+
+  trades:
+    mandatory_gates: []
+    additional_layers:
+      - state_licensing_checks
+      - australian_consumer_law
+    enforcement: content_review_step
+    scope: licence_display + guarantee_wording
+
+  ecommerce:
+    mandatory_gates: []
+    additional_layers:
+      - australian_consumer_law
+    enforcement: content_review_step
+    scope: warranty_refund_delivery_claims
+
+  local_business:
+    mandatory_gates: []
+    additional_layers:
+      - australian_consumer_law
+    enforcement: standard_qa
+    scope: standard
+
+  saas:
+    mandatory_gates: []
+    additional_layers:
+      - australian_consumer_law
+      - privacy_act_1988
+    enforcement: standard_qa
+    scope: data_handling_claims
+
+  other:
+    mandatory_gates: []
+    additional_layers:
+      - australian_consumer_law
+    enforcement: standard_qa
+    scope: standard
+
+# Rule: an industry classified as 'other' means the classifier could not confidently
+# assign an industry. In this case, the orchestrator MUST ask the user for
+# industry confirmation before routing to any specialist skill.

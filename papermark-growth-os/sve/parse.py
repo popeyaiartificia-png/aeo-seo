@@ -64,7 +64,9 @@ def _jsonld_types(node, out: set[str]) -> None:
             queue.extend(v for v in current.values() if isinstance(v, dict | list))
 
 
-_DOCTYPE = re.compile(rb"(?:\xef\xbb\xbf)?\s*(?:<\?xml[^>]*>\s*)?(?:<!--.*?-->\s*)*<!doctype", re.I | re.S)
+# a comment never runs past its own -->: with .*? each run of comments could be split 2^n ways (a crawled page with
+# ~30 empty comments and no doctype would pin a worker), now there is exactly one way
+_DOCTYPE = re.compile(rb"(?:\xef\xbb\xbf)?\s*(?:<\?xml[^>]*>\s*)?(?:<!--(?:(?!-->).)*-->\s*)*<!doctype", re.I | re.S)
 _EMAIL = re.compile(r"\b[\w.+-]+@[\w-]+(?:\.[\w-]+)*\.[a-z]{2,}\b", re.I)
 DEPRECATED_TAGS = ("acronym", "applet", "basefont", "big", "blink", "center", "dir", "font", "frame", "frameset",
                    "isindex", "marquee", "noframes", "strike", "tt")

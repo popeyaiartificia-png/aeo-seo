@@ -1,0 +1,122 @@
+# OSDM SEO — Global Implementation Schema — v4.0
+# Ship-ready implementation records. Consumed by seo-implementation-manager v3.0.
+
+schema_version: "4.0"
+type: implementation_record
+extends: recommendation-schema.yaml
+
+# All fields from recommendation-schema.yaml apply, PLUS:
+
+additional_required_fields:
+
+  ship_status:
+    type: enum
+    values: [ready_to_ship, in_progress, blocked, shipped, verified, reverted]
+
+  qa_status:
+    type: object
+    required: true
+    fields:
+      passed_all_16_qa_items: boolean
+      qa_scored_at: iso8601
+      failing_items: array
+      qa_scorer: string  # which skill or person scored
+    reference: system/final-master-qa-checklist.md
+
+  compliance_gate_status:
+    type: object
+    required: true
+    fields:
+      gate_type: enum [ahpra, apvma, as_3660_1, acl, state_licensing]
+      status: enum [pass, fail, needs_review, not_applicable]
+      final_reviewer: string  # practitioner name or compliance officer
+      approved_at: iso8601
+
+  developer_handoff:
+    type: object
+    required: true
+    fields:
+      handoff_file_path: string  # path to implementation-ready-content-file.md
+      redirects_required:
+        type: array
+        items:
+          from: string
+          to: string
+          redirect_type: enum [301, 302]
+      schema_blocks_required:
+        type: array
+      internal_links_to_add:
+        type: array
+      internal_links_to_remove:
+        type: array
+      assets_required:
+        type: array
+        items:
+          asset_type: enum [image, video, pdf, icon]
+          specifications: string
+          provided_by: enum [client, agency, stock, ai_generated_with_iptc]
+
+  shipping_metadata:
+    type: object
+    fields:
+      shipped_at: iso8601
+      shipped_by: string
+      revision_id: string
+      backup_taken: boolean
+      rollback_plan: string
+
+  verification_schedule:
+    type: object
+    required: true
+    fields:
+      day_1_check:
+        type: string
+        description: "Indexation + no regressions in GSC"
+      day_7_check:
+        type: string
+        description: "Impressions on target queries appearing"
+      day_30_check:
+        type: string
+        description: "Leading indicator trending as predicted"
+      day_60_check:
+        type: string
+        description: "Falsifiability check — has hypothesis been proven wrong?"
+      day_90_check:
+        type: string
+        description: "Lagging indicator (rankings, traffic) shift measurable"
+
+# ─────────────────────────────────────────────────────────────────
+# BLOCKING CONDITIONS
+# ─────────────────────────────────────────────────────────────────
+
+blocking:
+
+  cannot_ship_if:
+    - "qa_status.passed_all_16_qa_items = false"
+    - "compliance_gate_status.status = fail"
+    - "compliance_gate_status.status = needs_review AND no remediation"
+    - "developer_handoff.handoff_file_path is missing"
+    - "expert_voice_source_check.source_captured = false AND content is expert-attributable"
+
+  auto_revert_if:
+    - "day_1_check reveals unintended indexation drop"
+    - "day_7_check reveals GSC error spike"
+    - "any compliance flag raised post-ship by ahpra-compliance-reviewer re-run"
+
+# ─────────────────────────────────────────────────────────────────
+# CROSS-SKILL HANDOFFS
+# ─────────────────────────────────────────────────────────────────
+
+handoffs:
+
+  content-optimizer_to_implementation-manager:
+    output_format: outputs/implementation-ready-content-file.md
+    required_sections: [A, B, C, D, E, F, G, H, I, J, K, L]
+
+  ahpra-compliance-reviewer_to_implementation-manager:
+    output_format: compliance-review-report
+    blocks_ship_on: [critical_breach, unresolved_needs_review]
+
+  seo-implementation-manager_to_seo-reporting-intelligence:
+    output_format: shipping-log
+    fields: [shipped_at, revision_id, expected_indicators, actual_indicators]

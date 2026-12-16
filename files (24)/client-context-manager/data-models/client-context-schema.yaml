@@ -1,0 +1,125 @@
+# Client Context Schema
+# The full context bundle assembled at workflow start by context-builder-engine.
+# One YAML file per client at /client-context/clients/[client-slug]/client-facts.md
+
+client_context:
+  # Identity
+  slug: string                          # kebab-case, e.g. warner-lakes-dental
+  legal_name: string                    # e.g. Warner Lakes Dental Pty Ltd
+  trading_names: list                   # alternative names GBP/citations may use
+  primary_domain: string                # e.g. warnerlakesdental.com.au
+  additional_domains: list              # any secondary domains
+
+  # Classification (populated by seo-client-classifier)
+  industry: enum                        # dental | healthcare | pest_control | ecommerce | trades | local_business | saas | other
+  sub_industry: string                  # e.g. "cosmetic dentistry", "termite specialist"
+  business_model: enum                  # local_service | ecommerce | b2b_services | national_service
+
+  # Compliance layers applicable
+  compliance_gates: list                # from: ahpra, apvma, tga, as_3660_1, as_4349_3, acl, state_licensing
+  compliance_hard_stops: list           # specific hard-stop conditions per client
+
+  # Expert voice
+  expert_voice:
+    primary_expert_name: string         # main dentist / lead technician / SME
+    ahpra_number: string                # for dental/healthcare only
+    licence_numbers: dict               # for pest/trades: { vic_pest_operator: "L12345" }
+    additional_experts: list            # other named experts whose voice may appear
+    expert_voice_source: enum           # verified_website | verified_gbp | client_confirmed | pending_client_input
+    tone_notes: string                  # brief description of how expert speaks
+
+  # Services + geography
+  services:
+    primary: list                       # top revenue services
+    secondary: list                     # other services offered
+    excluded: list                      # services explicitly NOT offered (never write content for these)
+  locations:
+    physical_addresses: list            # for local businesses
+    service_areas: list                 # for service-area businesses (pest, trades)
+    primary_service_city: string        # e.g. "Brisbane" for Warner Lakes
+    metro_only: boolean                 # whether service area is strictly metro
+
+  # Brand voice
+  brand:
+    voice_summary: string               # 2-3 sentence tone description
+    banned_words: list                  # words the client refuses to use
+    banned_words_reason: dict           # why each is banned (compliance, brand, past complaint)
+    preferred_terminology: dict         # e.g. { "cosmetic surgeon": "prosthodontist" }
+    colours: dict                       # brand palette, hex codes
+    fonts: list                         # brand fonts
+
+  # SEO goals (updated periodically)
+  seo_goals:
+    current_quarter: string             # top goal this quarter
+    priority_keywords: list             # keywords driving revenue focus
+    priority_service_pages: list        # URLs where wins matter most
+    target_geo_focus: list              # priority geographic areas for growth
+
+  # Approved link patterns
+  approved_anchor_plans: dict           # keyed by page URL, values = list of approved anchor texts
+  approved_link_sources: list           # domains OK for outreach (per client's brand rules)
+  blocked_link_sources: list            # domains explicitly rejected (past complaints, PBN suspicion)
+
+  # Historical facts to protect (this is critical)
+  regression_watches: list              # things that MUST NOT reappear
+    # Example: for Coolamon Dental
+    # - watch: aggregateRating on Root Canal page
+    #   reason: previously fabricated, removed after audit
+    # - watch: fabricated dentist names (Lucas Triggs, Jeremy Rocher, Tristan Dillon)
+    #   reason: not registered with AHPRA, must never appear
+    # - watch: homepage canonical to /home/
+    #   reason: canonical drift regression previously caused deindexation
+
+  # Technology stack
+  cms: enum                             # wordpress | shopify | wix | webflow | custom | other
+  cms_version: string
+  cms_access: enum                      # full_admin | editor | view_only | none
+  hosting: string                       # cloud provider
+  cdn: string
+  analytics_stack: list                 # ga4, gtm, matomo, etc.
+
+  # Data source configuration (for data-reconciliation-engine)
+  data_sources:
+    ranking_primary: enum               # awr | ahrefs
+    ranking_secondary: enum
+    traffic_primary: enum               # gsc | ga4
+    traffic_secondary: enum
+    known_data_quirks: list             # e.g. "Windsor.ai truncates Ahrefs pulls to 100 rows for this client"
+
+  # Meta
+  onboarded_date: date
+  last_context_refresh: date            # when this file was last updated
+  context_refresh_frequency_days: integer  # how often to re-verify (default 90)
+  managed_by_agency_lead: string        # OSDM team member responsible
+
+# Example: Warner Lakes Dental (abbreviated for schema demo — full file lives in /clients/warner-lakes-dental/)
+example_warner_lakes:
+  slug: warner-lakes-dental
+  legal_name: Warner Lakes Dental
+  primary_domain: warnerlakesdental.com.au
+  industry: dental
+  sub_industry: general and cosmetic dentistry
+  business_model: local_service
+  compliance_gates: [ahpra, tga, acl]
+  compliance_hard_stops:
+    - claim: "painless procedure"
+      because: AHPRA prohibits claim of no discomfort
+    - claim: "best dentist in Brisbane"
+      because: AHPRA prohibits superlatives without proof
+  expert_voice:
+    primary_expert_name: [populated from classifier]
+    expert_voice_source: verified_website
+  locations:
+    primary_service_city: Brisbane
+    physical_addresses:
+      - suburb: Warner
+        state: QLD
+  seo_goals:
+    current_quarter: Rank All-on-4 page top 3 for Brisbane search
+    priority_service_pages:
+      - /all-on-4-dental-implants-warner/
+  regression_watches:
+    - watch: FAQPage schema on All-on-4 page
+      reason: added Sep 2026, must not silently disappear
+    - watch: title tag exact match to approved
+      reason: prior deploy drifted title, cost 2 positions

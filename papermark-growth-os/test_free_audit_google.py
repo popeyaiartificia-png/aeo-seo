@@ -54,7 +54,7 @@ def google_api(calls):
             return ok({})
         assert req.headers["authorization"] == "Bearer tok-secret"
         if "userinfo" in u:
-            return ok({"email": "owner@site.example.com"})
+            return ok({"email": "owner@site.example.com", "email_verified": True})
         if u.endswith("/webmasters/v3/sites"):
             return ok({"siteEntry": [{"siteUrl": "sc-domain:site.example.com", "permissionLevel": "siteOwner"},
                                      {"siteUrl": "https://unverified.com/", "permissionLevel": "siteUnverifiedUser"}]})

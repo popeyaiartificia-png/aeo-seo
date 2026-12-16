@@ -1,0 +1,330 @@
+# MCP Tool Registry
+# Catalogue of all Model Context Protocol servers connected to the OSDM SEO stack.
+# Consumed by: all skills that need to call external tools.
+# Purpose: single source of truth for which MCP handles which capability, which skills use it,
+#          and what fallbacks exist if the MCP is unavailable.
+# Updated: v4.5
+
+mcp_registry:
+  version: "4.5"
+  last_updated: 2026-09-16
+  total_mcps: 16
+
+  # ─────────────────────────────────────────────────────────────
+  # SEO DATA + INTELLIGENCE
+  # ─────────────────────────────────────────────────────────────
+
+  Ahrefs:
+    purpose: Keyword research, backlink data, competitor analysis, brand radar (AI mentions), content helper, site audit
+    endpoint: https://api.ahrefs.com/mcp/mcp
+    tool_count: 60+
+    key_tools:
+      - keywords-explorer-overview
+      - keywords-explorer-matching-terms
+      - keywords-explorer-related-terms
+      - site-explorer-organic-keywords
+      - site-explorer-organic-competitors
+      - site-explorer-top-pages
+      - site-explorer-all-backlinks
+      - site-explorer-referring-domains
+      - site-explorer-anchors
+      - brand-radar-ai-responses
+      - brand-radar-mentions-overview
+      - brand-radar-citations-overview
+      - content-helper-topics
+      - site-audit-issues
+      - gsc-keywords
+      - gsc-pages
+      - gsc-performance-history
+    used_by:
+      - keyword-research-intelligence
+      - seo-competitive-intelligence
+      - authority-building-intelligence
+      - seo-ai-search-intelligence
+      - content-optimizer
+      - technical-seo-auditor
+      - seo-forensics-recovery-intelligence
+      - reporting-intelligence
+    fallback: DataForSEO (via workaround), manual keyword research
+    known_issues:
+      - AU search volumes occasionally lag 30-45 days behind US
+      - Brand Radar AI mentions cover major LLMs only (ChatGPT, Gemini, Claude, Perplexity)
+
+  AWR_MCP:
+    purpose: Rank tracking across search engines with historical data
+    endpoint: https://api.advancedwebranking.com/mcp
+    tool_count: 40+
+    key_tools:
+      - getRankings
+      - rankGetHistory
+      - rankGetGainers
+      - rankGetLosers
+      - rankGetLostRankings
+      - rankGetNewRankings
+      - rankGetDistribution
+      - getVisibilityPerSearchEngines
+      - getVisibilityPerWebsites
+      - peopleAlsoAskGetQuestions
+      - peopleAlsoAskGetSummary
+      - serpGetCurrent
+      - serpGetVolatility
+      - visibilityGetCompetitors
+      - trafficGetEstimates
+    used_by:
+      - keyword-research-intelligence
+      - reporting-intelligence
+      - seo-forensics-recovery-intelligence
+      - seo-competitive-intelligence
+      - seo-growth-loop-engine
+      - serp-domination-intelligence
+    fallback: Ahrefs Rank Tracker (limited), GSC average position (highly aggregated)
+    known_issues:
+      - Rank crawls typically daily; ranking-drop investigations should use 3-day rolling average, not single-day
+      - Tom's Pest Control uses city-specific project setup; do not mix project IDs
+
+  Windsor.ai:
+    purpose: Marketing data pipeline — pulls from 350+ ad platforms and analytics tools into unified schema
+    endpoint: https://mcp.windsor.ai
+    tool_count: 20+
+    key_tools:
+      - get_connectors
+      - get_fields
+      - get_data
+      - get_options
+      - get_destinations
+      - create_destination_task
+    used_by:
+      - reporting-intelligence
+      - seo-forensics-recovery-intelligence
+      - seo-growth-loop-engine
+    fallback: Direct GSC / GA4 / platform APIs
+    known_issues:
+      - Orbit Pest Control has known truncation issue on longer keyword strings — data-reconciliation-engine applies fix
+      - Free tier has 30-day historical limit; paid tier extends to 2 years
+
+  Grid_My_Business:
+    purpose: Local pack rank tracking on geo-grid, GBP audit, review intelligence, citation checks
+    endpoint: https://mcp.gridmybusiness.com/mcp
+    tool_count: 15+
+    key_tools:
+      - Local pack rankings by geo-grid
+      - GBP profile audit
+      - Review velocity tracking
+      - NAP consistency checks
+    used_by:
+      - local-seo-intelligence
+      - reporting-intelligence
+    fallback: Manual geo-grid queries, BrightLocal (external)
+    known_issues:
+      - Grid density defaults to 5x5; dense metros (Melbourne CBD) benefit from 7x7 or 9x9
+
+  # ─────────────────────────────────────────────────────────────
+  # CMS + PUBLISHING
+  # ─────────────────────────────────────────────────────────────
+
+  WordPress.com:
+    purpose: Read/write access to WordPress.com-hosted WordPress sites
+    endpoint: https://public-api.wordpress.com/wpcom/v2/mcp/v1
+    used_by:
+      - seo-implementation-manager
+      - content-optimizer
+    fallback: Manual WP-Admin, XML-RPC, REST API direct
+    known_issues:
+      - Only works for wordpress.com-hosted sites; self-hosted sites use WP_WIBE
+
+  WP_WIBE:
+    purpose: Read/write access to self-hosted WordPress sites (WP_WIBE bridge)
+    endpoint: https://mcp.wpvibe.ai/mcp
+    used_by:
+      - seo-implementation-manager
+      - content-optimizer
+    fallback: Manual WP-Admin, direct SFTP
+    known_issues:
+      - Auto Mover Australia has WP write-path workarounds documented in area file
+      - Requires WP_WIBE plugin installed on target site
+
+  Shopify:
+    purpose: Read/write for Shopify stores — products, collections, pages, blogs, metafields, discounts
+    endpoint: https://setup.shopify.com/mcp
+    tool_count: 40+
+    key_tools:
+      - search_products
+      - get-product
+      - update-product
+      - search_collections
+      - update-collection
+      - create-collection
+      - list-orders
+      - run-analytics-query
+      - graphql_query
+      - graphql_mutation
+    used_by:
+      - content-optimizer (Club X product + collection optimisation)
+      - seo-implementation-manager
+      - reporting-intelligence
+    fallback: Shopify Admin manual, direct GraphQL Admin API
+    known_issues:
+      - Rate limits apply; large batch updates need throttling
+      - Club X Australia is the primary consuming client
+
+  Klaviyo:
+    purpose: Email marketing platform — audiences, campaigns, flows, metrics
+    endpoint: https://mcp.klaviyo.com/mcp
+    used_by:
+      - reporting-intelligence (Club X email-source attribution)
+    fallback: Klaviyo web admin, direct API
+    known_issues:
+      - Currently only Club X uses Klaviyo integration
+
+  Vercel:
+    purpose: Deploy static sites and Next.js apps
+    endpoint: https://mcp.vercel.com
+    used_by:
+      - Not currently used in active client work
+    fallback: Vercel CLI, direct dashboard
+    known_issues: []
+
+  # ─────────────────────────────────────────────────────────────
+  # COMMUNICATION + WORKSPACE
+  # ─────────────────────────────────────────────────────────────
+
+  Gmail:
+    purpose: Read/send emails from connected Gmail account
+    endpoint: https://gmailmcp.googleapis.com/mcp/v1
+    used_by:
+      - reporting-intelligence (client report delivery)
+      - seo-forensics-recovery-intelligence (client comms audit)
+    fallback: Manual Gmail web interface
+    known_issues: []
+
+  Google_Drive:
+    purpose: Read/write files in Google Drive
+    endpoint: https://drivemcp.googleapis.com/mcp/v1
+    used_by:
+      - reporting-intelligence (client report storage)
+      - client-context-manager (client rules storage backup)
+    fallback: Google Drive web interface
+    known_issues: []
+
+  Microsoft_365:
+    purpose: MS365 workspace — Outlook, OneDrive, Teams, SharePoint
+    endpoint: https://microsoft365.mcp.claude.com/mcp
+    used_by:
+      - Not currently used in active client work (Onestop uses Google Workspace)
+    fallback: MS365 web
+    known_issues: []
+
+  # ─────────────────────────────────────────────────────────────
+  # DESIGN + CONTENT
+  # ─────────────────────────────────────────────────────────────
+
+  Figma:
+    purpose: Read Figma design files — components, frames, styles, comments
+    endpoint: https://mcp.figma.com/mcp
+    used_by:
+      - Not currently used in SEO workflows; available for landing page design work
+    fallback: Manual Figma web
+    known_issues: []
+
+  Imagine_MCP:
+    purpose: AI image generation
+    endpoint: https://mcp.imagine.art
+    used_by:
+      - content-optimizer (blog hero images, social previews when brief calls for it)
+    fallback: Manual image sourcing (stock, client-supplied)
+    known_issues:
+      - Never use for medical / clinical illustrations without client sign-off — AHPRA risk
+
+  # ─────────────────────────────────────────────────────────────
+  # REPORTING
+  # ─────────────────────────────────────────────────────────────
+
+  Porter_Metrics:
+    purpose: Looker Studio connector — GA4, GSC, Meta Ads, Google Ads pulled into single dashboard
+    endpoint: https://mcp.portermetrics.com/mcp
+    used_by:
+      - reporting-intelligence (monthly dashboards for dental + pest clients)
+    fallback: Direct Looker Studio manual builds, Windsor.ai
+    known_issues:
+      - Dashboard refresh caches for 4-6 hours; do not treat as real-time
+      - Cebeco is a Porter-connected client for GA4 reports
+
+  # ─────────────────────────────────────────────────────────────
+  # ORCHESTRATION
+  # ─────────────────────────────────────────────────────────────
+
+  composio:
+    purpose: Universal tool access layer — 500+ apps via one MCP, dynamic tool discovery
+    endpoint: https://connect.composio.dev/mcp
+    used_by:
+      - Fallback when a native MCP is unavailable
+    fallback: Direct app APIs
+    known_issues:
+      - Tool schemas must be fetched via COMPOSIO_GET_TOOL_SCHEMAS before use
+      - Not a substitute for native MCPs where available (schema fidelity differs)
+
+# ─────────────────────────────────────────────────────────────
+# USAGE RULES
+# ─────────────────────────────────────────────────────────────
+
+usage_rules:
+
+  - rule: Native MCP preferred over Composio
+    reason: Native MCPs have higher schema fidelity and richer tool descriptions.
+
+  - rule: Ahrefs is authoritative for backlink data; GSC Links is secondary
+    reason: GSC Links samples heavily; Ahrefs has fuller crawl. See data-reconciliation-engine authority hierarchy.
+
+  - rule: GSC is authoritative for indexation state
+    reason: Only Google knows Google's indexation truth. Screaming Frog and Ahrefs are proxies.
+
+  - rule: AWR is authoritative for organic ranking positions
+    reason: Dedicated rank tracker with daily crawls, geo-targeted. Ahrefs Rank Tracker is secondary.
+
+  - rule: GA4 is authoritative for user behaviour (sessions, engagement, conversions)
+    reason: Direct measurement. Windsor.ai and Porter Metrics are pipelines to GA4, not sources.
+
+  - rule: Always reconcile before reporting
+    reason: Never report a metric from a single source when multiple sources exist. Use data-reconciliation-engine.
+
+  - rule: Log MCP tool calls in decision history
+    reason: decision-history-recorder-engine captures which tool call produced which data record.
+
+  - rule: MCP absence is a data quality issue, not a stop condition
+    reason: If MCP is down, mark data_confidence: low and known_data_issues, then proceed with fallback.
+
+# ─────────────────────────────────────────────────────────────
+# ROUTING TABLE (which MCP for which capability)
+# ─────────────────────────────────────────────────────────────
+
+capability_routing:
+  keyword_volume:              [Ahrefs, AWR_MCP]
+  keyword_difficulty:          [Ahrefs]
+  keyword_intent:              [Ahrefs, manual_classification]
+  rank_tracking_daily:         [AWR_MCP]
+  rank_tracking_historical:    [AWR_MCP, Ahrefs]
+  local_rank_tracking:         [Grid_My_Business]
+  backlinks_new_lost:          [Ahrefs]
+  backlink_profile_full:       [Ahrefs]
+  referring_domains:           [Ahrefs]
+  gsc_impressions_clicks:      [Ahrefs.gsc_*, Porter_Metrics, direct_gsc]
+  gsc_indexation:              [direct_gsc]
+  gbp_profile_audit:           [Grid_My_Business]
+  reviews_velocity:            [Grid_My_Business]
+  nap_consistency:             [Grid_My_Business]
+  ai_search_mentions:          [Ahrefs.brand_radar_*]
+  serp_features:               [AWR_MCP.serpGetCurrent, Ahrefs]
+  people_also_ask:             [AWR_MCP.peopleAlsoAsk*, Ahrefs]
+  competitor_keywords:         [Ahrefs.site_explorer_organic_competitors]
+  wordpress_publish:           [WordPress.com, WP_WIBE]
+  shopify_update:              [Shopify]
+  content_freshness_check:     [manual, WP_WIBE, WordPress.com, Shopify]
+  crawl_data:                  [screaming_frog_local_via_parser_engine]
+  email_marketing_metrics:     [Klaviyo]
+  ga4_metrics:                 [Windsor.ai, Porter_Metrics, direct_ga4]
+  ad_platform_metrics:         [Windsor.ai]
+  image_generation:            [Imagine_MCP]
+  looker_dashboards:           [Porter_Metrics]
+  email_send:                  [Gmail]
+  file_storage:                [Google_Drive]
+  fallback_universal:          [composio]

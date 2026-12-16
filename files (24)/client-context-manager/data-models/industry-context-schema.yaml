@@ -1,0 +1,139 @@
+# Industry Context Schema
+# The shape of each file in /client-context/industries/[industry].md
+# One file per industry — these are the canonical, single-source-of-truth industry rules.
+# All downstream SEO skills read from here rather than maintaining their own copies.
+
+industry_context:
+  # Identity
+  industry_key: enum                    # dental | healthcare | pest_control | ecommerce | trades | local_business | saas
+  display_name: string                  # e.g. "Dental Practice"
+  applicable_to: list                   # e.g. sub-industries this covers
+
+  # Compliance layers
+  compliance:
+    required_gates: list                # regulators that always apply
+      # dental example: [ahpra, tga, national_law, acl]
+      # pest example: [apvma, as_3660_1, as_4349_3, state_pest_licensing, acl]
+    hard_stop_claims: list              # phrases that trigger workflow halt
+      # dental: painless, guaranteed result, best dentist, specialist (without registration)
+      # pest: guarantee eradication, 100% pest-free, safe for children (without APVMA label check)
+    restricted_terminology: dict        # word -> reason
+      # dental: { "specialist": "AHPRA restricts to registered specialists only" }
+      # pest: { "eco-friendly": "requires specific evidence per ACCC greenwashing guidance" }
+    required_disclaimers: list          # standard disclaimers that must appear on specific page types
+    common_breach_patterns: list        # patterns audits find most often
+
+  # Content patterns
+  content:
+    typical_page_types: list            # service page, location page, condition page, treatment page, etc.
+    expected_word_counts: dict          # per page type
+    required_page_sections: dict        # per page type, what must appear
+    voice_and_tone: string              # brief style guide
+    unique_value_signals: list          # signals that differentiate this industry's content
+      # dental: expert credentials, before/after (compliance-safe), procedure detail
+      # pest: technician certifications, chemical safety, treatment method detail
+
+  # Schema patterns
+  schema:
+    primary_types: list                 # main schema.org types used
+      # dental: Dentist, MedicalBusiness, LocalBusiness, Physician
+      # pest: PestControlService, LocalBusiness, Service
+    required_properties: dict           # per schema type
+    forbidden_properties: dict          # things that fail validation for this industry
+      # dental: aggregateRating on individual treatment pages without registered review basis
+    common_errors: list                 # what audits typically catch
+
+  # Keyword patterns
+  keywords:
+    intent_distribution: dict           # typical share by intent for this industry
+      # dental: commercial 60%, local 25%, informational 15%
+    high_value_keyword_patterns: list   # patterns that convert
+    low_value_keyword_patterns: list    # patterns that bring wrong traffic
+    seasonal_patterns: dict             # keyword categories with seasonality
+      # pest: termite peaks Sep-Nov, ants Dec-Feb, wasps Nov-Mar
+
+  # Local + geographic patterns
+  local:
+    typical_service_area_shape: enum    # radius | metro | statewide | national
+    gbp_category_recommendations: list  # primary + secondary GBP categories
+    citation_priority_sources: list     # industry-specific directories that carry weight
+    review_response_norms: string       # industry-specific tone for review responses
+
+  # Internal linking patterns
+  internal_linking:
+    hub_and_spoke_pattern: string       # description of typical structure
+    cannibalisation_risk_patterns: list # combinations that historically cannibalise
+    required_link_paths: list           # links every relevant page should have
+
+  # AI search / GEO patterns
+  ai_search:
+    common_query_forms: list            # how users phrase queries to AI assistants for this industry
+    citation_worthy_content_shapes: list  # content shapes AI systems prefer to cite
+    industry_specific_geo_pitfalls: list
+
+  # Competition patterns
+  competition:
+    typical_top3_traits: list           # what usually ranks in this industry
+    common_thin_content_traps: list     # what NOT to do
+    authority_signals_that_move_needle: list  # links, mentions, entities that matter here
+
+  # Data source authority
+  data_sources:
+    ranking_authority: string           # which tool to trust for this industry (usually AWR for AU local)
+    traffic_authority: string
+    industry_specific_tools: list       # e.g. Grid My Business for local, Klaviyo for ecommerce
+
+  # Version tracking
+  last_reviewed: date
+  reviewed_by: string
+  next_review_due: date
+  regulatory_source_urls: list          # e.g. AHPRA advertising guidelines URL, APVMA product database
+
+# Example: dental industry (abbreviated)
+example_dental:
+  industry_key: dental
+  display_name: Dental Practice
+  applicable_to:
+    - general_dentistry
+    - cosmetic_dentistry
+    - orthodontics
+    - dental_implants
+    - paediatric_dentistry
+  compliance:
+    required_gates: [ahpra, tga, national_law, acl]
+    hard_stop_claims:
+      - painless
+      - guaranteed
+      - best dentist
+      - specialist (without AHPRA endorsement verified)
+      - risk-free
+      - permanent (without qualifier)
+    restricted_terminology:
+      specialist: AHPRA restricts to registered specialists only; verify endorsement before using
+      surgeon: Legal only where AHPRA registration explicitly permits
+      painless: Prohibited claim under AHPRA advertising guidelines
+    required_disclaimers:
+      before_after_photos: Individual results may vary; requires patient consent
+      testimonials: Only permitted from patients not currently being treated
+  content:
+    typical_page_types:
+      - homepage
+      - service_page (per treatment)
+      - condition_page
+      - location_page
+      - team_page
+      - faq_page
+      - blog_post
+    expected_word_counts:
+      service_page: 1500-2500
+      homepage: 800-1400
+      blog_post: 1200-2000
+  schema:
+    primary_types: [Dentist, MedicalBusiness, LocalBusiness, Person, FAQPage]
+    forbidden_properties:
+      aggregateRating: Only permitted with genuine registered review basis; fabrication is a known regression pattern
+      reviewCount: Must match actual GBP review count
+  last_reviewed: 2026-09-16
+  reviewed_by: OSDM agency
+  regulatory_source_urls:
+    - https://www.ahpra.gov.au/Publications/Advertising-hub/Advertising-guidelines-and-other-guidance.aspx

@@ -246,7 +246,7 @@ No text, letters, numbers, logos, watermarks, signage, UI elements or borders. N
   function row(it){
     const d = it.draft, busy = !!it.busy, chk = (S.ui.bsChk || {})[it.id], img = it.img || (d?.cover ? {url: d.cover} : null), live = it.stage === 'published' || it.stage === 'scheduled';
     const content = it.busy === 'Writing' || it.busy === 'Raising SEO score' ? spin(it.busy === 'Writing' ? 'Writing' : 'Fixing')
-      : d ? `<span class="bs-done">✓ ${words(d.markdown).toLocaleString()} words</span><span class="bs-mini"><button class="bs-link" data-a="bsPrev" data-x="${it.id}">Preview</button><button class="bs-link" data-a="kitOpen" data-x="${it.id}" title="Copy or download to post on Medium, Tumblr, Blogger…">Off-page kit</button><button class="bs-link" data-a="blogDraft" data-x="${it.id}" ${busy ? 'disabled' : ''} title="Write it again">Rewrite</button></span>`
+      : d ? `<span class="bs-done">✓ ${words(d.markdown).toLocaleString()} words</span><span class="bs-mini"><button class="bs-link" data-a="bsPrev" data-x="${it.id}">Preview</button></span>`
       : `<button class="btn pri sm" data-a="blogDraft" data-x="${it.id}" ${busy ? 'disabled' : ''}>✍ Generate blog</button>${it.err ? `<span class="bs-err" title="${esc(it.err)}">Last try failed</span>` : `<span class="bs-mini">~${eff(it).words} words</span>`}`;
     const image = it.busy === 'Creating image' ? spin('Creating')
       : img ? `<span class="bs-done">✓ ${it.img?.width ? `${it.img.width}×${it.img.height} · ${kb(it.img.bytes)}` : 'Image set'}</span><span class="bs-mini"><button class="bs-link" data-a="bsImg" data-x="${it.id}" ${busy ? 'disabled' : ''}>New image</button></span>`
@@ -263,7 +263,7 @@ No text, letters, numbers, logos, watermarks, signage, UI elements or borders. N
       <div class="bs-step" data-h="Image">${image}</div>
       <div class="bs-step c" data-h="SEO">${ring(it)}</div>
       <div class="bs-step" data-h="Publish">${pub}</div>
-      <div class="bs-more"><button class="btn ghost sm" data-a="bsOpen" data-x="${it.id}" title="Edit and settings">Edit</button><button class="btn ghost sm" data-a="bsDel" data-x="${it.id}" title="Remove from studio" aria-label="Remove">✕</button></div></div>`;
+      <div class="bs-more"><details class="more-menu"><summary class="btn ghost sm" aria-label="More actions" title="More actions">⋯</summary><div class="more-menu-panel"><button data-a="bsOpen" data-x="${it.id}">Edit & settings</button>${d ? `<button data-a="blogDraft" data-x="${it.id}" ${busy ? 'disabled' : ''}>Rewrite</button><button data-a="kitOpen" data-x="${it.id}">Off-page kit</button>` : ''}<button class="danger" data-a="bsDel" data-x="${it.id}">Remove from studio</button></div></details></div></div>`;
   }
 
   // "They can see it": Google result, social card, the article as readers get it, and publish, all in one drawer

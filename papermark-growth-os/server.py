@@ -8,7 +8,7 @@ import base64, csv, io, json, os, re, secrets, threading, time
 from datetime import date, timedelta
 from hashlib import sha256
 from pathlib import Path
-from urllib.parse import parse_qsl, quote
+from urllib.parse import parse_qsl, quote, urlsplit
 
 import accounts
 import db
@@ -18,6 +18,8 @@ from cryptography.hazmat.primitives.asymmetric import padding, rsa
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
+from starlette.datastructures import Headers
+from sve.net import UnsafeURL, resolve_public, system_resolver
 
 HERE = Path(__file__).parent
 KEYS_FILE = HERE / "data" / "keys.json"  # ponytail: plain JSON on this machine; move to a secret store if it ever leaves localhost
@@ -70,11 +72,33 @@ def save_store(s):
 def ids(req: Request):
     return req.headers.get("x-company", ""), req.headers.get("x-project", "")
 
-def keys_for(req: Request):
-    """Project keys override company keys, which override server (.env) keys."""
-    co, pr = ids(req)
+WP_LOGIN = ("WP_URL", "WP_USER", "WP_APP_PASSWORD")
+
+def merged_keys(co, pr):
+    """Project keys override company keys, which override server (.env) keys. A WordPress login is one unit, taken whole
+    from the most specific level that sets WP_URL: a project's (client-settable) address never gets the agency's password."""
     s = store()
-    return {**env_keys(), **s["company"].get(co, {}), **s["project"].get(pkey(co, pr), {})}
+    levels = [env_keys(), s["company"].get(co, {}), s["project"].get(pkey(co, pr), {})]
+    k = {n: v for lv in levels for n, v in lv.items() if n not in WP_LOGIN}
+    wp = next((lv for lv in reversed(levels) if lv.get("WP_URL")), {})
+    return k | {n: wp[n] for n in WP_LOGIN if wp.get(n)}
+
+def keys_for(req: Request):
+    return merged_keys(*ids(req))
+
+def wp_base(k):
+    """The WordPress site to call, only if it is an https address on the public internet: WP_URL is client-settable, and
+    the server sends a login there. ponytail: checked at call time; httpx resolves again (DNS rebinding window), pin
+    the IP with sve's AdapterHTTP if that matters."""
+    base = need(k, "WP_URL").strip().rstrip("/")
+    p = urlsplit(base)
+    try:
+        if p.scheme != "https" or not p.hostname or p.username or p.password:
+            raise UnsafeURL("not https")
+        resolve_public(p.hostname, p.port or 443, system_resolver)
+    except (UnsafeURL, OSError):
+        raise HTTPException(400, "WP_URL must be the https address of a public WordPress site") from None
+    return base
 
 def client_keys(req: Request):
     """A client login's keys: only their project's own, never the company's or the server's."""
@@ -308,7 +332,7 @@ async def keys_test(req: Request):
             r.raise_for_status()
             return {"ok": True, "model": "Bing Webmaster connected"}
         if prov == "wordpress":
-            wp_url = need(k, "WP_URL").rstrip("/")
+            wp_url = wp_base(k)
             wp_user, wp_pass = need(k, "WP_USER"), need(k, "WP_APP_PASSWORD")
             r = httpx.get(f"{wp_url}/wp-json/wp/v2/users/me", auth=(wp_user, wp_pass), timeout=20)
             r.raise_for_status()
@@ -561,7 +585,9 @@ def google_connect(req: Request, company: str = "", project: str = "", domain: s
     now = time.time()
     for n in [n for n, v in _gpending.items() if v["exp"] < now]:
         _gpending.pop(n)
-    _gpending[nonce] = {"exp": now + 600, "company": company, "project": project, "domain": fg.host_of(domain), "back": back}
+    # the user rides in the nonce: a link started by one login and consented to by another person is refused at the callback
+    _gpending[nonce] = {"exp": now + 600, "company": company, "project": project, "domain": fg.host_of(domain), "back": back,
+                        "user": accounts.current(req)["email"]}
     q = {"client_id": cid, "redirect_uri": redirect, "response_type": "code", "scope": GOOGLE_SCOPES, "state": nonce,
          "access_type": "offline", "prompt": "consent select_account", "include_granted_scopes": "true"}
     return RedirectResponse("https://accounts.google.com/o/oauth2/v2/auth?" + fg.urlencode(q))
@@ -569,7 +595,7 @@ def google_connect(req: Request, company: str = "", project: str = "", domain: s
 @app.get("/api/google/callback")
 def google_callback(req: Request, state: str = "", code: str = "", error: str = ""):
     p = _gpending.pop(state, None)
-    if not p or p["exp"] < time.time():
+    if not p or p["exp"] < time.time() or p.get("user") != accounts.current(req)["email"]:
         return RedirectResponse("/?google=expired#setup")
     back = p["back"]
     if error or not code:
@@ -644,6 +670,26 @@ def cross_site(scope) -> tuple[int, bytes] | None:
         return 403, b"Refused: this request came from another website"
     return None
 APP_PASSWORD = env_keys().get("APP_PASSWORD", "")
+_fails: dict = {}  # ponytail: per-IP wrong-password counts in this process; a botnet spreads guesses across IPs
+FAIL_WINDOW, FAIL_MAX = 900, 10  # 10 different wrong passwords from one address → 429 until 15 min after the first
+PROXY_HOPS = int(env_keys().get("TRUSTED_PROXY_HOPS") or 1)  # proxies in front of the app that append to X-Forwarded-For; 0 = none
+
+
+class RealClientIP:
+    """uvicorn's proxy_headers with forwarded_allow_ips="*" (kept for https scheme detection) takes the LEFTMOST
+    X-Forwarded-For entry, which the caller writes, so rate limits and the sign-in throttle could be dodged per request.
+    The host's proxy appends the address it saw: the real client is the PROXY_HOPS-th entry from the right."""
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] in ("http", "websocket") and PROXY_HOPS:
+            xff = b",".join(v for k, v in scope.get("headers") or [] if k == b"x-forwarded-for").decode("latin-1")
+            hops = [h.strip() for h in xff.split(",") if h.strip()]
+            if len(hops) >= PROXY_HOPS:
+                scope["client"] = (hops[-PROXY_HOPS], 0)
+        return await self.app(scope, receive, send)
 
 
 def _with_header(send, header):
@@ -667,6 +713,7 @@ class LoginMiddleware:
         if scope["type"] == "http" and path.startswith(SANDBOXED):
             send = _with_header(send, SANDBOX_CSP)
         if scope["type"] != "http" or path in PUBLIC_PATHS or path.startswith(PUBLIC_PREFIXES):
+            scope.setdefault("state", {})["public"] = True  # nobody signed in: workspace headers mean nothing here
             return await self.app(scope, receive, send)
         if refused := cross_site(scope):  # also on an open localhost server: any website could post to 127.0.0.1
             await send({"type": "http.response.start", "status": refused[0], "headers": [(b"content-type", b"text/plain")]})
@@ -678,12 +725,26 @@ class LoginMiddleware:
             name, _, given = base64.b64decode(auth[6:]).decode().partition(":") if auth.startswith("Basic ") else ("", "", "")
         except ValueError:
             name, given = "", ""
+        ip, now = (scope.get("client") or ("?",))[0], time.time()
+        f = _fails.get(ip)
+        if f and now - f["at"] > FAIL_WINDOW:
+            _fails.pop(ip)
+            f = None
+        if f and len(f["guesses"]) >= FAIL_MAX:
+            await send({"type": "http.response.start", "status": 429, "headers": [
+                (b"retry-after", str(int(f["at"] + FAIL_WINDOW - now) + 1).encode()), (b"content-type", b"text/plain")]})
+            return await send({"type": "http.response.body", "body": b"Too many wrong passwords. Try again later."})
         user = given and await run_in_threadpool(accounts.authenticate, name, given, APP_PASSWORD)
+        if given and not user:  # distinct wrong guesses only: a tab still sending an old password doesn't lock its office out
+            if len(_fails) > 10000:
+                for k in [k for k, v in _fails.items() if now - v["at"] > FAIL_WINDOW]:
+                    _fails.pop(k)
+            _fails.setdefault(ip, {"at": now, "guesses": set()})["guesses"].add(sha256(f"{name}:{given}".encode()).digest())
         if path == "/api/google/connect":  # a browser redirect: the workspace is in the query, not in headers
             q = dict(parse_qsl(scope.get("query_string", b"").decode("latin-1")))
             co, pr = q.get("company", ""), q.get("project", "")
-        else:
-            h = {k.decode("latin-1"): v.decode("latin-1") for k, v in scope.get("headers") or []}
+        else:  # read exactly as the routes do (ids(): the first of repeated headers), so the check is on what gets used
+            h = Headers(scope=scope)
             co, pr = h.get("x-company", ""), h.get("x-project", "")
         if user and not accounts.allowed(user, path, scope.get("method", "GET"), co, pr):
             await send({"type": "http.response.start", "status": 403, "headers": [(b"content-type", b"text/plain")]})
@@ -704,6 +765,7 @@ app.add_middleware(blog_routes.BlogHostMiddleware)  # <slug>.BLOG_BASE_DOMAIN an
 from fastapi.middleware.gzip import GZipMiddleware  # noqa: E402
 
 app.add_middleware(GZipMiddleware, minimum_size=1000)
+app.add_middleware(RealClientIP)  # outermost: every rate limit and the sign-in throttle see the address the proxy saw
 
 
 @app.api_route("/api/{rest:path}", methods=["GET", "POST"])
@@ -726,7 +788,12 @@ def index():
     html = re.sub(r'\./([\w.]+\.(?:js|css))(?:\?v=\w*)?"',
                   lambda m: f'./{m[1]}?v={int((HERE / m[1]).stat().st_mtime) if (HERE / m[1]).exists() else 0}"',
                   (HERE / "index.html").read_text(encoding="utf-8"))
-    return HTMLResponse(html, headers=FRESH)
+    # Only this server's script files and the page's own inline scripts run. The page shows workspace data that clients,
+    # crawled sites and AI write; markup slipped into it (<img onerror=…>, <script>) gets no nonce, so it never runs.
+    nonce = secrets.token_urlsafe(16)
+    csp = f"script-src 'self' 'nonce-{nonce}'; object-src 'none'; base-uri 'none'; frame-ancestors 'self'"
+    return HTMLResponse(html.replace("<script>", f'<script nonce="{nonce}">'),
+                        headers={**FRESH, "Content-Security-Policy": csp, "X-Content-Type-Options": "nosniff"})
 
 @app.get("/{name}")
 def asset(name: str):

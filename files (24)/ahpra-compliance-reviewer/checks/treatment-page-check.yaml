@@ -1,0 +1,8 @@
+page_type: treatment_page
+checks:
+  - claims
+  - risks
+  - testimonials
+  - pricing
+  - practitioner_titles
+  - evidence

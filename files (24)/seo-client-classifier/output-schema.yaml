@@ -1,0 +1,141 @@
+# Client Classifier — Output Schema v1.4
+# Every classification run MUST return this shape.
+# Downstream specialist skills consume these fields directly.
+
+classification:
+  industry:
+    type: string
+    enum: [dental, healthcare, pest_control, trades, ecommerce, local_business, saas, other]
+    required: true
+
+  confidence:
+    type: string
+    enum: [high, medium, low, unknown]
+    required: true
+
+  evidence_used:
+    type: array
+    items: [website, gbp, linkedin, abn_lookup, user_confirmation, session_project_info]
+    required: true
+
+  filename_map:
+    description: Which industry-rules filename each specialist skill should load.
+    example:
+      content_optimizer: pest-control.md
+      schema_intelligence: pest-control.md
+      internal_linking_intelligence: pest-control.md
+    required: true
+
+  client_filename:
+    description: |
+      v4.2 — specific client rules file (loaded on top of industry rules).
+      For dental clients: from content-optimizer/industry-rules/dental-clients/
+      For pest clients: from pest-control-seo-intelligence/industry-rules/
+      NULL if client is unknown (must be registered before content is written).
+    type: string
+    example: warner-lakes-dental-rules.md
+    required: false
+    nullable: true
+
+  client_slug:
+    description: |
+      v4.2 — canonical slug for the identified client.
+      Used across skills to coordinate memory, outputs folder path,
+      Drive folder naming, and cross-skill routing.
+    type: string
+    example: warner-lakes-dental
+    required: false
+    nullable: true
+
+  client_data_depth:
+    description: |
+      v4.2 — signals whether the client rules file is Detailed (facts captured)
+      or Stub (awaits client input). Stub triggers a HARD STOP before content
+      drafting until fact capture is complete.
+    type: string
+    enum: [detailed, stub, unknown]
+    required: false
+    default: unknown
+
+compliance:
+  mandatory_gates:
+    type: array
+    example: [ahpra_compliance_reviewer]
+    required: true
+
+  additional_layers:
+    type: array
+    example: [therapeutic_goods_act, australian_consumer_law]
+    required: true
+
+  enforcement:
+    type: string
+    enum: [hard_gate, content_review_step, standard_qa]
+    required: true
+
+# NEW IN v1.4 — Expert Voice Source
+# Every content-producing skill (content-optimizer, programmatic-seo, seo-conversion,
+# topical-authority, seo-ai-search) reads this field and enforces the voice rule
+# during content production. If status = pending_client_input, downstream skills
+# MUST NOT proceed with content production until resolved.
+expert_voice:
+  required_source_type:
+    type: string
+    description: What kind of expert the content should reflect
+    enum:
+      - main_dentist              # for industry = dental
+      - main_practitioner         # for industry = healthcare
+      - lead_technician           # for industry = pest_control
+      - lead_tradesperson         # for industry = trades
+      - subject_matter_expert     # for industry = ecommerce, saas
+      - business_owner_or_manager # for industry = local_business
+      - unknown                   # for industry = other
+    required: true
+
+  source_details_captured:
+    type: object
+    required: true
+    fields:
+      name:
+        description: Actual person's name — never invented
+        type: string_or_null
+      credentials:
+        description: Actual credentials — AHPRA reg for dental, licence for trades, certifications for pest
+        type: array_or_null
+      years_experience:
+        description: Real years, if provided by client — never invented
+        type: number_or_null
+      specialisations:
+        description: Actual specialisations from client
+        type: array_or_null
+      bio_source_url:
+        description: URL where this info was verified (client site "about" page)
+        type: string_or_null
+
+  status:
+    type: string
+    enum:
+      - captured                    # all required source_details present + verified
+      - partial                     # some details present, some missing — flag missing before content
+      - pending_client_input        # nothing captured — HARD STOP for content skills
+      - generic_brand_voice_only    # client confirmed no individual expert to feature — use brand voice
+    required: true
+
+  hard_rules:
+    - never_invent_names
+    - never_invent_credentials
+    - never_invent_years_of_experience
+    - never_invent_quotes
+    - never_invent_clinical_observations
+    - never_invent_case_studies
+    - never_invent_patient_or_customer_outcomes
+    - never_invent_licence_numbers
+    - never_invent_certifications
+    - never_invent_statistics_specific_to_client
+    - if_info_missing_flag_do_not_fabricate
+
+  downstream_enforcement:
+    - content_optimizer: MUST refuse to produce content if status = pending_client_input
+    - programmatic_seo_intelligence: MUST refuse suburb-page generation if status = pending_client_input
+    - seo_conversion_intelligence: MUST refuse CTA/testimonial copy if status = pending_client_input
+    - ahpra_compliance_reviewer: MUST fail any content that references specific dentist facts absent from source_details_captured

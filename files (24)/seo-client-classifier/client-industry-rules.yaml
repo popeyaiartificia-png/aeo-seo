@@ -1,0 +1,441 @@
+# ============================================================
+# OSDM SEO Client Classifier — Industry Rules v1.2
+# ============================================================
+# Every industry key here MUST match the filename convention
+# used by specialist skills' industry-rules/ folders.
+# Filename rule: <industry_key_with_hyphens>.md
+#   pest_control  → pest-control.md
+#   local_business → local-business.md
+#   ecommerce_local → ecommerce-local.md
+# ============================================================
+
+industries:
+
+  # -----------------------------------------------------------
+  # DENTAL — highest-compliance industry
+  # -----------------------------------------------------------
+  dental:
+    triggers:
+      # --- general ---
+      - dentist
+      - dental clinic
+      - dental practice
+      - dental surgery
+      - family dentist
+      - family dentistry
+      - general dentistry
+      - preventive dentistry
+      - emergency dentist
+      - emergency dental
+      # --- cosmetic ---
+      - cosmetic dentistry
+      - cosmetic dentist
+      - smile makeover
+      - full mouth reconstruction
+      - snap-on smile
+      - dental bonding
+      - composite bonding
+      - teeth whitening
+      - veneers
+      - porcelain veneers
+      - composite veneers
+      # --- implants ---
+      - dental implants
+      - implant dentist
+      - implant dentistry
+      - all-on-4
+      - all on four
+      - all-on-4 dental implants
+      - full mouth implants
+      - single tooth implant
+      # --- orthodontics ---
+      - orthodontist
+      - orthodontics
+      - braces
+      - invisalign
+      - clear aligners
+      # --- restorative ---
+      - crowns
+      - dental crowns
+      - bridges
+      - dental bridges
+      - dentures
+      - fillings
+      - white fillings
+      - composite fillings
+      # --- specialists ---
+      - endodontist
+      - endodontics
+      - root canal
+      - periodontist
+      - periodontics
+      - gum disease
+      - gum treatment
+      - prosthodontist
+      - prosthodontics
+      - oral surgeon
+      - oral surgery
+      - wisdom teeth
+      - wisdom tooth extraction
+      - tooth extraction
+      # --- paediatric / sleep / TMJ ---
+      - paediatric dentist
+      - paediatric dentistry
+      - children's dentist
+      - kids dentist
+      - sedation dentistry
+      - sleep dentistry
+      - TMJ
+      - TMD
+      - bruxism
+      - teeth grinding
+      - night guards
+      - sports mouthguards
+      - custom mouthguards
+    exclude_triggers:
+      - dental supplies (ecommerce)
+      - dental laboratory (b2b)
+      - dental training course (education)
+    compliance:
+      - ahpra
+      - national-law-advertising
+    enabled_modules:
+      - technical-seo-auditor
+      - content-optimizer
+      - internal-linking-intelligence
+      - schema-intelligence
+      - local-seo-intelligence
+      - seo-competitive-intelligence
+      - seo-ai-search-intelligence
+      - ahpra-compliance-reviewer
+      - seo-reporting-intelligence
+
+  # -----------------------------------------------------------
+  # HEALTHCARE — non-dental medical
+  # -----------------------------------------------------------
+  healthcare:
+    triggers:
+      - GP
+      - general practitioner
+      - medical clinic
+      - medical centre
+      - physiotherapist
+      - physio
+      - chiropractor
+      - psychologist
+      - dietitian
+      - podiatrist
+      - optometrist
+      - specialist doctor
+      - surgeon
+      - allied health
+      - cosmetic surgeon
+      - dermatologist
+      - IVF clinic
+      - fertility clinic
+    exclude_triggers:
+      - health blog (media)
+      - medical supplies (ecommerce)
+    compliance:
+      - ahpra
+      - national-law-advertising
+      - therapeutic-goods-act
+    enabled_modules:
+      - technical-seo-auditor
+      - content-optimizer
+      - internal-linking-intelligence
+      - schema-intelligence
+      - local-seo-intelligence
+      - seo-competitive-intelligence
+      - seo-ai-search-intelligence
+      - ahpra-compliance-reviewer
+      - seo-reporting-intelligence
+
+  # -----------------------------------------------------------
+  # PEST CONTROL — separate from local_business (specialists
+  # expect industry_key = pest_control, filename = pest-control.md)
+  # -----------------------------------------------------------
+  pest_control:
+    triggers:
+      # --- general / umbrella ---
+      - pest control
+      - pest management
+      - pest inspection
+      - pre-purchase pest inspection
+      - pre-sale pest inspection
+      - building and pest inspection
+      - general pest control
+      - exterminator
+      - end of lease pest control
+      - bond clean pest control
+      - exit pest control
+      - APVMA-registered
+      - treatment guarantee
+      # --- termites ---
+      - termite control
+      - termite treatment
+      - termite inspection
+      - termite barrier
+      - chemical termite barrier
+      - termite reticulation
+      - termite protection
+      - termite protection cost
+      - termite baiting
+      - termite management plan
+      - AS 3660
+      # --- crawling insects ---
+      - ant control
+      - ant treatment
+      - ant pest control
+      - cockroach control
+      - cockroach treatment
+      - silverfish treatment
+      - silverfish control
+      - bed bug treatment
+      - bed bug control
+      - flea treatment
+      - flea control
+      - beetle pest control
+      - beetle control
+      - borer pest control
+      - borer treatment
+      - wood borer treatment
+      # --- flying insects ---
+      - fly control
+      - mosquito control
+      - mosquito pest control
+      - wasp control
+      - wasp removal
+      - moth control
+      - moth treatment
+      # --- spiders / mites ---
+      - spider control
+      - spider treatment
+      - mite control
+      - mite treatment
+      # --- rodents / mammals ---
+      - rodent control
+      - rat control
+      - mouse control
+      - possum removal
+      - possum control
+      - fox trapping
+      # --- birds ---
+      - bird proofing
+      - bird control
+      - bird netting
+      - bird spikes
+      # --- commercial verticals ---
+      - commercial pest control
+      - office pest control
+      - restaurant pest control
+      - cafe pest control
+      - hospitality pest control
+      - education pest control
+      - school pest control
+      - hospital pest control
+      - aged care pest control
+      - food industry pest control
+      - food safety pest control
+      - HACCP pest control
+      - HACCP-compliant pest control
+      - factory pest control
+      - warehouse pest control
+      - government building pest control
+      - strata pest control
+      - body corporate pest control
+      - construction pest control
+      - pre-construction pest management
+      - farming pest control
+      - agriculture pest control
+      - real estate pest control
+      - tenders pest control
+      - assets and facilities pest management
+    exclude_triggers:
+      - pest control products (ecommerce)
+      - DIY pest control blog (media)
+      - pest control training course (education)
+    compliance:
+      - apvma-label-rules
+      - australian-standard-3660-1
+      - australian-consumer-law
+      - state-licensing-checks
+      - food-safety-standards
+    enabled_modules:
+      - technical-seo-auditor
+      - content-optimizer
+      - internal-linking-intelligence
+      - schema-intelligence
+      - local-seo-intelligence
+      - seo-competitive-intelligence
+      - programmatic-seo-intelligence
+      - seo-ai-search-intelligence
+      - seo-reporting-intelligence
+    disabled_modules:
+      - ahpra-compliance-reviewer
+    notes:
+      - "Commercial verticals (HACCP, aged care, hospital) require heavier compliance disclosure — flag for manual review of guarantees and treatment cycles."
+      - "Termite pages must reference AS 3660.1 where applicable."
+      - "Suburb-page volume is typically 30-50+ pages per client — programmatic-seo-intelligence is mandatory."
+
+  # -----------------------------------------------------------
+  # ECOMMERCE — pure online retail
+  # -----------------------------------------------------------
+  ecommerce:
+    triggers:
+      - online store
+      - online shop
+      - shopify
+      - woocommerce
+      - magento
+      - bigcommerce
+      - product catalog
+      - product listings
+      - shop online
+      - buy online
+      - free shipping
+      - cart
+      - checkout
+      - retail store online
+    exclude_triggers:
+      - services with online booking
+    compliance:
+      - australian-consumer-law
+    enabled_modules:
+      - technical-seo-auditor
+      - content-optimizer
+      - internal-linking-intelligence
+      - schema-intelligence
+      - seo-competitive-intelligence
+      - seo-ai-search-intelligence
+      - seo-conversion-intelligence
+      - seo-reporting-intelligence
+
+  # -----------------------------------------------------------
+  # TRADES — plumbing, electrical, roofing, HVAC etc.
+  # -----------------------------------------------------------
+  trades:
+    triggers:
+      - plumber
+      - plumbing
+      - electrician
+      - electrical services
+      - HVAC
+      - air conditioning installation
+      - roofing
+      - roofer
+      - carpenter
+      - tiler
+      - painter
+      - landscaper
+      - locksmith
+      - handyman
+      - concreter
+      - builder
+      - renovation
+      - solar installer
+      - gutter cleaning
+    compliance:
+      - australian-consumer-law
+      - state-licensing-checks  # e.g. VBA, QBCC
+    enabled_modules:
+      - technical-seo-auditor
+      - content-optimizer
+      - internal-linking-intelligence
+      - schema-intelligence
+      - local-seo-intelligence
+      - seo-competitive-intelligence
+      - programmatic-seo-intelligence  # for suburb pages
+      - seo-ai-search-intelligence
+      - seo-reporting-intelligence
+
+  # -----------------------------------------------------------
+  # LOCAL BUSINESS — service businesses that aren't pest/trades/dental
+  # e.g. cafes, gyms, driving schools, cleaning, salons, mechanics
+  # -----------------------------------------------------------
+  local_business:
+    triggers:
+      - cafe
+      - restaurant
+      - gym
+      - fitness centre
+      - hair salon
+      - beauty salon
+      - massage therapy
+      - driving school
+      - cleaning services
+      - car detailing
+      - mechanic
+      - auto repair
+      - pet grooming
+      - tutoring
+      - photographer
+      - wedding services
+      - real estate agent
+      - accountant
+      - law firm
+    compliance:
+      - australian-consumer-law
+    enabled_modules:
+      - technical-seo-auditor
+      - content-optimizer
+      - internal-linking-intelligence
+      - schema-intelligence
+      - local-seo-intelligence
+      - seo-competitive-intelligence
+      - seo-ai-search-intelligence
+      - seo-reporting-intelligence
+
+  # -----------------------------------------------------------
+  # SAAS — software subscription businesses
+  # -----------------------------------------------------------
+  saas:
+    triggers:
+      - SaaS
+      - software as a service
+      - free trial
+      - pricing plans
+      - subscription software
+      - API access
+      - integrations
+      - workflow automation
+      - platform
+      - dashboard
+      - login
+      - sign up free
+    compliance: []
+    enabled_modules:
+      - technical-seo-auditor
+      - content-optimizer
+      - internal-linking-intelligence
+      - schema-intelligence
+      - seo-competitive-intelligence
+      - seo-ai-search-intelligence
+      - topical-authority-intelligence
+      - seo-conversion-intelligence
+      - seo-reporting-intelligence
+
+  # -----------------------------------------------------------
+  # OTHER — fallback when evidence is insufficient
+  # -----------------------------------------------------------
+  other:
+    triggers: []
+    compliance: []
+    enabled_modules:
+      - technical-seo-auditor
+      - content-optimizer
+      - seo-reporting-intelligence
+    note: "Ask user to confirm industry before running full analysis."
+
+# ============================================================
+# Filename mapping used by specialist skills
+# ============================================================
+industry_filename_map:
+  dental: dental.md
+  healthcare: healthcare.md
+  pest_control: pest-control.md
+  ecommerce: ecommerce.md
+  trades: trades.md
+  local_business: local-business.md
+  saas: saas.md
+  other: null  # no industry-specific file; use skill defaults

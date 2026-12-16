@@ -1,0 +1,111 @@
+# OSDM SEO — Global Recommendation Schema — v4.0
+# Every specialist's recommendation MUST emit this shape.
+# Extends audit-output-schema.yaml with implementation details.
+
+schema_version: "4.0"
+type: recommendation
+extends: audit-output-schema.yaml
+
+# All fields from audit-output-schema.yaml apply, PLUS:
+
+additional_required_fields:
+
+  implementation_effort:
+    type: enum
+    values: [XS, S, M, L, XL]
+    description: |
+      XS: <1 hour (metadata tweak)
+      S: 1-4 hours (single page rewrite)
+      M: 1-2 days (multi-section page rewrite + schema)
+      L: 1-2 weeks (multi-page rewrite or new template)
+      XL: >2 weeks (site-wide migration, architecture change)
+
+  implementation_owner:
+    type: enum
+    values: [seo_team, content_team, dev_team, client, external_agency]
+
+  implementation_dependencies:
+    type: array
+    description: "What must be true before this can be implemented"
+    example:
+      - "Client must supply captured dentist bio"
+      - "Dev team must fix broken canonical tags first (P0 finding #3)"
+
+  implementation_verdict:
+    type: enum
+    values: [Keep, Edit, Expand, Shorten, Rewrite, Remove, Create_new]
+    description: |
+      7-verdict system from content-optimizer v3.2:
+      Keep — no change needed
+      Edit — small change (word swap, sentence tweak)
+      Expand — grow existing section (add depth, add cited detail)
+      Shorten — trim redundant content
+      Rewrite — full section rewrite
+      Remove — delete entirely
+      Create_new — net-new content that doesn't exist yet
+    required_for_content_findings: true
+
+  expert_voice_source_check:
+    type: object
+    description: "Required when recommendation involves expert-attributable content"
+    fields:
+      source_captured: boolean
+      source_type: string
+      allowed_details:
+        type: array
+        description: "Only these captured details can be used — no invention"
+
+  compliance_pre_check:
+    type: object
+    description: "Preliminary compliance check before ahpra-compliance-reviewer runs"
+    fields:
+      layers_checked: array
+      preliminary_status: enum [likely_pass, needs_review, likely_fail]
+      flags_raised: array
+
+  side_by_side_diff:
+    type: object
+    description: "Required for Rewrite verdicts"
+    fields:
+      existing_content: string
+      recommended_content: string
+      change_rationale: string
+      word_count_before: integer
+      word_count_after: integer
+
+  placement:
+    type: string
+    description: "Required for Create_new verdicts — where the new content goes"
+    example: "Between existing 'Overview' and 'Pricing' sections, before final CTA"
+
+# ─────────────────────────────────────────────────────────────────
+# BATCH RECOMMENDATIONS
+# ─────────────────────────────────────────────────────────────────
+
+batch_recommendation:
+  type: array_of_recommendations
+  batch_metadata:
+    client: string
+    date_generated: iso8601
+    orchestrator_version: string
+    total_recommendations: integer
+    p0_count: integer
+    p1_count: integer
+    estimated_total_effort: enum [XS, S, M, L, XL]
+
+# ─────────────────────────────────────────────────────────────────
+# VALIDATION RULES
+# ─────────────────────────────────────────────────────────────────
+
+validation:
+
+  reject_recommendation_if:
+    - "implementation_verdict missing for content finding"
+    - "side_by_side_diff missing for Rewrite verdict"
+    - "placement missing for Create_new verdict"
+    - "expert_voice_source_check missing when content is expert-attributable"
+    - "compliance_pre_check missing for dental/healthcare finding"
+
+  block_publish_if:
+    - "any recommendation has expert_voice_source_check.source_captured = false AND content includes named expert details"
+    - "any recommendation has compliance_pre_check.preliminary_status = likely_fail without remediation"

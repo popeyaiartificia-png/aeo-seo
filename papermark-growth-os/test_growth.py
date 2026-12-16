@@ -335,6 +335,7 @@ def test_visibility_benchmarks(c, monkeypatch):
 
 
 def test_wordpress_schema_publish_and_rollback(c, monkeypatch):
+    monkeypatch.setattr(server, "system_resolver", lambda h, p: ["93.184.216.34"])  # WP_URL must resolve to a public IP
     wp = {"raw": "<p>Hello</p>"}
 
     def fake(method, url, **kw):

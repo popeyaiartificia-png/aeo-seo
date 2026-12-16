@@ -1,0 +1,300 @@
+# OSDM SEO Skill Dependency Map — v4.0
+# Machine-readable dependency graph.
+# Consumed by seo-master orchestrator to resolve prerequisites before running any skill.
+
+schema_version: "4.0"
+last_updated: "2026-09-15"
+
+# ─────────────────────────────────────────────────────────────────
+# DEPENDENCY GRAPH
+# ─────────────────────────────────────────────────────────────────
+# Format: skill.depends_on = [prereqs], skill.provides_to = [consumers]
+# The orchestrator resolves prerequisites via topological sort before running.
+
+dependencies:
+
+  # PREFLIGHT — no dependencies (runs first, always)
+  seo-client-classifier:
+    depends_on: []
+    provides_to: [all]
+    tier_dependency_role: root
+
+  # ORCHESTRATOR — only depends on preflight
+  seo-master:
+    depends_on: [seo-client-classifier]
+    provides_to: [all]
+
+  # COMPLIANCE
+  ahpra-compliance-reviewer:
+    depends_on: [seo-client-classifier, content-optimizer]
+    provides_to: [seo-implementation-manager]
+    activates_when: "industry IN [dental, healthcare]"
+
+  # FOUNDATION
+  technical-seo-auditor:
+    depends_on: [seo-client-classifier]
+    provides_to:
+      - content-optimizer
+      - schema-intelligence
+      - internal-linking-intelligence
+      - seo-forensics-recovery-intelligence
+      - seo-experimentation-intelligence
+
+  keyword-research-intelligence:
+    depends_on: [seo-client-classifier]
+    provides_to:
+      - content-optimizer
+      - seo-competitive-intelligence
+      - serp-domination-intelligence
+      - content-gap-warfare-intelligence
+      - topical-authority-intelligence
+      - programmatic-seo-intelligence
+
+  content-optimizer:
+    depends_on:
+      - seo-client-classifier
+      - keyword-research-intelligence
+      - technical-seo-auditor
+    provides_to:
+      - ahpra-compliance-reviewer
+      - seo-implementation-manager
+      - seo-conversion-intelligence
+
+  internal-linking-intelligence:
+    depends_on: [technical-seo-auditor]
+    provides_to:
+      - content-optimizer
+      - topical-authority-intelligence
+
+  schema-intelligence:
+    depends_on: [technical-seo-auditor]
+    provides_to:
+      - seo-ai-search-intelligence
+      - local-seo-intelligence
+      - content-optimizer
+
+  # LOCAL
+  local-seo-intelligence:
+    depends_on: [seo-client-classifier, technical-seo-auditor, schema-intelligence]
+    provides_to: [content-optimizer]
+    activates_when: "client_has_physical_location OR service_area_model"
+
+  # COMPETITIVE
+  seo-competitive-intelligence:
+    depends_on: [seo-client-classifier, keyword-research-intelligence]
+    provides_to:
+      - content-gap-warfare-intelligence
+      - serp-domination-intelligence
+      - authority-building-intelligence
+
+  # GROWTH
+  seo-ai-search-intelligence:
+    depends_on: [schema-intelligence, content-optimizer]
+    provides_to: [seo-reporting-intelligence]
+
+  authority-building-intelligence:
+    depends_on: [seo-competitive-intelligence]
+    provides_to: [seo-reporting-intelligence]
+
+  topical-authority-intelligence:
+    depends_on:
+      - keyword-research-intelligence
+      - content-gap-warfare-intelligence
+    provides_to:
+      - content-optimizer
+      - internal-linking-intelligence
+
+  serp-domination-intelligence:
+    depends_on:
+      - keyword-research-intelligence
+      - seo-competitive-intelligence
+    provides_to: [content-gap-warfare-intelligence]
+
+  seo-experimentation-intelligence:
+    depends_on: [technical-seo-auditor]
+    provides_to: [seo-reporting-intelligence]
+
+  # SCALED
+  programmatic-seo-intelligence:
+    depends_on:
+      - seo-client-classifier
+      - keyword-research-intelligence
+      - content-optimizer
+    provides_to: [seo-implementation-manager]
+    critical_gate: first_fold_uniqueness_40_percent
+
+  # GAP
+  content-gap-warfare-intelligence:
+    depends_on:
+      - seo-competitive-intelligence
+      - keyword-research-intelligence
+    provides_to:
+      - content-optimizer
+      - topical-authority-intelligence
+
+  # LIFECYCLE
+  seo-forensics-recovery-intelligence:
+    depends_on:
+      - technical-seo-auditor
+      - keyword-research-intelligence
+    provides_to: [content-optimizer]
+
+  seo-conversion-intelligence:
+    depends_on: [content-optimizer]
+    provides_to: [seo-implementation-manager]
+
+  seo-implementation-manager:
+    depends_on: [content-optimizer, ahpra-compliance-reviewer]
+    provides_to: [seo-reporting-intelligence]
+
+  seo-reporting-intelligence:
+    depends_on:
+      - technical-seo-auditor
+      - seo-implementation-manager
+    provides_to: []
+
+  seo-automation-workflow:
+    depends_on: [seo-master]
+    provides_to: []
+
+# ─────────────────────────────────────────────────────────────────
+# CANONICAL EXECUTION ORDERS (topological sort resolved)
+# ─────────────────────────────────────────────────────────────────
+
+canonical_orders:
+
+  full_seo_audit_flow:
+    - seo-client-classifier
+    - technical-seo-auditor
+    - keyword-research-intelligence
+    - schema-intelligence
+    - seo-competitive-intelligence
+    - content-gap-warfare-intelligence
+    - serp-domination-intelligence
+    - local-seo-intelligence  # if applicable
+    - internal-linking-intelligence
+    - topical-authority-intelligence
+    - content-optimizer
+    - seo-ai-search-intelligence
+    - authority-building-intelligence
+    - ahpra-compliance-reviewer  # if dental/healthcare
+    - seo-conversion-intelligence
+    - seo-implementation-manager
+    - seo-reporting-intelligence
+
+  outrank_competitor_flow:
+    - seo-client-classifier
+    - keyword-research-intelligence
+    - seo-competitive-intelligence
+    - serp-domination-intelligence
+    - content-gap-warfare-intelligence
+    - topical-authority-intelligence
+    - content-optimizer
+    - authority-building-intelligence
+    - ahpra-compliance-reviewer  # if dental/healthcare
+    - seo-implementation-manager
+    - seo-reporting-intelligence
+
+  suburb_batch_flow:
+    - seo-client-classifier
+    - keyword-research-intelligence
+    - programmatic-seo-intelligence
+    - content-optimizer
+    - internal-linking-intelligence
+    - schema-intelligence
+    - ahpra-compliance-reviewer  # if dental/healthcare
+    - seo-implementation-manager
+
+  traffic_recovery_flow:
+    - seo-client-classifier
+    - technical-seo-auditor
+    - seo-forensics-recovery-intelligence
+    - keyword-research-intelligence
+    - content-gap-warfare-intelligence
+    - content-optimizer
+    - internal-linking-intelligence
+    - seo-implementation-manager
+    - seo-reporting-intelligence
+
+# ─────────────────────────────────────────────────────────────────
+# DEPENDENCY VIOLATIONS (block execution)
+# ─────────────────────────────────────────────────────────────────
+
+violations:
+  - name: skipping_classifier
+    condition: "any_skill_runs_without_seo-client-classifier_output"
+    action: block_execution
+    remediation: "Run seo-client-classifier first"
+
+  - name: content_without_keyword_research
+    condition: "content-optimizer_runs_without_keyword-research-intelligence_output"
+    action: block_execution
+    remediation: "Run keyword-research-intelligence first"
+
+  - name: dental_content_without_ahpra
+    condition: "content-optimizer_produces_dental_content AND ahpra-compliance-reviewer_did_not_run"
+    action: block_publish
+    remediation: "Run ahpra-compliance-reviewer before implementation-manager"
+
+  - name: programmatic_without_uniqueness_gate
+    condition: "programmatic-seo-intelligence_output AND first_fold_uniqueness < 40%"
+    action: block_publish
+    remediation: "Regenerate suburb-specific content until uniqueness threshold met"
+
+  # Phase 3 additions
+  shopify-ecommerce-seo-intelligence:
+    depends_on:
+      - technical-seo-auditor  # v3.0 — technical foundation
+      - content-optimizer      # v3.2 — content standards
+      - schema-intelligence    # v5.0 — Product schema
+      - internal-linking-intelligence  # v4.0 — link engineering
+    feeds_into:
+      - seo-implementation-manager
+      - seo-reporting-intelligence
+      - seo-conversion-intelligence
+    works_alongside:
+      - clubx-collection-optimisation  # plugin skill for execution
+      - clubx-product-optimisation     # plugin skill for execution
+      - clubx-spelling-grammar         # plugin skill
+
+  pest-control-seo-intelligence:
+    depends_on:
+      - technical-seo-auditor
+      - content-optimizer
+      - schema-intelligence
+      - local-seo-intelligence           # v4.0 — LocalBusiness schema, GBP
+      - programmatic-seo-intelligence    # v1.2 — for suburb rollouts
+    feeds_into:
+      - seo-implementation-manager
+      - seo-reporting-intelligence
+    works_alongside:
+      - pest-control-seo-master          # plugin skill for execution
+      - bugfree-suburb-page              # plugin skill for BugFree suburb rollout
+      - orbit-service-page-content       # plugin skill for Orbit
+      - termite-cost-city-analysis       # plugin skill for Tom's city framework
+
+  seo-content-production-intelligence:
+    depends_on:
+      - content-optimizer                # v3.2 — content standards
+      - ahpra-compliance-reviewer        # v1.1 — AHPRA gate for dental
+      - schema-intelligence              # v5.0 — author schema
+    references:
+      - system/expert-voice-protocol.md
+      - system/no-invention-rules.md
+      - engines/ai-answer-extraction-engine.md  # passage citability
+    feeds_into:
+      - seo-implementation-manager
+      - seo-reporting-intelligence
+    works_alongside:
+      - ruby-kane-blog                 # plugin
+      - jax-calder-blog                # plugin
+      - kai-sterling-blog              # plugin
+      - clubx-harper-blog              # plugin
+      - warner-lakes-dental-blog       # plugin
+      - macquarie-dental-blog          # plugin
+      - bugfree-suburb-page            # plugin
+      - orbit-service-page-content     # plugin
+      - dental-seo-master              # plugin
+      - pest-control-seo-master        # plugin
+      - termite-cost-city-analysis     # plugin
+      - car-transport-page-seo         # plugin

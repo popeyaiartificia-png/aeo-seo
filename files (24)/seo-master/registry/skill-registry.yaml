@@ -1,0 +1,313 @@
+# OSDM SEO Skill Registry — v4.2
+# Machine-readable canonical index of all skills in the stack.
+# Consumed by seo-master orchestrator at runtime to route tasks.
+# Human-readable version: registry/seo-skill-registry.md
+
+schema_version: "4.2"
+last_updated: "2026-09-16"
+total_skills: 25
+stack_version: v4.2
+
+# ─────────────────────────────────────────────────────────────────
+# PREFLIGHT (runs before every task)
+# ─────────────────────────────────────────────────────────────────
+
+skills:
+  seo-client-classifier:
+    version: v1.4
+    tier: preflight
+    role: "Detect industry, capture expert voice source, activate compliance layers"
+    is_mandatory: true
+    runs_before: [all]
+    produces:
+      - client_industry
+      - expert_voice_source
+      - expert_voice_status
+      - compliance_layers_active
+      - routing_map
+    hard_stop_conditions:
+      - expert_voice_status == "pending_client_input"
+    industries_supported:
+      - dental
+      - healthcare
+      - pest_control
+      - trades
+      - ecommerce
+      - local_business
+      - saas
+      - other
+
+  seo-master:
+    version: v4.0
+    tier: orchestrator
+    role: "Central orchestrator — routes tasks to specialists based on classification + intent"
+    is_mandatory: true
+    depends_on: [seo-client-classifier]
+    consumes:
+      - registry/skill-trigger-map.yaml
+      - registry/skill-dependency-map.yaml
+      - registry/skill-version-map.yaml
+      - routing/compliance-routing.yaml
+      - data-models/client-context-model.yaml
+    enforces:
+      - system/thinking-framework.md
+      - system/no-invention-rules.md
+      - system/expert-voice-protocol.md
+      - system/final-master-qa-checklist.md
+      - data-models/audit-output-schema.yaml
+      - data-models/recommendation-schema.yaml
+      - data-models/implementation-schema.yaml
+      - data-models/reporting-schema.yaml
+    produces:
+      - outputs/master-run-final-output.md (17-section wrapper)
+      - outputs/implementation-ready-content-file.md (Section 17 ship deliverable)
+
+# ─────────────────────────────────────────────────────────────────
+# COMPLIANCE (conditional — activated by classifier routing)
+# ─────────────────────────────────────────────────────────────────
+
+  ahpra-compliance-reviewer:
+    version: v1.1
+    tier: compliance
+    role: "AHPRA advertising compliance review for dental + healthcare content"
+    activates_when:
+      industry: [dental, healthcare]
+    depends_on: [seo-client-classifier]
+    runs_after: [content-optimizer]
+    is_blocking: true
+    v1_1_additions: [invented-claims check per no-invention-rules]
+
+# ─────────────────────────────────────────────────────────────────
+# FOUNDATION (technical + on-page baseline)
+# ─────────────────────────────────────────────────────────────────
+
+  technical-seo-auditor: v3.0  # was v2.0 pre-Batch-J
+    version: v2.0
+    tier: foundation
+    role: "Crawlability, indexation, Core Web Vitals (INP not FID), redirects, schema presence"
+    depends_on: [seo-client-classifier]
+    provides_to: [all]
+    industries_supported: [all]
+
+  technical-seo-auditor:
+    version: v3.0
+    tier: foundation
+    role: "Crawlability, indexation, Core Web Vitals, JavaScript rendering, log-file analysis, hreflang, migration SEO, crawl budget"
+    depends_on: [seo-client-classifier]
+    provides_to:
+      - keyword-research-intelligence
+      - content-optimizer
+      - schema-intelligence
+      - seo-forensics-recovery-intelligence
+      - seo-implementation-manager
+
+  keyword-research-intelligence:
+    version: v2.0
+    tier: foundation
+    role: "SERP intent, volume, difficulty, keyword clusters, PAA discovery"
+    depends_on: [seo-client-classifier]
+    provides_to: [content-optimizer, serp-domination-intelligence, content-gap-warfare-intelligence]
+
+  content-optimizer:
+    version: v3.2
+    tier: foundation
+    role: "7-verdict system (Keep/Edit/Expand/Shorten/Rewrite/Remove/Create new), expert voice, no-invention, industry-rules"
+    depends_on:
+      - seo-client-classifier
+      - keyword-research-intelligence
+      - technical-seo-auditor
+    provides_to:
+      - seo-implementation-manager
+      - ahpra-compliance-reviewer (if dental/healthcare)
+    output_conforms_to: outputs/implementation-ready-content-file.md
+
+  internal-linking-intelligence:
+    version: v4.0
+    tier: foundation
+    role: "Money-page support, orphan resolution, anchor variety, hub-spoke architecture"
+    depends_on: [technical-seo-auditor]
+    provides_to: [content-optimizer, topical-authority-intelligence]
+
+  schema-intelligence:
+    version: v5.0
+    tier: foundation
+    role: "Structured data audit + currency updates 2024-2026 (retired schemas + INP + IPTC AI images + YMYL expansion)"
+    depends_on: [technical-seo-auditor]
+    provides_to: [seo-ai-search-intelligence, local-seo-intelligence]
+
+# ─────────────────────────────────────────────────────────────────
+# LOCAL + COMPETITIVE
+# ─────────────────────────────────────────────────────────────────
+
+  local-seo-intelligence:
+    version: v4.0
+    tier: local
+    role: "GBP, Maps, geo-grid, citations, NAP, local pack, service-area targeting"
+    activates_when:
+      client_has_physical_location: true
+      OR:
+        service_area_model: true
+    depends_on: [seo-client-classifier, technical-seo-auditor]
+
+  seo-competitive-intelligence:
+    version: v4.0
+    tier: competitive
+    role: "Competitor SERP forensics, backlink gap, entity gap, opportunity roadmap"
+    depends_on: [seo-client-classifier, keyword-research-intelligence]
+    provides_to: [content-gap-warfare-intelligence, serp-domination-intelligence]
+
+# ─────────────────────────────────────────────────────────────────
+# GROWTH + AUTHORITY
+# ─────────────────────────────────────────────────────────────────
+
+  seo-ai-search-intelligence:
+    version: v2.0
+    tier: growth
+    role: "AI Search visibility — passage citability (134-167 words), rejects 3 myths (llms.txt, chunking, AI-specific keywords)"
+    depends_on: [schema-intelligence, content-optimizer]
+
+  authority-building-intelligence:
+    version: v1.0
+    tier: growth
+    role: "External authority — backlinks, brand mentions, citations, industry-body membership"
+    depends_on: [seo-competitive-intelligence]
+
+  topical-authority-intelligence:
+    version: v1.1
+    tier: growth
+    role: "Hub-spoke architecture, entity coverage, topical clusters"
+    depends_on: [keyword-research-intelligence, content-gap-warfare-intelligence]
+    provides_to: [content-optimizer, internal-linking-intelligence]
+
+  serp-domination-intelligence:
+    version: v1.0
+    tier: growth
+    role: "SERP feature capture — PAA, AI Overview, video, image pack, People Also Search"
+    depends_on: [keyword-research-intelligence, seo-competitive-intelligence]
+
+  seo-experimentation-intelligence:
+    version: v1.0
+    tier: growth
+    role: "Hypothesis testing, controlled experiments, A/B tests for SEO changes"
+    depends_on: [technical-seo-auditor]
+
+# ─────────────────────────────────────────────────────────────────
+# SCALED + GAP
+# ─────────────────────────────────────────────────────────────────
+
+  programmatic-seo-intelligence:
+    version: v1.2
+    tier: scaled
+    role: "Scaled page builds — suburb pages, route pages, service+location matrices, with originality gates"
+    depends_on: [seo-client-classifier, keyword-research-intelligence, content-optimizer]
+    critical_gate: first_fold_uniqueness_40_percent
+
+  content-gap-warfare-intelligence:
+    version: v4.1
+    tier: gap
+    role: "Gap detection — sections, entities, FAQs, comparisons, E-E-A-T, trust signals, AI citation gaps"
+    depends_on: [seo-competitive-intelligence, keyword-research-intelligence]
+
+# ─────────────────────────────────────────────────────────────────
+# LIFECYCLE
+# ─────────────────────────────────────────────────────────────────
+
+  seo-forensics-recovery-intelligence:
+    version: v1.0
+    tier: lifecycle
+    role: "Traffic drop diagnosis, algorithm-impact analysis, recovery plan"
+    depends_on: [technical-seo-auditor, keyword-research-intelligence]
+
+  seo-conversion-intelligence:
+    version: v1.1
+    tier: lifecycle
+    role: "On-page conversion optimisation, CRO for SEO landing pages"
+    depends_on: [content-optimizer]
+
+  seo-implementation-manager:
+    version: v3.0
+    tier: lifecycle
+    role: "Execution coordination — dev handoff, sign-offs, change tracking"
+    depends_on: [all_content_producers]
+
+  seo-reporting-intelligence:
+    version: v5.0
+    tier: lifecycle
+    role: "Monthly reports, KPI dashboards, ranking + traffic + conversion trends"
+    depends_on: [technical-seo-auditor, seo-implementation-manager]
+
+  seo-automation-workflow:
+    version: v3.0
+    tier: lifecycle
+    role: "Agency operating rules, escalation, quality gates"
+    depends_on: [seo-master]
+
+# ─────────────────────────────────────────────────────────────────
+# TIER SUMMARY
+# ─────────────────────────────────────────────────────────────────
+
+tiers:
+  preflight: [seo-client-classifier]
+  orchestrator: [seo-master]
+  compliance: [ahpra-compliance-reviewer]
+  foundation: [technical-seo-auditor, keyword-research-intelligence, content-optimizer, internal-linking-intelligence, schema-intelligence]
+  local: [local-seo-intelligence]
+  competitive: [seo-competitive-intelligence]
+  growth: [seo-ai-search-intelligence, authority-building-intelligence, topical-authority-intelligence, serp-domination-intelligence, seo-experimentation-intelligence]
+  scaled: [programmatic-seo-intelligence]
+  gap: [content-gap-warfare-intelligence]
+  lifecycle: [seo-forensics-recovery-intelligence, seo-conversion-intelligence, seo-implementation-manager, seo-reporting-intelligence, seo-automation-workflow]
+
+# ─────────────────────────────────────────────────────────────────
+# ENFORCEMENT
+# ─────────────────────────────────────────────────────────────────
+
+enforcement:
+  every_master_run_must:
+    - complete_preflight_first: seo-client-classifier
+    - activate_compliance_per_industry: routing/compliance-routing.yaml
+    - apply_thinking_framework: system/thinking-framework.md
+    - enforce_no_invention: system/no-invention-rules.md
+    - produce_17_section_output: outputs/master-run-final-output.md
+    - pass_16_item_qa: system/final-master-qa-checklist.md
+    - produce_ship_deliverable: outputs/implementation-ready-content-file.md
+
+  blocking_conditions:
+    - any_qa_item_fail: true
+    - any_critical_compliance_breach: true
+    - expert_voice_status_pending: true
+    - unresolved_cannibalisation: true
+    - unresolved_p0_technical: true
+
+  shopify-ecommerce-seo-intelligence:
+    version: v1.0
+    status: production
+    category: vertical-specific
+    depends_on: [technical-seo-auditor, content-optimizer, schema-intelligence, internal-linking-intelligence]
+    engines_count: 7
+    industry_rules: [clubx-rules, general-ecommerce-rules]
+    workflows: [collection-audit-workflow, product-audit-workflow]
+    description: "Shopify-specific SEO patterns for Australian ecommerce clients — collection structure, product metafields, faceted navigation, schema at scale, migration SEO"
+    australian_clients: [Club X Australia, future ecommerce clients]
+
+  pest-control-seo-intelligence:
+    version: v1.0
+    status: production
+    category: vertical-specific
+    depends_on: [technical-seo-auditor, content-optimizer, schema-intelligence, local-seo-intelligence, programmatic-seo-intelligence]
+    engines_count: 6
+    industry_rules: [toms-pest-control-rules, orbit-rules, bugfree-rules, dawsons-rules]
+    libraries: [australian-pest-species-library, seasonal-pest-activity-library]
+    description: "Pest control vertical playbook — pest species content, seasonal calendar, APVMA product handling, suburb page architecture, technician credentials, commercial pest differentiation"
+    australian_clients: [Toms Pest Control Melbourne, Orbit Pest Control Melbourne, BugFree Pest Control Melbourne, Dawsons Pest Control]
+
+  seo-content-production-intelligence:
+    version: v1.0
+    status: production
+    category: production-workflow
+    depends_on: [content-optimizer, ahpra-compliance-reviewer, schema-intelligence]
+    engines_count: 7
+    industry_rules: [dental-content-production, pest-content-production, ecommerce-content-production, trades-content-production]
+    workflows: [blog-production-workflow, service-page-rebuild-workflow, author-onboarding-workflow]
+    description: "Content production workflow — author routing, content briefing, review cycle, publish gate, photo capture, velocity planning, client copy rewriting"
+    australian_clients: [all Onestop portfolio]
