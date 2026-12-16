@@ -267,8 +267,8 @@
       ${isClient() // team workload shows who (and which AI agent) does the work: not for clients
         ? `<div class="clo-grid g-1-1">${clPanel('Work pipeline', pipeline(items), clMore('tasks', 'Board'))}${clPanel('Progress by area', byArea(items))}</div>
       <div class="clo-grid g-1-1">${clPanel('AI answer visibility', aiSummary(), clMore('aivis', 'Details'))}</div></section>`
-        : `<div class="clo-grid g-1-1">${clPanel('Work pipeline', pipeline(items), clMore('tasks', 'Board'))}${clPanel('Team workload', workload(items), clMore('team', 'Team'))}</div>
-      <div class="clo-grid g-1-1">${clPanel('AI answer visibility', aiSummary(), clMore('aivis', 'Details'))}${clPanel('Progress by area', byArea(items))}</div></section>`}`;
+        : `<div class="clo-grid g-1-1">${clPanel('Work pipeline', pipeline(items), clMore('tasks', 'Board'))}${clPanel('Progress by area', byArea(items))}</div>
+      <div class="clo-grid g-1-1">${clPanel('AI answer visibility', aiSummary(), clMore('aivis', 'Details'))}${clPanel('Team workload', workload(items), clMore('team', 'Team'))}</div></section>`}`; // paired by height: lists with lists, charts with charts
   }
   const prevHome = VIEWS.home;
   VIEWS.home = function(){
@@ -402,7 +402,7 @@
   // (for blocks with no hook of their own): the closest card around the matching heading is removed.
   // How the agency works (agents, models, autopilot, setup gates, cost meters) — never shown to clients.
   const CL_HIDE = ['.fab', '#gqaibar', '.vos-fab', '.panel-chat', '.mchat', '.tb-options', '[data-a="notif"]',
-    '.ap-hd-st', '.p9-act', '.ovx-gate', '.aph-set', 'details.aplg', '.ov-next', '.ov-feat-cta', '.aq-budget',
+    '.ap-hd-st', '.p9-act', '.ovx-ai', '.ovx-gate', '.aph-set', 'details.aplg', '.ov-next', '.ov-feat-cta', '.aq-budget',
     '.ob-fill', '.cmd', '.mf-flow', '.flow', '.fast-strip', '.setup-help', '.aph-bar', '.pill.ai', '[data-sec="score"]', '[data-workspace-detail="is-upload"]'];
   const CL_HIDE_TEXT = [ // [selector, text, closest block to remove]
     ['.nav-footer .navsec', /^\s*Demo\s*$/],
@@ -412,7 +412,7 @@
     ['.ov-panel-h h2', /My queue/, '.ov-panel'],
     ['.pill, span.faint', /backend/i],
     ['.note, p.faint', /^\s*(Launch will|Rules:|Drag a card)|Run the module/],
-    ['.aph-kn', /Runs daily/],
+    ['.aph-kn', /Runs (daily|every morning)/],
     ['b', /Page-wise workflow|Upcoming follow-ups|^\s*Create a blog\s*$/, '.card'],
     ['h2', /^\s*New content piece\s*$/, '.card'],
     ['h3', /^\s*What the AI sees\s*$/, '.card'],

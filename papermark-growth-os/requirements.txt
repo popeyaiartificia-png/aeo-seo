@@ -15,3 +15,4 @@ dnspython>=2.6
 segno>=1.6
 reportlab>=4.2
 playwright>=1.48
+tzdata>=2024.1

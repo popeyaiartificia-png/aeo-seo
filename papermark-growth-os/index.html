@@ -1969,25 +1969,22 @@ function vHome(){
   const r = S.runs[0], health = projectHealth(), hs = ovHealth(health);
   const PRC={P0:'var(--bad)',P1:'#E8590C',P2:'var(--warn)',P3:'var(--ink3)'}, prio=['P0','P1','P2','P3'].map(p=>[p,open.filter(i=>i.prio===p).length]);
   const share=(a,b)=>b?Math.round(100*a/b):0, apPct=share(appr.length,open.length), donePct=share(done.length,S.items.length);
-  const kpi=(c,ic,label,val,note,extra='',tip='')=>`<div class="aph-k" style="--c:${c}"${tip?` title="${esc(tip)}"`:''}><span class="aph-ki" aria-hidden="true">${ovIcon(ic)}</span><div class="aph-kb"><span class="aph-kl">${label}</span><span class="aph-kv">${val}</span>${extra}<span class="aph-kn">${note}</span></div></div>`;
-  const pb=(pct,lbl)=>`<span class="aph-pb" role="meter" aria-label="${lbl}" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><i style="width:${pct}%"></i></span>`;
+  const stat=(label,val,note,bar,tip='')=>`<div class="p9-s"${tip?` title="${esc(tip)}"`:''}><span class="p9-k">${label}</span><span class="p9-v">${val}</span>${bar}<span class="p9-n">${note}</span></div>`;
+  const pb=(pct,lbl,c='')=>`<span class="p9-bar" role="meter" aria-label="${lbl}" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><i style="width:${pct}%${c?';background:'+c:''}"></i></span>`;
   const hTone=hs[1]==='bad'?'var(--bad)':hs[1]==='warn'?'var(--warn)':'var(--ok)';
-  const ctx=`${S.project.domain||S.project.name} · ${aiWork.length} task${aiWork.length===1?'':'s'} with AI agents`;
-  return `${AP_HEAD_CSS}${OVX_CSS}
-  <div class="hd ap-hd"><div><h1>Overview</h1><span class="ap-hd-st" title="${esc(S.project.name)}">${esc(ctx)}</span></div></div>${gate()}
+  return `${AP_HEAD_CSS}${P9_CSS}${OVX_CSS}
+  <header class="hd ap-hd p9-hd"><div class="p9-ttl"><h1>Overview</h1><p class="p9-sub"><span class="p9-state ${hs[1]}" title="${esc(S.project.name)} · project health: ${hs[0].toLowerCase()}">${esc(S.project.domain||S.project.name)}</span><span class="ovx-ai">${aiWork.length} task${aiWork.length===1?'':'s'} with AI agents</span></p></div>
+   <div class="p9-act ovx-act"><div class="ovx-auto"><span class="p9-fl" id="ovx-auto" title="When on, agents diagnose, assign, draft, implement and verify. Humans approve.">Autopilot</span><div class="aph-seg" role="radiogroup" aria-labelledby="ovx-auto">${[['off','Off'],['on','On']].map(([v,l])=>`<label><input type="radio" name="ovAuto" value="${v}" data-ch="ovAuto" ${(v==='on')===!!S.autopilot?'checked':''}><span>${l}</span></label>`).join('')}</div></div>
+    <button class="p9-b pri" data-a="report" title="Run report & plan next steps: reads the checklist, Search Console, rank tracker, backlinks and competitor monitor, writes the report and creates routed tasks">${ovIcon('chart')}Run report</button></div></header>${gate()}
   <div class="ov ovx">
-  <div class="card aph" aria-label="Project at a glance"><div class="aph-bar">
-    <div class="aph-set"><div class="aph-f"><span class="aph-fl" id="ovx-auto" title="When on, agents diagnose, assign, draft, implement and verify. Humans approve.">Autopilot</span><div class="aph-seg" role="radiogroup" aria-labelledby="ovx-auto">${[['off','Off'],['on','On']].map(([v,l])=>`<label><input type="radio" name="ovAuto" value="${v}" data-ch="ovAuto" ${(v==='on')===!!S.autopilot?'checked':''}><span>${l}</span></label>`).join('')}</div></div></div>
-    <div class="aph-act"><button class="btn sm pri" data-a="report" title="Run report & plan next steps: reads the checklist, Search Console, rank tracker, backlinks and competitor monitor, writes the report and creates routed tasks">${ico('chart')} Run report</button></div></div>
-   <div class="aph-kpi">
-    ${kpi(hTone,'pulse','Project health',`${health}<small>/ 100</small>`,`<b class="ov-hs ${hs[1]}">${hs[0]}</b>`,pb(health,'Project health'),'Weighted page checks minus open issues')}
-    ${kpi('#3b6ef5','clipboard','Open tasks',open.length,prio.map(([p,n])=>`${n} ${p}`).join(' · '),`<span class="aph-pb ovx-split" role="img" aria-label="Open tasks by priority: ${prio.map(([p,n])=>p+' '+n).join(', ')}">${prio.map(([p,n])=>n?`<i style="flex:${n};background:${PRC[p]}" title="${p}: ${n}"></i>`:'').join('')}</span>`)}
-    ${kpi(appr.length?'var(--warn)':'var(--ok)','clock','Awaiting approval',appr.length,`${apPct}% of open work`,pb(apPct,'Share of open work awaiting approval'),'Needs human sign-off')}
-    ${kpi('#0d9488','check','Closed & verified',`${done.length}<small>/ ${S.items.length}</small>`,`${donePct}% of tasks`,pb(donePct,'Share of tasks closed'),'Closed and re-checked on the live site')}
+  <section class="card p9-ov ovx-kpi" aria-label="Project at a glance"><div class="p9-st ovx-st">
+    ${stat('Project health',`${health}<small>/ 100</small>`,`<b class="ovx-hs ${hs[1]}">${hs[0]}</b>`,pb(health,'Project health',hTone),'Weighted page checks minus open issues')}
+    ${stat('Open tasks',open.length,prio.map(([p,n])=>`${n} ${p}`).join(' · '),`<span class="p9-seg ovx-prio" role="img" aria-label="Open tasks by priority: ${prio.map(([p,n])=>p+' '+n).join(', ')}">${prio.map(([p,n])=>n?`<i style="flex:${n};background:${PRC[p]}" title="${p}: ${n}"></i>`:'').join('')}</span>`)}
+    ${stat('Awaiting approval',appr.length,`${apPct}% of open work`,pb(apPct,'Share of open work awaiting approval',appr.length?'var(--warn)':''),'Needs human sign-off')}
+    ${stat('Closed & verified',`${done.length}<small>/ ${S.items.length}</small>`,`${donePct}% of tasks`,pb(donePct,'Share of tasks closed','var(--ok)'),'Closed and re-checked on the live site')}
    </div>
    <details class="aplg"${S.ui.ovRepOpen?' open':''}><summary data-a="ovRepT"><span class="aplg-ic" aria-hidden="true">${ovIcon('file')}</span><span class="aplg-tt">Latest report</span><span class="aplg-sub">${r?esc(`${fmtT(r.at)} · ${r.engine}`):'No report yet'}</span>${S.runs.length?`<span class="aplg-n">${S.runs.length} report${S.runs.length===1?'':'s'}</span>`:''}<span class="aplg-chev" aria-hidden="true"></span></summary>
-    <div class="ovx-rep">${r?`<div class="ov-report"><pre>${esc(r.text)}</pre></div><footer class="ov-panel-f">${ovLink('reports','All reports')}${ovLink('tasks','Tasks it created')}</footer>`:`<div class="ovx-empty">No report yet. <b>Run report</b> writes one and plans the next steps.</div>`}</div></details>
-  </div>
+    <div class="ovx-rep">${r?`<div class="ov-report"><pre>${esc(r.text)}</pre></div><footer class="ov-panel-f">${ovLink('reports','All reports')}${ovLink('tasks','Tasks it created')}</footer>`:`<div class="ovx-empty">No report yet. <b>Run report</b> writes one and plans the next steps.</div>`}</div></details></section>
   <!-- home-capabilities -->
   <!-- home-insights -->
   <div class="ov-grid">
@@ -2009,14 +2006,15 @@ function vHome(){
 // Team Overview, aligned with the 90-Day Plan: flat hairline surfaces, neutral base, colour only where it means something.
 // Scoped to .ovx (html #view prefix beats premium.css's #view tile gradients); shared .clo-* helpers stay untouched elsewhere.
 const OVX_CSS=`<style>
-html #view .ovx{gap:24px}
-html #view .ovx .aph-pb.ovx-split{display:flex;gap:2px;background:var(--line)}html #view .ovx .ovx-split i{height:100%;border-radius:0}
-html #view .ovx .aph-kv small{font-size:13px}
-html #view .ovx .ovx-rep{border-top:1px solid var(--line)}html #view .ovx .ovx-rep .ov-panel-f{padding:10px 18px}
-html #view .ovx .ovx-empty{margin:14px 18px;padding:16px;border:1px dashed var(--line);border-radius:10px;text-align:center;font-size:12.5px;color:var(--ink3)}
-html #view .ovx .ov-sec{gap:10px}
-html #view .ovx .ov-sec-h h2{font-size:14px!important;font-weight:650}
-html #view .ovx .ov-ic[data-tone="indigo"]{--tone:#3b6ef5}
+/* Overview: separate white cards on the grey canvas, one radius, neutral icons; colour only where it carries meaning */
+html #view .ovx{--ovr:18px;--ovs:0 1px 2px rgba(16,24,40,.04);gap:32px;margin-top:20px}
+.ovx-act{gap:16px}.ovx-auto{display:flex;align-items:center;gap:10px}
+#view .p9-sub .ovx-ai:before{content:"";display:inline-block;width:1px;height:14px;margin:0 12px 0 4px;vertical-align:-2px;background:var(--line)}
+html #view .ovx-st{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-top:0}
+.ovx-prio{height:4px!important;margin-top:6px!important}.ovx-hs{font-weight:600;color:var(--ok)}.ovx-hs.warn{color:var(--warn)}.ovx-hs.bad{color:var(--bad)}
+html #view .ovx .ovx-kpi .aplg{border:0;border-top:1px solid var(--line);border-radius:0;background:transparent}html #view .ovx .ovx-kpi .aplg>summary{padding:12px 24px}
+html #view .ovx .ovx-rep{border-top:1px solid var(--line)}html #view .ovx .ovx-rep .ov-panel-f{padding:10px 24px}
+html #view .ovx .ovx-empty{margin:14px 24px;padding:16px;border:1px dashed var(--line);border-radius:12px;text-align:center;font-size:12.5px;color:var(--ink3)}
 /* setup gate: quiet notice + ink button (overrides premium.css's gradient .btn.pri here only) */
 html #view .gate.ovx-gate{display:flex;align-items:center;gap:12px;margin:0 0 16px;padding:12px 14px 12px 16px;border:1px solid color-mix(in srgb,var(--warn) 30%,var(--line));border-radius:12px;background:color-mix(in srgb,var(--warn) 6%,var(--panel));box-shadow:none}
 html #view .ovx-gate-ic{flex:none;display:grid;place-items:center;width:34px;height:34px;border-radius:10px;color:var(--warn);background:color-mix(in srgb,var(--warn) 12%,var(--panel));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--warn) 20%,transparent)}html #view .ovx-gate-ic svg{width:17px;height:17px}
@@ -2025,41 +2023,34 @@ html[data-skin] #view .gate.ovx-gate .btn.pri,html #view .gate.ovx-gate .btn.pri
 html[data-skin] #view .gate.ovx-gate .btn.pri:hover,html #view .gate.ovx-gate .btn.pri:hover{background:color-mix(in srgb,var(--ink) 86%,var(--panel))}
 html #view .gate.ovx-gate .btn.pri:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 @media(max-width:560px){html #view .gate.ovx-gate{flex-wrap:wrap}html #view .ovx-gate-t span{white-space:normal}}
-/* core features: one band, hairline cells */
-html #view .ovx .ov-feats{gap:0;background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden}
-html #view .ovx .ov-feat{padding:16px 18px 14px;border:0;border-radius:0;background:transparent;box-shadow:none!important;transform:none}
-html #view .ovx .ov-feat+.ov-feat{border-left:1px solid var(--line)}
-html #view .ovx .ov-feat:hover{background:color-mix(in srgb,var(--tone) 4%,var(--panel))}
-html #view .ovx .ov-feat:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
-html #view .ovx .ov-feat-top{margin-bottom:8px}
-html #view .ovx .ov-feat-ic{width:34px;height:34px;border-radius:10px;color:var(--tone);background:color-mix(in srgb,var(--tone) 12%,var(--panel));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--tone) 18%,transparent)}
-html #view .ovx .ov-feat-ic svg{width:17px;height:17px}
-html #view .ovx .ov-feat-v{font:700 22px/1.15 var(--f-display,inherit);letter-spacing:-.02em;color:var(--ink)}
-html #view .ovx .ov-feat-n{font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-html #view .ovx .ov-feat-cta{margin-top:8px;padding-top:10px;font-size:12.5px}
-/* performance & delivery: one surface, rows split by hairlines */
-html #view .ovx .ov-ins{gap:0}html #view .ovx .ov-ins>.ov-sec-h{margin-bottom:10px}
-html #view .ovx .ov-ins>.clo-grid{gap:0;background:var(--panel);border:1px solid var(--line)}
-html #view .ovx .ov-ins>.clo-grid+.clo-grid{border-top:0}
-html #view .ovx .ov-ins>.ov-sec-h+.clo-grid{border-radius:12px 12px 0 0}html #view .ovx .ov-ins>.clo-grid:last-child{border-radius:0 0 12px 12px}html #view .ovx .ov-ins>.ov-sec-h+.clo-grid:last-child{border-radius:12px}
-html #view .ovx .clo-panel{border:0;border-radius:0;background:transparent;box-shadow:none}
-html #view .ovx .clo-grid>.clo-panel+.clo-panel{border-left:1px solid var(--line)}
-html #view .ovx .clo-panel>header{border-bottom:0;padding:14px 18px 0}html #view .ovx .clo-body{padding:12px 18px 16px}
-html #view .ovx :is(.clo-panel,.ov-panel) h2{font-size:13.5px!important;font-weight:650}
-/* lists + side panels: flat, no shadows */
-html #view .ovx :is(.ov-panel,.ov-acc,.ov-comp>.card,.ov-aside .td-card){box-shadow:none;border-radius:12px}
-html #view .ovx .ov-grid>.ov-col:not(.ov-aside){gap:0;background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden}
-html #view .ovx .ov-col:not(.ov-aside)>.ov-panel{border:0;border-radius:0}
-html #view .ovx .ov-col:not(.ov-aside)>.ov-panel+.ov-panel{border-top:1px solid var(--line)}
-html #view .ovx .ov-panel-h{padding:12px 18px}
+/* section titles */
+html #view .ovx .ov-sec{gap:14px}html #view .ovx .ov-sec-h h2{font:600 16px/1.3 var(--f-display)!important;letter-spacing:-.015em}
+/* every block is its own card */
+html #view .ovx :is(.ov-feat,.clo-panel,.ov-panel,.ov-acc,.ov-aside .td-card){background:var(--panel);border:1px solid var(--line);border-radius:var(--ovr);box-shadow:var(--ovs)}
+html #view .ovx :is(.clo-panel,.ov-panel,.ov-acc){overflow:hidden}
+html #view .ovx :is(.clo-panel,.ov-panel) h2{display:flex;align-items:center;gap:10px;font:600 14.5px/1.3 var(--f-display)!important;letter-spacing:-.01em}
+html #view .ovx .ov-ic{width:auto;height:auto;padding:0;border:0;border-radius:0;background:none!important;box-shadow:none!important;color:var(--ink3)}html #view .ovx .ov-ic svg{width:17px;height:17px}
+/* core features: four link cards */
+html #view .ovx .ov-feats{gap:16px}
+html #view .ovx .ov-feat{--tone:var(--ink3);gap:4px;padding:20px 22px 18px;transition:border-color .15s,box-shadow .15s}
+html #view .ovx .ov-feat:hover{border-color:color-mix(in srgb,var(--ink) 22%,var(--line));box-shadow:0 1px 2px rgba(16,24,40,.04),0 8px 24px -16px rgba(16,24,40,.25);transform:none}
+html #view .ovx .ov-feat:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+html #view .ovx .ov-feat-top{gap:10px;margin-bottom:14px}html #view .ovx .ov-feat-top b{font-weight:600;font-size:14px}
+html #view .ovx .ov-feat-ic{width:auto;height:auto;background:none;box-shadow:none;color:var(--ink3)}html #view .ovx .ov-feat-ic svg{width:17px;height:17px}
+html #view .ovx .ov-feat-v{font:600 28px/1.1 var(--f-display);letter-spacing:-.025em}
+html #view .ovx .ov-feat-n{font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+html #view .ovx .ov-feat-cta{margin-top:14px;padding-top:12px;font-size:13px;font-weight:550;color:var(--ink)}
+/* performance & delivery: a grid of cards, rows the same height */
+html #view .ovx .ov-ins>.clo-grid{gap:20px;align-items:stretch}html #view .ovx .ov-ins{gap:20px}html #view .ovx .ov-ins>.ov-sec-h{margin-bottom:-6px}
+html #view .ovx .clo-panel>header{border-bottom:0;padding:18px 22px 0}html #view .ovx .clo-body{padding:14px 22px 20px}
+/* lists and the side column */
+html #view .ovx .ov-grid{gap:20px}html #view .ovx .ov-col{gap:20px}
+html #view .ovx .ov-panel-h{padding:16px 22px;border-bottom:1px solid var(--line)}html #view .ovx .ov-panel-f{padding:12px 22px}
 html #view .ovx .ov-row:focus-visible,html #view .ovx .ov-step:focus-visible{outline-color:var(--accent)}
-html #view .ovx .ov-empty{margin:14px 18px;padding:14px;border:1px dashed var(--line);border-radius:10px;text-align:center;font-size:12.5px}
+html #view .ovx .ov-empty{margin:16px 22px;padding:16px;border:1px dashed var(--line);border-radius:12px;text-align:center;font-size:12.5px}
 html #view .ovx .aplg-sub{flex:1}
-@media(max-width:1180px){html #view .ovx .ov-feat:nth-child(3){border-left:0}html #view .ovx .ov-feat:nth-child(n+3){border-top:1px solid var(--line)}html #view .ovx .aph-kpi{grid-template-columns:repeat(2,minmax(0,1fr))}html #view .ovx .aph-k:nth-child(3){border-left:0}html #view .ovx .aph-k:nth-child(n+3){border-top:1px solid var(--line)}}
-@media(max-width:760px){html #view .ovx .ov-feats{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(max-width:1100px){html #view .ovx .clo-grid.g-2-1>.clo-panel+.clo-panel{border-left:0;border-top:1px solid var(--line)}}
-@media(max-width:520px){html #view .ovx .ov-feats{grid-template-columns:minmax(0,1fr)}html #view .ovx .ov-feat+.ov-feat{border-left:0;border-top:1px solid var(--line)}}
-@media(max-width:760px){html #view .ovx .clo-grid.g-1-1>.clo-panel+.clo-panel{border-left:0;border-top:1px solid var(--line)}}
+@media(max-width:1180px){html #view .ovx-st{grid-template-columns:repeat(2,minmax(0,1fr))}html #view .ovx-st>.p9-s:nth-child(3){border-left:0}html #view .ovx-st>.p9-s:nth-child(n+3){border-top:1px solid var(--line)}}
+@media(max-width:700px){html #view .ovx .ovx-kpi .aplg>summary{padding:12px 16px}.ovx-act{gap:10px}.ovx-auto{flex:1 1 100%}}
 </style>`;
 
 // ---------- Flow map (the wireframe of the whole system) ----------
@@ -8502,6 +8493,10 @@ async function apAi(){ if(AP_BUSY) return; if(!SAMPLE){ toast('Claude isn’t co
 { const _bi=buildIssues; buildIssues=function(reason){ const r=_bi(reason); try{ if(S?.ap90) apSync(typeof reason==='string'?'Data sync: '+reason:'Data sync'); }catch(e){ console.warn(e); } return r; }; }
 { const _rr=runReportAndPlan; runReportAndPlan=async function(...a){ const r=await _rr(...a); try{ apSync('Report run'); }catch(e){ console.warn(e); } return r; }; }
 let AP_DRAFT={};
+// the plan's popovers (settings, filter) close on a click outside them or Escape
+{ const shut=()=>{ S.ui.apSet=false; S.ui.apFOpen=false; render(); }, opn=()=>S&&S.ui&&(S.ui.apSet||S.ui.apFOpen);
+  document.addEventListener('click',e=>{ if(opn()&&!e.target.closest('.p9-set,.p9-flt')) shut(); });
+  document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&opn()) shut(); }); }
 // plan history: a timeline grouped by day; each entry gets a kind (icon, colour, label) from its reason
 function apLogKind(why){ const w=String(why||'');
   if(/^Settings/.test(w)) return ['⚙️','Settings changed','var(--ink3)'];
@@ -8541,6 +8536,26 @@ html #view .card.aph{padding:0!important;overflow:hidden}
 .aplg>summary:hover{background:color-mix(in srgb,var(--accent) 5%,transparent)}
 .aplg-chev{width:8px;height:8px;border-right:2px solid var(--ink3);border-bottom:2px solid var(--ink3);transform:translateY(-2px) rotate(45deg);transition:transform .15s;flex:none;margin-left:4px}.aplg[open] .aplg-chev{transform:translateY(2px) rotate(-135deg)}
 .aplg-tt{font-weight:650;font-size:13px;white-space:nowrap}.aplg-sub{font-size:12px;color:var(--ink3);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.aplg-ic{display:inline-flex;color:var(--ink3)}.aplg-ic svg{width:15px;height:15px}.aplg-n{margin-left:auto;font-size:11.5px;font-weight:700;padding:2px 9px;border-radius:999px;background:color-mix(in srgb,var(--accent) 12%,transparent);color:var(--accent)}
+</style>`;
+// header, buttons, popovers and stat cells shared by the 90-Day Plan and the Overview
+const P9_CSS=`<style>
+#view .hd.ap-hd.p9-hd{display:flex;align-items:center;justify-content:space-between;gap:16px 24px;flex-wrap:wrap;padding:0;margin:0}#view .hd.ap-hd.p9-hd>.p9-ttl{display:block}
+#view .hd.p9-hd h1{margin:0;font:650 26px/1.15 var(--f-display);letter-spacing:-.025em;color:var(--ink);background:none;-webkit-text-fill-color:currentColor}#view .hd.p9-hd h1:before{display:none}
+.p9-sub{display:flex;align-items:center;flex-wrap:wrap;margin:8px 0 0;font-size:13.5px;color:var(--ink3);font-variant-numeric:tabular-nums}
+#view .p9-sub .p9-state{display:inline-flex;align-items:center;gap:8px;height:auto;padding:0;border:0;border-radius:0;background:none;font:inherit;font-weight:550;color:var(--ink2)}#view .p9-sub .p9-state:before{content:"";display:block;border-radius:50%;width:7px;height:7px;background:var(--ok);box-shadow:0 0 0 3px color-mix(in srgb,var(--ok) 18%,transparent)}#view .p9-sub .p9-state.idle:before{background:var(--ink3);box-shadow:none}#view .p9-sub .p9-state:after{content:"";width:1px;height:14px;margin:0 12px 0 4px;background:var(--line)}
+.p9-act{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.p9-grp{display:inline-flex;align-items:stretch;border:1px solid var(--line);border-radius:10px;background:var(--panel);box-shadow:0 1px 2px rgba(16,24,40,.05)}#view .p9-grp>.p9-set+.p9-b{border-left:1px solid var(--line)}#view .p9-b{display:inline-flex;align-items:center;gap:8px;height:38px;margin:0;padding:0 14px;border:0;border-radius:0;background:transparent;box-shadow:none;color:var(--ink);font:inherit;font-size:13.5px;font-weight:550;line-height:1;white-space:nowrap;cursor:pointer;transition:background .12s,color .12s}#view .p9-b svg{flex:none;width:16px;height:16px;color:var(--ink2)}#view .p9-grp .p9-b:hover:not(:disabled){background:var(--soft)}#view .p9-grp>.p9-set .p9-b{border-radius:9px 0 0 9px}#view .p9-grp>.p9-b:last-child{border-radius:0 9px 9px 0}#view .p9-b:disabled{color:var(--ink3);cursor:not-allowed}#view .p9-b:disabled svg{color:var(--ink3)}#view .p9-b:focus-visible{position:relative;z-index:1;outline:2px solid var(--accent);outline-offset:2px}#view .p9-b.pri{height:40px;padding:0 16px;border-radius:10px;background:var(--ink);color:var(--panel);box-shadow:0 1px 2px rgba(16,24,40,.14)}#view .p9-b.pri svg{color:inherit}#view .p9-b.pri:hover:not(:disabled){background:color-mix(in srgb,var(--ink) 86%,var(--panel))}#view .p9-b.pri:disabled{opacity:.6}
+.p9-set{position:relative}.p9-sb.dirty:after{content:"";width:6px;height:6px;border-radius:50%;background:var(--warn)}
+.p9-pop{position:absolute;right:0;top:calc(100% + 8px);z-index:20;width:320px;padding:16px;display:flex;flex-direction:column;gap:14px;background:var(--panel);border:1px solid var(--line);border-radius:14px;box-shadow:0 18px 44px -14px rgba(16,24,40,.24)}
+.p9-pt{font-size:13.5px;font-weight:600;color:var(--ink)}.p9-f{display:flex;align-items:center;justify-content:space-between;gap:12px}.p9-fl{font-size:12.5px;color:var(--ink2)}
+.p9-w{margin:-6px 0 0;font-size:12px;line-height:1.5;color:var(--warn)}.p9-pf{display:flex;justify-content:flex-end;gap:8px;padding-top:14px;border-top:1px solid var(--line)}
+html #view .card.p9-ov{padding:0!important;overflow:hidden}
+.p9-k{font-size:12.5px;color:var(--ink3)}.p9-tl-v{font-size:13px;color:var(--ink3);font-variant-numeric:tabular-nums}.p9-tl-v b{color:var(--ink);font-weight:600}
+.p9-s{display:flex;flex-direction:column;gap:4px;min-width:0;padding:16px 24px 18px}.p9-s+.p9-s{border-left:1px solid var(--line)}
+.p9-v{font:600 24px/1.2 var(--f-display);letter-spacing:-.02em;color:var(--ink);font-variant-numeric:tabular-nums}.p9-v small{margin-left:2px;font-size:14px;font-weight:500;letter-spacing:0;color:var(--ink3)}
+.p9-ph{display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap}.p9-lnk{font-size:12.5px;font-weight:550;color:var(--ink);text-decoration:none;white-space:nowrap}.p9-lnk:hover{text-decoration:underline;text-underline-offset:3px}.p9-lnk:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:3px}.p9-seg{display:flex;gap:2px;height:8px;margin-top:10px;border-radius:99px;background:var(--soft);overflow:hidden}.p9-seg i{display:block;height:100%}.p9-seg i.s,.p9-lgd i.s{background:var(--ink)}.p9-seg i.p,.p9-lgd i.p{background:color-mix(in srgb,var(--ink) 28%,var(--panel))}.p9-lgd{display:flex;flex-wrap:wrap;gap:4px 18px;margin-top:8px;font-size:12px;color:var(--ink3);font-variant-numeric:tabular-nums}.p9-lgd span{display:inline-flex;align-items:center;gap:7px}.p9-lgd i{width:8px;height:8px;border-radius:2px}.p9-lgd i.o{background:var(--soft);box-shadow:inset 0 0 0 1px var(--line)}.p9-n.bad{color:var(--bad);font-weight:550}.p9-v small{margin-left:6px}.p9-n{font-size:12px;color:var(--ink3)}
+.p9-bar{display:block;height:4px;margin-top:6px;border-radius:99px;background:var(--soft);overflow:hidden}.p9-bar i{display:block;height:100%;border-radius:inherit;background:var(--ink)}
+#view .p9-sub .p9-state.warn:before{background:var(--warn);box-shadow:0 0 0 3px color-mix(in srgb,var(--warn) 18%,transparent)}#view .p9-sub .p9-state.bad:before{background:var(--bad);box-shadow:0 0 0 3px color-mix(in srgb,var(--bad) 18%,transparent)}
+@media(max-width:700px){.p9-act{width:100%}.p9-grp,#view .p9-b.pri{flex:1 1 100%}.p9-grp>*{flex:1}#view .p9-grp .p9-b,#view .p9-b.pri{width:100%;justify-content:center}.p9-s{padding-left:16px;padding-right:16px}}
 </style>`;
 function apLogHtml(A){ if(!A.log.length) return '';
   const N=15, dayOf=at=>{ const d=new Date(at); return isNaN(d)?'':d.toLocaleDateString('en-CA'); }, td=new Date().toLocaleDateString('en-CA'), yd=new Date(Date.now()-864e5).toLocaleDateString('en-CA');
@@ -8598,13 +8613,21 @@ function apCard(){ const A=ap(); if(A.lastSync!==apToday()){ apSync('Daily check
     const ev=x.ev.filter(e=>!hide[e.k]), h=ev[0];
     return `<button class="${cls}" data-a="apDay" data-x="${d}" aria-label="${lab}">${head}${h?`<span class="ap-h k-${h.k}" title="${esc(KL[h.k])}: ${esc(h.t)}">${esc(h.t)}</span>`:''}${ev.length>1?`<span class="ap-more">+${ev.length-1} more</span>`:''}
       <span class="ap-f">${late?`<span class="ap-late">${late} overdue</span>`:`<span>${nb} blog${nb===1?'':'s'}</span><span>${x.done}/${x.ts.length} tasks</span>`}</span>${x.past||d===today?`<span class="ap-pr" aria-hidden="true"><i style="width:${pct}%"></i></span>`:''}</button>`; };
-  const legend=mode==='heat'?`<span class="apx-leg"><span>Lighter</span>${[2,6,10,15].map(h=>`<i style="--h:${h}%"></i>`).join('')}<span>Heavier workload</span></span>`
-    :KO.map(k=>`<label class="apx-tg k-${k}${hide[k]?' off':''}"><input type="checkbox" data-ch="apF" data-x="${k}" ${hide[k]?'':'checked'}><i></i>${KL[k]}<b>${cnt[k]||0}</b></label>`).join('');
+  const nHid=KO.filter(k=>hide[k]).length, KS={sig:'New data',late:'Overdue',blog:'Blog planned',sent:'Sent to writer',task:'Task',done:'Done'};
+  const key=mode==='heat'?`<span class="apx-leg"><span>Lighter</span>${[2,6,10,15].map(h=>`<i style="--h:${h}%"></i>`).join('')}<span>Heavier workload</span></span>`
+    :KO.map(k=>`<span class="p9-key k-${k}${hide[k]?' off':''}"><i></i>${KS[k]}</span>`).join('');
+  const navB=(m,lbl,ic)=>`<button class="p9-b p9-ic" data-a="apMon" data-x="${m||''}" ${m?'':'disabled'} aria-label="${lbl}">${ic}</button>`;
+  // filters live in their own menu; the key under the grid only explains the colours
+  const flt=mode==='heat'?'':`<div class="p9-flt"><button class="p9-b${nHid?' on':''}" data-a="apFT" aria-expanded="${!!S.ui.apFOpen}">${chv('M22 3H2l8 9.46V19l4 2v-8.54L22 3z')}Filter${nHid?`<span class="p9-cnt">${KO.length-nHid}/${KO.length}</span>`:''}</button>
+     ${S.ui.apFOpen?`<div class="p9-pop p9-fpop" role="group" aria-label="Show on calendar"><div class="p9-pt">Show on calendar</div>
+      <div class="p9-fl-l">${KO.map(k=>`<label class="p9-fo k-${k}"><input type="checkbox" data-ch="apF" data-x="${k}" ${hide[k]?'':'checked'}><i></i><span>${KL[k]}</span><b>${cnt[k]||0}</b></label>`).join('')}</div>
+      <div class="p9-pf"><button class="btn sm ghost" data-a="apFAll" ${nHid?'':'disabled'}>Show all</button><button class="btn sm pri" data-a="apFT">Done</button></div></div>`:''}</div>`;
   const cal=`<section class="card p9-cal" aria-label="Plan calendar">
-    <div class="p9-ch"><div class="p9-mn"><button class="btn sm ghost" data-a="apMon" data-x="${tM}" ${curM===tM||!months.includes(tM)?'disabled':''}>Today</button>${nav(months[mi-1],'Previous month',chv('m15 18-6-6 6-6'))}${nav(months[mi+1],'Next month',chv('m9 18 6-6-6-6'))}<h2>${mName(curM)}</h2></div>
-     <div class="apx-seg" role="group" aria-label="Calendar view"><button class="${mode==='default'?'on':''}" data-a="apMode" data-x="default" aria-pressed="${mode==='default'}">Calendar</button><button class="${mode==='heat'?'on':''}" data-a="apMode" data-x="heat" aria-pressed="${mode==='heat'}">Workload</button></div></div>
-    <div class="p9-lg"><div class="apx-lg">${legend}</div><span class="apx-ms">${mBlogs.filter(b=>b.item).length} of ${mBlogs.length} blogs sent · ${mDone} of ${mTs.length} tasks done this month</span></div>
-    <div class="apx-grid">${['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(x=>`<span class="apx-wh">${x}</span>`).join('')}<div class="ap-g">${gWeeks.flatMap(w=>[0,1,2,3,4,5,6].map(k=>cell(addD(w,k)))).join('')}</div></div></section>`;
+    <div class="p9-ch"><div class="p9-mt"><h2>${mName(curM)}</h2><span class="apx-ms">${mBlogs.filter(b=>b.item).length} of ${mBlogs.length} blogs sent · ${mDone} of ${mTs.length} tasks done</span></div>
+     <div class="p9-tools"><div class="p9-grp p9-nav">${navB(months[mi-1],'Previous month',chv('m15 18-6-6 6-6'))}<button class="p9-b" data-a="apMon" data-x="${tM}" ${curM===tM||!months.includes(tM)?'disabled':''}>Today</button>${navB(months[mi+1],'Next month',chv('m9 18 6-6-6-6'))}</div>
+      <div class="apx-seg" role="group" aria-label="Calendar view"><button class="${mode==='default'?'on':''}" data-a="apMode" data-x="default" aria-pressed="${mode==='default'}">Calendar</button><button class="${mode==='heat'?'on':''}" data-a="apMode" data-x="heat" aria-pressed="${mode==='heat'}">Workload</button></div>${flt}</div></div>
+    <div class="apx-grid">${['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(x=>`<span class="apx-wh">${x}</span>`).join('')}<div class="ap-g">${gWeeks.flatMap(w=>[0,1,2,3,4,5,6].map(k=>cell(addD(w,k)))).join('')}</div></div>
+    <div class="p9-keys" aria-label="Colour key">${key}</div></section>`;
   // the day popup: tasks + plan
   const sel=S.ui.apDay; let modal=''; if(sel&&apIdx(A,sel)>=0&&apIdx(A,sel)<AP_DAYS){ const si=apIdx(A,sel), day=A.days[sel]||{blogs:[]}, ts=apTasks(A,si), tDone=ts.filter(t=>A.done[t.id]).length, gap=A.perDay-day.blogs.length;
     const blogRow=b=>{ const it=b.item&&items.get(b.item); return `<li class="apm-r"><div class="apm-main"><span class="apm-t">${esc(b.title)}${b.ai?' <span title="Title sharpened by AI">✨</span>':''}</span><span class="apm-meta"><span class="apm-kw">${esc(b.kw)}</span><span>${esc(b.why)}</span>${b.angle?`<span>Angle: ${esc(b.angle)}</span>`:''}</span></div>
@@ -8628,43 +8651,33 @@ function apCard(){ const A=ap(); if(A.lastSync!==apToday()){ apSync('Daily check
   const ticks=Array.from({length:AP_DAYS},(_,i)=>{ const d=apDate(A,i); return `<button class="p9-t${i<ti?' p':''}${i===ti?' t':''}${sigD.has(d)?' z':''}" data-a="apDay" data-x="${d}" tabindex="-1" title="${esc(apFmt(d))}${sigD.has(d)?' · changed by new data':''}"></button>`; }).join('');
   let lastL=-99; const mLbl=months.map(m=>{ const i=Math.max(0,apIdx(A,m+'-01')); if(i-lastL<8) return ''; lastL=i; return `<span style="left:${(i/AP_DAYS*100).toFixed(2)}%">${new Date(Date.parse(m+'-01')).toLocaleString('en',{month:'short',timeZone:'UTC'})}</span>`; }).join('');
   const setOpen=S.ui.apSet||dirty;
-  return `${AP_HEAD_CSS}<style>
+  const open=A.empty||0, slots=blogs.length+open, seg=(k,n)=>n?`<i class="${k}" style="width:max(3px,${(n/slots*100).toFixed(2)}%)"></i>`:'';
+  const tk={due:0,done:0,late:0}; for(let i=0;i<=Math.min(ti,AP_DAYS-1);i++) apTasks(A,i).forEach(t=>{ if(A.moved[t.id]) return; tk.due++; if(A.done[t.id]) tk.done++; else if(i<ti) tk.late++; });
+  return `${AP_HEAD_CSS}${P9_CSS}<style>
 .p9{--rh:138px;display:flex;flex-direction:column;gap:20px}
-#view .hd.ap-hd.p9-hd{display:flex;align-items:center;justify-content:space-between;gap:16px 24px;flex-wrap:wrap;padding:0;margin:0}#view .hd.ap-hd.p9-hd>.p9-ttl{display:block}
-#view .hd.p9-hd h1{margin:0;font:650 26px/1.15 var(--f-display);letter-spacing:-.025em;color:var(--ink);background:none;-webkit-text-fill-color:currentColor}#view .hd.p9-hd h1:before{display:none}
-.p9-sub{display:flex;align-items:center;flex-wrap:wrap;margin:8px 0 0;font-size:13.5px;color:var(--ink3);font-variant-numeric:tabular-nums}
-#view .p9-sub .p9-state{display:inline-flex;align-items:center;gap:8px;height:auto;padding:0;border:0;border-radius:0;background:none;font:inherit;font-weight:550;color:var(--ink2)}#view .p9-sub .p9-state:before{display:block;width:7px;height:7px;background:var(--ok);box-shadow:0 0 0 3px color-mix(in srgb,var(--ok) 18%,transparent)}#view .p9-sub .p9-state.idle:before{background:var(--ink3);box-shadow:none}#view .p9-sub .p9-state:after{content:"";width:1px;height:14px;margin:0 12px 0 4px;background:var(--line)}
-.p9-act{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.p9-grp{display:inline-flex;align-items:stretch;border:1px solid var(--line);border-radius:10px;background:var(--panel);box-shadow:0 1px 2px rgba(16,24,40,.05)}#view .p9-grp>.p9-set+.p9-b{border-left:1px solid var(--line)}#view .p9-b{display:inline-flex;align-items:center;gap:8px;height:38px;margin:0;padding:0 14px;border:0;border-radius:0;background:transparent;box-shadow:none;color:var(--ink);font:inherit;font-size:13.5px;font-weight:550;line-height:1;white-space:nowrap;cursor:pointer;transition:background .12s,color .12s}#view .p9-b svg{flex:none;width:16px;height:16px;color:var(--ink2)}#view .p9-grp .p9-b:hover:not(:disabled){background:var(--soft)}#view .p9-grp>.p9-set .p9-b{border-radius:9px 0 0 9px}#view .p9-grp>.p9-b:last-child{border-radius:0 9px 9px 0}#view .p9-b:disabled{color:var(--ink3);cursor:not-allowed}#view .p9-b:disabled svg{color:var(--ink3)}#view .p9-b:focus-visible{position:relative;z-index:1;outline:2px solid var(--accent);outline-offset:2px}#view .p9-b.pri{height:40px;padding:0 16px;border-radius:10px;background:var(--ink);color:var(--panel);box-shadow:0 1px 2px rgba(16,24,40,.14)}#view .p9-b.pri svg{color:inherit}#view .p9-b.pri:hover:not(:disabled){background:color-mix(in srgb,var(--ink) 86%,var(--panel))}#view .p9-b.pri:disabled{opacity:.6}
-.p9-set{position:relative}.p9-sb.dirty:after{content:"";width:6px;height:6px;border-radius:50%;background:var(--warn)}
-.p9-pop{position:absolute;right:0;top:calc(100% + 8px);z-index:20;width:320px;padding:16px;display:flex;flex-direction:column;gap:14px;background:var(--panel);border:1px solid var(--line);border-radius:14px;box-shadow:0 18px 44px -14px rgba(16,24,40,.24)}
-.p9-pt{font-size:13.5px;font-weight:600;color:var(--ink)}.p9-f{display:flex;align-items:center;justify-content:space-between;gap:12px}.p9-fl{font-size:12.5px;color:var(--ink2)}
-.p9-w{margin:-6px 0 0;font-size:12px;line-height:1.5;color:var(--warn)}.p9-pf{display:flex;justify-content:flex-end;gap:8px;padding-top:14px;border-top:1px solid var(--line)}
-html #view .card.p9-ov{padding:0!important;overflow:hidden}
 .p9-tl{padding:20px 24px 14px}.p9-tl-h{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-bottom:12px}
-.p9-k{font-size:12.5px;color:var(--ink3)}.p9-tl-v{font-size:13px;color:var(--ink3);font-variant-numeric:tabular-nums}.p9-tl-v b{color:var(--ink);font-weight:600}
 .p9-ticks{display:flex;align-items:flex-end;gap:2px;height:30px}
 .p9-t{position:relative;flex:1;min-width:0;height:16px;padding:0;border:0;border-radius:2px;background:var(--line);cursor:pointer;transition:background .12s}
 .p9-t.p{background:color-mix(in srgb,var(--ink) 55%,var(--panel))}.p9-t.t{height:30px;background:var(--ink)}.p9-t:hover{background:var(--ink2)}
 .p9-t.z:before{content:"";position:absolute;left:50%;top:-8px;width:4px;height:4px;margin-left:-2px;border-radius:50%;background:var(--warn)}.p9-t.t.z:before{top:-8px}
 .p9-ml{position:relative;height:16px;margin-top:8px}.p9-ml span{position:absolute;top:0;font-size:11.5px;color:var(--ink3)}
-.p9-st{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-top:1px solid var(--line)}
-.p9-s{display:flex;flex-direction:column;gap:4px;min-width:0;padding:16px 24px 18px}.p9-s+.p9-s{border-left:1px solid var(--line)}
-.p9-v{font:600 24px/1.2 var(--f-display);letter-spacing:-.02em;color:var(--ink);font-variant-numeric:tabular-nums}.p9-v small{margin-left:2px;font-size:14px;font-weight:500;letter-spacing:0;color:var(--ink3)}
-.p9-s.warn .p9-v{color:var(--warn)}.p9-n{font-size:12px;color:var(--ink3)}
-.p9-bar{display:block;height:4px;margin-top:6px;border-radius:99px;background:var(--soft);overflow:hidden}.p9-bar i{display:block;height:100%;border-radius:inherit;background:var(--ink)}
+.p9-st{display:grid;grid-template-columns:minmax(0,2fr) repeat(2,minmax(0,1fr));border-top:1px solid var(--line)}
 html #view .card.p9-cal{padding:20px 24px 24px!important;display:flex;flex-direction:column;gap:16px}
-.p9-ch{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.p9-mn{display:flex;align-items:center;gap:6px}.p9-mn .btn{height:30px;margin-right:4px}
-#view .p9-mn h2{margin:0 0 0 8px;font:600 18px/1.2 var(--f-display);letter-spacing:-.015em;color:var(--ink);background:none;-webkit-text-fill-color:currentColor}
+.p9-ch{display:flex;align-items:center;justify-content:space-between;gap:12px 16px;flex-wrap:wrap}.p9-mt{display:flex;flex-direction:column;gap:3px;min-width:0}
+#view .p9-mt h2{margin:0;font:600 18px/1.2 var(--f-display);letter-spacing:-.015em;color:var(--ink);background:none;-webkit-text-fill-color:currentColor}
+.p9-tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap}#view .p9-cal .p9-b{height:34px;font-size:13px}#view .p9-b.p9-ic{width:34px;padding:0;justify-content:center}
+#view .p9-nav>.p9-b+.p9-b{border-left:1px solid var(--line)}#view .p9-nav>.p9-b:first-child{border-radius:9px 0 0 9px}
 .apx-nav{display:grid;place-items:center;width:30px;height:30px;padding:0;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink2);cursor:pointer;font:inherit;font-size:16px;line-height:1}
 .apx-nav:hover:not(:disabled){background:var(--soft);color:var(--ink)}.apx-nav:disabled{opacity:.35;cursor:default}.apx-nav:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 .apx-seg{display:inline-flex;padding:3px;border-radius:10px;background:var(--soft)}
-.apx-seg button{border:0;background:none;font:inherit;font-size:12.5px;font-weight:500;padding:5px 14px;border-radius:7px;color:var(--ink3);cursor:pointer}
-.apx-seg button.on{background:var(--panel);color:var(--ink);font-weight:600;box-shadow:0 1px 2px rgba(16,24,40,.08),0 0 0 1px var(--line)}
-.p9-lg{display:flex;align-items:center;justify-content:space-between;gap:8px 20px;flex-wrap:wrap;min-height:20px}.apx-lg{display:flex;flex-wrap:wrap;align-items:center;gap:6px 18px}
-.apx-tg{position:relative;display:inline-flex;align-items:center;gap:7px;font-size:12.5px;color:var(--ink2);cursor:pointer;user-select:none}
-.apx-tg input{position:absolute;inset:0;opacity:0;margin:0;cursor:pointer}.apx-tg i{width:8px;height:8px;border-radius:2px;background:var(--k)}.apx-tg b{font-weight:500;color:var(--ink3);font-variant-numeric:tabular-nums}
-.apx-tg:hover{color:var(--ink)}.apx-tg.off{color:var(--ink3);text-decoration:line-through}.apx-tg.off i{background:transparent;box-shadow:inset 0 0 0 1.5px var(--k)}
-.apx-tg:has(input:focus-visible){outline:2px solid var(--accent);outline-offset:3px;border-radius:4px}
+.apx-seg button{height:28px;border:0;background:none;font:inherit;font-size:12.5px;font-weight:500;padding:0 14px;border-radius:7px;color:var(--ink3);cursor:pointer}
+.apx-seg button.on{background:var(--panel);color:var(--ink);font-weight:600;box-shadow:0 1px 2px rgba(16,24,40,.08),0 0 0 1px var(--line)}.apx-seg button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.p9-flt{position:relative}#view .p9-flt>.p9-b{border:1px solid var(--line);border-radius:10px;background:var(--panel);box-shadow:0 1px 2px rgba(16,24,40,.05)}#view .p9-flt>.p9-b:hover{background:var(--soft)}#view .p9-flt>.p9-b.on{border-color:var(--ink2)}
+.p9-cnt{padding:2px 7px;border-radius:99px;background:var(--ink);color:var(--panel);font-size:11px;font-weight:600;font-variant-numeric:tabular-nums}
+.p9-fpop{width:280px}.p9-fl-l{display:flex;flex-direction:column;gap:2px;margin:-4px -8px}
+.p9-fo{display:flex;align-items:center;gap:10px;padding:7px 8px;border-radius:8px;font-size:13px;color:var(--ink);cursor:pointer}.p9-fo:hover{background:var(--soft)}
+.p9-fo input{flex:none;width:15px;height:15px;margin:0;accent-color:var(--ink)}.p9-fo i{flex:none;width:8px;height:8px;border-radius:2px;background:var(--k)}.p9-fo span{flex:1}.p9-fo b{font-weight:500;color:var(--ink3);font-variant-numeric:tabular-nums}
+.p9-keys{display:flex;flex-wrap:wrap;align-items:center;gap:6px 18px;font-size:12px;color:var(--ink3)}.p9-key{display:inline-flex;align-items:center;gap:7px}.p9-key i{width:8px;height:8px;border-radius:2px;background:var(--k)}.p9-key.off{opacity:.4}
 .apx-ms{font-size:12.5px;color:var(--ink3);font-variant-numeric:tabular-nums}
 .apx-leg{display:flex;align-items:center;gap:3px;font-size:12px;color:var(--ink3)}.apx-leg i{width:22px;height:10px;border-radius:3px;background:color-mix(in srgb,var(--ink) var(--h),var(--panel));box-shadow:inset 0 0 0 1px var(--line)}.apx-leg span:first-child{margin-right:5px}.apx-leg span:last-child{margin-left:5px}
 .k-sig{--k:var(--warn)}.k-late{--k:var(--bad)}.k-blog{--k:#3E63DD}.k-sent{--k:#6E56CF}.k-task{--k:var(--ink3)}.k-done{--k:var(--ok)}
@@ -8687,8 +8700,8 @@ html #view .card.p9-cal{padding:20px 24px 24px!important;display:flex;flex-direc
 @container (max-width:112px){.ap-h,.ap-more{display:none}.ap-f span+span{display:none}}
 .ap-m{position:fixed;inset:0;z-index:80;display:flex;align-items:flex-start;justify-content:center;padding:40px 16px;overflow:auto;background:rgba(14,19,48,.4)}
 .p9 .aplg{border-radius:16px}
-@media(max-width:1100px){.p9-st{grid-template-columns:repeat(2,minmax(0,1fr))}.p9-s:nth-child(3){border-left:0}.p9-s:nth-child(n+3){border-top:1px solid var(--line)}}
-@media(max-width:700px){.p9{--rh:68px}.p9-act{width:100%}.p9-grp,#view .p9-b.pri{flex:1 1 100%}.p9-grp>*{flex:1}#view .p9-grp .p9-b,#view .p9-b.pri{width:100%;justify-content:center}html #view .card.p9-cal{padding:16px!important}.apx-wh{padding:0 6px 6px;font-size:11px}.ap-c{padding:6px}.ap-hl,.ap-f,.apx-ms{display:none}.ap-hb{font-size:14px}.ap-new{font-size:0;gap:0}.p9-tl,.p9-s{padding-left:16px;padding-right:16px}.p9-pop{right:auto;left:0;width:min(320px,calc(100vw - 48px))}}
+@media(max-width:1100px){.p9-st{grid-template-columns:repeat(2,minmax(0,1fr))}.p9-pipe{grid-column:1/-1}.p9-pipe+.p9-s{border-left:0}.p9-pipe~.p9-s{border-top:1px solid var(--line)}}
+@media(max-width:700px){.p9{--rh:68px}html #view .card.p9-cal{padding:16px!important}.apx-wh{padding:0 6px 6px;font-size:11px}.ap-c{padding:6px}.ap-hl,.ap-f,.apx-ms{display:none}.ap-hb{font-size:14px}.ap-new{font-size:0;gap:0}.p9-tl,.p9-s{padding-left:16px;padding-right:16px}.p9-pop{right:auto;left:0;width:min(320px,calc(100vw - 48px))}.p9-fpop{left:auto;right:0}}
 .apm{width:min(780px,100%);max-height:calc(100vh - 60px);overflow:auto;padding:0!important;display:flex;flex-direction:column}
 .apm-h{position:sticky;top:0;z-index:2;display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:18px 22px 14px;background:var(--panel);border-bottom:1px solid var(--line)}
 .apm-eb{margin-bottom:2px;font-size:11.5px;font-weight:600;color:var(--ink3);font-variant-numeric:tabular-nums}.apm-h h2{margin:0;font-size:19px;font-weight:700;letter-spacing:-.015em;color:var(--ink);background:none;-webkit-text-fill-color:currentColor}.apm-nav{display:flex;gap:6px}
@@ -8705,7 +8718,7 @@ html #view .card.p9-cal{padding:20px 24px 24px!important;display:flex;flex-direc
 .apm-pop{position:absolute;right:0;top:calc(100% + 6px);z-index:5;display:flex;gap:6px;padding:8px;border:1px solid var(--line);border-radius:10px;background:var(--panel);box-shadow:0 10px 30px rgba(15,23,42,.16)}.apm-r:last-child:not(:first-child) .apm-pop{top:auto;bottom:calc(100% + 6px)}
 .apm-pop input{height:30px;padding:0 8px;border:1px solid var(--line);border-radius:8px;background:var(--panel)}
 .apm-empty{padding:18px;border:1px dashed var(--line);border-radius:12px;text-align:center;font-size:12.5px;color:var(--ink3)}.apm-note{margin-top:10px;font-size:12px;color:var(--ink3)}
-@media(max-width:640px){.apm-r{flex-direction:column;gap:8px}.apm-side{max-width:none;justify-content:flex-start}}@media(max-width:700px){.apx{--rh:70px}.apx-grid{grid-template-columns:0 repeat(7,minmax(0,1fr))}.apx-wk,.apx-wh:first-child{visibility:hidden}.ap-chips,.ap-hl,.ap-hv{display:none}.ap-f{flex-direction:column;align-items:flex-end;gap:0}.ap-hb{font-size:15px}}</style>
+@media(max-width:640px){.apm-r{flex-direction:column;gap:8px}.apm-side{max-width:none;justify-content:flex-start}}</style>
   <div class="p9">
   <header class="hd ap-hd p9-hd"><div class="p9-ttl"><h1>90-Day Plan</h1><p class="p9-sub"><span class="ap-hd-st p9-state${ti>=0&&ti<AP_DAYS?'':' idle'}">${esc(st)}</span><span>${esc(fy(A.start))} – ${esc(fy(end))}</span></p></div>
    <div class="p9-act"><div class="p9-grp">
@@ -8721,10 +8734,12 @@ html #view .card.p9-cal{padding:20px 24px 24px!important;display:flex;flex-direc
    <div class="p9-tl"><div class="p9-tl-h"><span class="p9-k">Plan progress</span><span class="p9-tl-v">${ti>=0&&ti<AP_DAYS?`<b>Day ${ti+1}</b> of ${AP_DAYS} · ${AP_DAYS-ti-1} days left`:esc(st)}</span></div>
     <div class="p9-ticks" aria-hidden="true">${ticks}</div><div class="p9-ml" aria-hidden="true">${mLbl}</div></div>
    <div class="p9-st">
-    <div class="p9-s"><span class="p9-k">Blogs planned</span><span class="p9-v">${blogs.length}</span><span class="p9-n">${A.perDay} a day for ${AP_DAYS} days</span></div>
-    <div class="p9-s"><span class="p9-k">Sent to writer</span><span class="p9-v">${sent}<small>/ ${blogs.length}</small></span><span class="p9-bar" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100" aria-label="Sent to writer"><i style="width:${pct}%"></i></span></div>
-    <div class="p9-s${A.empty?' warn':''}" title="Days with room for a blog but no unique keyword left to fill it"><span class="p9-k">Open slots</span><span class="p9-v">${A.empty||0}</span><span class="p9-n">${A.empty?'Add keywords to fill them':'Every slot is filled'}</span></div>
-    <div class="p9-s"><span class="p9-k">Last replan</span><span class="p9-v">${esc(rel(A.lastSync))}</span><span class="p9-n aph-kn">Runs daily on its own</span></div></div></section>
+    <div class="p9-s p9-pipe"><div class="p9-ph"><span class="p9-k">Blog pipeline</span>${open?'<a class="p9-lnk" href="#keywords" data-a="go" data-x="keywords">Add keywords to fill open slots →</a>':''}</div>
+     <span class="p9-v">${blogs.length}<small>of ${slots} slots filled · ${A.perDay} a day</small></span>
+     <span class="p9-seg" role="img" aria-label="${sent} sent to writer, ${blogs.length-sent} planned, ${open} open">${seg('s',sent)}${seg('p',blogs.length-sent)}</span>
+     <span class="p9-lgd"><span><i class="s"></i>${sent} sent to writer</span><span><i class="p"></i>${blogs.length-sent} planned</span><span><i class="o"></i>${open} open</span></span></div>
+    <div class="p9-s"><span class="p9-k">Tasks due so far</span><span class="p9-v">${tk.done}<small>/ ${tk.due}</small></span><span class="p9-n${tk.late?' bad':''}">${ti<0?'Plan hasn’t started yet':tk.late?`${tk.late} overdue`:'Nothing overdue'}</span></div>
+    <div class="p9-s"><span class="p9-k">Last replan</span><span class="p9-v">${esc(rel(A.lastSync))}</span><span class="p9-n aph-kn">Runs every morning</span></div></div></section>
   ${cal}
   ${apLogHtml(A)}
   </div>${modal}`; }
@@ -8735,7 +8750,7 @@ const AP_ACT={ ovRepT:()=>{ S.ui.ovRepOpen=!S.ui.ovRepOpen; }, /* Overview's Lat
   apSave:()=>{ const A=ap(), what=[]; if(AP_DRAFT.perDay&&AP_DRAFT.perDay!==A.perDay){ what.push(`Blogs per day: ${A.perDay} → ${AP_DRAFT.perDay}`); A.perDay=AP_DRAFT.perDay; } if(AP_DRAFT.start&&AP_DRAFT.start!==A.start){ what.push(`Start date: ${A.start} → ${AP_DRAFT.start}`); A.start=AP_DRAFT.start; }
     AP_DRAFT={}; S.ui.apSet=false; if(!what.length){ toast('Nothing to save'); return; } ap(); apLayout(); A.log.unshift({at:nowIso(),why:'Settings',what}); toast('Plan settings saved'); },
   apLogT:()=>{ S.ui.apLogOpen=!S.ui.apLogOpen; },
-  apCancel:()=>{ const d=Object.keys(AP_DRAFT).length; AP_DRAFT={}; S.ui.apSet=false; if(d) toast('Changes discarded'); }, apSetT:()=>{ S.ui.apSet=!S.ui.apSet; },
+  apCancel:()=>{ const d=Object.keys(AP_DRAFT).length; AP_DRAFT={}; S.ui.apSet=false; if(d) toast('Changes discarded'); }, apSetT:()=>{ S.ui.apSet=!S.ui.apSet; }, apFT:()=>{ S.ui.apFOpen=!S.ui.apFOpen; }, apFAll:()=>{ S.ui.apHide={}; },
   apAi:async()=>{ await apAi(); }, apRestart:()=>{ const A=ap(); A.start=apToday(); A.days={}; A.prio=A.prio.filter(b=>!b.item); A.tasks=[]; A.moved={}; apSync('New 90-day cycle'); },
   // move an unfinished task: the original stays on its day marked "moved to", a copy lands on the new day marked "carried over from"
   apMove:d=>{ const A=ap(), si=apIdx(A,d.d), t=apTasks(A,si).find(x=>x.id===d.x); if(!t||A.done[t.id]||A.moved[t.id]) return;

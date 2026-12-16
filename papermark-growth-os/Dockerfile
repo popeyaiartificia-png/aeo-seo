@@ -8,7 +8,9 @@ ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 HOST=0.0.0.0 PORT=8787
 WORKDIR /app
 RUN groupadd --system app && useradd --system --gid app --home /app app
 COPY requirements.txt ./
-RUN uv pip install --system --no-cache -r requirements.txt
+# Chromium in a shared path: the morning 90-Day Plan replan (replan_job.py) and optional page rendering use it
+ENV PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
+RUN uv pip install --system --no-cache -r requirements.txt && playwright install --with-deps chromium
 COPY . .
 RUN rm -rf .venv && mkdir -p data && chown app:app data
 USER app
