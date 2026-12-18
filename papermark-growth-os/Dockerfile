@@ -2,7 +2,7 @@
 #   docker build -t papermark .
 #   docker run -p 8787:8787 -e DATABASE_URL=... -e APP_PASSWORD=... papermark
 # All data lives in Postgres (DATABASE_URL), so the container's disk can be thrown away on every deploy.
-FROM python:3.11-slim
+FROM python:3.11-slim-bookworm  # Playwright --with-deps supports Debian 12; plain -slim moved to Debian 13
 COPY --from=ghcr.io/astral-sh/uv:0.11.25 /uv /usr/local/bin/uv
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 HOST=0.0.0.0 PORT=8787
 WORKDIR /app
