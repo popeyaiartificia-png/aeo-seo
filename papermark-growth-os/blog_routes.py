@@ -1150,7 +1150,11 @@ def engine_draft(req: Request, body: dict = Body(...)):
     provider, model = onboard_routes.pick_llm(k, body.get("model"))
     msgs = [{"role": "system", "content": ENGINE_SYSTEM}, {"role": "user", "content": prompt}]
     out = g.llm_complete(k, provider, msgs, model, max_tokens=8000, task="blog_draft")
-    d = _clean_draft(onboard_routes.parse_json(out["text"]))
+    try:
+        d = _clean_draft(onboard_routes.parse_json(out["text"]))
+    except HTTPException:  # one fresh try: the gateway cached the broken answer, so a plain retry would return it again
+        out = g.llm_complete(k, provider, msgs, model, max_tokens=8000, task="blog_draft", fresh=True)
+        d = _clean_draft(onboard_routes.parse_json(out["text"]))
     pin = lambda x: x.update(title=title) or x if title else x  # noqa: E731 - a planned title survives every revision
     gate = lambda x: quality_gate(pin(x), domain, [p["url"] for p in pages], comps, words, name, rs["sources"])  # noqa: E731
     d, checks, rounds = improve(k, provider, model, msgs, d, gate, target, [p["url"] for p in pages], fix_prompt=str(body.get("fix_prompt") or ""))

@@ -141,7 +141,7 @@
   VIEWS.hblog = vBlog;
   HOW.hblog = ['Publish to a fast, search-friendly blog hosted by your server.', ['Create a blog: it is live at once', 'Write or import a post, check SEO, publish', 'Connect your own domain when ready']];
   const g = NAV.find(x => x[0] === 'Content') || (NAV.push(['Content', []]), NAV[NAV.length - 1]);
-  if(!g[1].some(e => e[0] === 'hblog')) g[1].unshift(['hblog', 'Hosted Blog', 'pen']);
+  if(!g[1].some(e => e[0] === 'hblog')) g[1].unshift(['hblog', 'Blog', 'pen']);
   try{ const h = (location.hash || '').slice(1); if(VIEWS[h]) S.view = h; }catch(_){}
   render();
 })();

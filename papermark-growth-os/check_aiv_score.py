@@ -33,7 +33,7 @@ with sync_playwright() as p:
       return {s1,s2,plays,
         ui:{rail:h.includes('aq-mt'),dial:h.includes('aq-dial'),cap:h.includes('How many · max 20'),budget:h.includes('AI calls per run'),spine:h.includes('aq-panel')&&h.includes('id="aq-s4"'),rescue:h.includes('Join the conversation')&&h.includes('Claim the credit'),how:h.includes('How the score is calculated'),pick:h.includes('data-k="aivN" data-x="20"')},
         rep:{score:/AI visibility score: \\d+\\/100/.test(rep),plan:rep.includes('Get on the lists AI reads')},
-        ov:ov.includes('aq-hero-score')&&ov.includes('AI visibility score')};
+        ov:ov.includes('avx-score')&&ov.includes('AI visibility score')};
     }""")
     # a "Claude" test with no real in-app Claude must go to the backend as provider claude, the bare question, no client facts
     leak = pg.evaluate("""async()=>{

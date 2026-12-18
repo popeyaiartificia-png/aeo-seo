@@ -359,7 +359,7 @@ No text, letters, numbers, logos, watermarks, signage, UI elements or borders. N
           ${field('Primary keyword', `<input type="text" data-ch="bsKw" data-x="${it.id}" value="${esc(it.kw || '')}" placeholder="AI picks one">`, 'in the title, first sentence and an H2')}
           ${kwList(it, 'sec', 'Secondary keywords', 'used in H2s, H3s and the body', 'AI picks 3-6')}
           ${kwList(it, 'lsi', 'LSI / related terms', 'woven through the body', 'AI uses natural related terms')}
-          ${kwList(it, 'custom', 'Your custom keywords', 'each appears at least once', 'e.g. vadodara, crm automation')}</div><button class="btn pri" data-a="blogDraft" data-x="${it.id}" ${busy ? 'disabled' : ''}>${it.busy === 'Writing' ? 'Writing…' : '✍ Write this blog'}</button></div>`;
+          ${kwList(it, 'custom', 'Your custom keywords', 'each appears at least once', 'e.g. pune, crm automation')}</div><button class="btn pri" data-a="blogDraft" data-x="${it.id}" ${busy ? 'disabled' : ''}>${it.busy === 'Writing' ? 'Writing…' : '✍ Write this blog'}</button></div>`;
     const imgCard = `<div class="bs-side"><h4>Featured image</h4>${cover(it, true)}
         ${img ? `<div class="bs-spec"><span>${img.width}×${img.height}</span><span>${esc(img.format.toUpperCase())}</span><span class="${img.fits ? '' : 'bad'}">${kb(img.bytes)}</span><span>${esc(img.model)}</span></div>` : `<div class="bs-spec"><span>Will be ${w}×${h}</span><span>${e.img.fmt.toUpperCase()}</span><span>≤ ${e.img.maxMb} MB</span></div>`}
         <div class="bs-row"><button class="btn sm" data-a="bsImg" data-x="${it.id}" ${busy ? 'disabled' : ''}>${it.busy === 'Creating image' ? 'Creating…' : img ? '↻ New image' : 'Create image'}</button>${img ? `<a class="btn ghost sm" href="${esc(src(img.url))}" target="_blank" rel="noopener" download>Download</a><button class="btn ghost sm" data-a="bsImgDel" data-x="${it.id}">Remove</button>` : ''}</div>
@@ -397,7 +397,7 @@ No text, letters, numbers, logos, watermarks, signage, UI elements or borders. N
           <div class="bs-genf"><label class="bs-f"><span>Anything the AI should know? <em>optional</em></span><textarea id="bsGenNote" rows="2" placeholder="e.g. who it is for, your offer, points to cover, things to avoid"></textarea></label>
           <label class="bs-f"><span>Focus keyword <em>optional</em></span><input type="text" id="bsGenKw" value="${esc(x.kw)}" placeholder="AI picks one"></label>
           <div class="bs-row"><button class="btn pri" data-a="bsGenGo" data-x="${esc(x.text)}">✍ Generate blog</button><button class="btn ghost" data-a="bsGenOpen" data-x="">Cancel</button><span class="bs-mini">~${blogS().words} words · image ${cfg().img.on ? cfg().img.size.replace('x', '×') : 'off'} · SEO ${cfg().minScore}+</span></div></div></div>`
-        : `<div class="bs-topic"><div class="bs-tt"><span class="bs-k ${x.kind}">${x.kind === 'q' ? 'Q' : 'K'}</span><span class="bs-t">${esc(x.text)}</span><span class="bs-from">${esc(x.from)}${x.note ? ' · ' + esc(x.note) : ''}</span></div><button class="btn sm ai" data-a="bsGenOpen" data-x="${esc(x.text)}">✍ Generate</button></div>`).join('') || '<p class="bs-empty">No topic matches.</p>'}</div>
+        : `<div class="bs-topic"><div class="bs-tt"><span class="bs-k ${x.kind}">${x.kind === 'q' ? 'Q' : 'K'}</span><span class="bs-t">${esc(x.text)}</span><span class="bs-from">${esc(x.from)}${x.note ? ' · ' + esc(x.note) : ''}</span></div><button class="btn sm" data-a="bsGenOpen" data-x="${esc(x.text)}">Generate</button></div>`).join('') || '<p class="bs-empty">No topic matches.</p>'}</div>
       ${rows.length > lim ? `<div class="bs-row" style="padding:10px 18px"><button class="btn ghost sm" data-a="ui" data-k="bsLim" data-x="${lim + 60}">Show more (${rows.length - lim} left)</button></div>` : ''}</section>`;
   }
   function list(items){
@@ -409,6 +409,36 @@ No text, letters, numbers, logos, watermarks, signage, UI elements or borders. N
     return `${bar}<div class="bs-tbl" role="table" aria-label="Blogs"><div class="bs-tr bs-thd" role="row"><label class="bs-cb"><input type="checkbox" data-a="bsChkAll" data-x="${all ? 0 : 1}" ${all ? 'checked' : ''} aria-label="Select all"></label><span>Blog</span><span>Content</span><span>Image</span><span class="c">SEO</span><span>Publish to</span><span></span></div>
       ${items.map(row).join('')}</div>`;
   }
+  // Overview above the list: where every blog is, and four rates. The legend doubles as the stage filter.
+  const STONE = {idea: '#CFE8DA', review: '#D69E2E', ready: '#56AE82', scheduled: '#2B8A5E', published: '#145C3E'};
+  function pipeline(B, counts, st, newN){
+    const N = B.items.length; if(!N) return '';
+    const pct = (a, b) => b ? Math.round(100 * a / b) : null;
+    const W = B.items.filter(i => i.draft), sc = W.map(score).filter(v => v != null);
+    const imgs = B.items.filter(i => i.img || i.draft?.cover).length, pass = sc.filter(v => v >= cfg().minScore).length;
+    const tw = W.reduce((a, i) => a + words(i.draft.markdown), 0), live = counts.published + counts.scheduled;
+    const kpis = [['Drafts written', pct(W.length, N), `${W.length} of ${N} blogs · ${tw.toLocaleString()} words`],
+      ['Pass the SEO check', pct(pass, W.length), W.length ? `${pass} of ${W.length} drafts score ${cfg().minScore}+` : 'Scored once a draft is written'],
+      ['Images ready', pct(imgs, N), `${imgs} of ${N} blogs have a cover image`],
+      ['Research covered', pct(N, N + newN), `${N} of ${N + newN} researched topics are in the studio`]];
+    const btn = (k, l, n) => `<li><button class="${st === k ? 'on' : ''}" data-a="ui" data-k="bpStage" data-x="${k}" aria-pressed="${st === k}">${k === 'all' ? '' : `<i style="background:${STONE[k]}"></i>`}${l}<b>${n}</b></button></li>`;
+    return `<div class="avx-hero blx"><section class="card blx-c"><header><h2>Publishing pipeline</h2><p>Every blog in the studio by stage. Select a stage to filter the list.</p></header>
+      <div class="blx-say"><p class="big"><b style="${live ? '' : 'color:var(--ink)'}">${live} of ${N}</b> blog${N === 1 ? '' : 's'} ${live === 1 ? 'is' : 'are'} live or scheduled.</p><p class="sub">${counts.review ? `${counts.review} waiting for review` : 'Nothing waiting for review'} · ${counts.idea ? `${counts.idea} not written yet` : 'every topic has a draft'}</p></div>
+      <div class="blx-stack" role="img" aria-label="Blogs by stage: ${Object.keys(STAGE).map(k => `${STAGE[k][0]} ${counts[k]}`).join(', ')}">${Object.keys(STAGE).map(k => counts[k] ? `<i style="flex:${counts[k]};background:${STONE[k]}" title="${STAGE[k][0]}: ${counts[k]}"></i>` : '').join('')}</div>
+      <ul class="blx-lg">${btn('all', 'All', N)}${Object.entries(STAGE).map(([k, [l]]) => btn(k, l, counts[k])).join('')}</ul></section>
+      <div class="avx-kpis">${kpis.map(([l, v, d]) => `<section class="card avx-kpi">${ringSm(v, l)}<div><h3>${l}</h3><p>${d}</p></div></section>`).join('')}</div></div>`;
+  }
+  // Page header + tabs on every Blog tab (merge.js calls this instead of its pill bar)
+  (window.gqTop = window.gqTop || {}).hblog = (cur, tabs) => {
+    const B = blogS(), c = cfg(), live = B.items.filter(i => i.stage === 'published').length, studio = cur === 'aivblog';
+    const n = +S.ui.bsN || 3, ideas = B.items.filter(i => i.stage === 'idea').length, newN = research().length, queued = Math.min(n, ideas);
+    const state = RUN.size ? ['Writing', ''] : live ? [`${live} live`, ''] : ['Nothing live yet', 'idle'];
+    const meta = studio ? `~${B.words} words · SEO ${c.minScore}+ · ${libEdited('master') ? 'your master prompt' : 'built-in prompt'} · publishes to ${esc(destName(defTo()))}` : 'Write, check and publish blog posts';
+    const act = studio ? `<div class="p9-act"><span class="p9-grp"><button class="p9-b" data-a="bsSettings">Settings</button><button class="p9-b" data-a="bsPicker">Choose topics${newN ? `<em class="blx-n">${newN}</em>` : ''}</button></span>
+      <span class="bs-go"><button class="btn pri" data-a="bsAuto" ${RUN.size || (!ideas && !newN) ? 'disabled' : ''} title="${queued ? `Writes ${queued} queued topic${queued === 1 ? '' : 's'}${n > queued ? ` + ${n - queued} picked by AI` : ''}` : 'AI picks the best topics from your research'}">${RUN.size ? 'Writing…' : `Write ${n} blog${n === 1 ? '' : 's'} for me`}</button><select data-ch="ui" data-k="bsN" aria-label="How many blogs">${[1, 3, 5, 10].map(x => opt(String(x), String(x), String(n))).join('')}</select></span></div>` : '';
+    return `${AP_HEAD_CSS}${P9_CSS}<div class="mf-top blx-top"><header class="hd ap-hd p9-hd"><div class="p9-ttl"><h1>Blog</h1><p class="p9-sub"><span class="p9-state ${state[1]}">${state[0]}</span><span>${siteDom() ? esc(siteDom()) + ' · ' : ''}${meta}</span></p></div>${act}</header>
+      <nav class="mf-nav" aria-label="Blog sections"><div class="mf-nav-p" role="tablist">${tabs.map(([id, l]) => `<button role="tab" aria-selected="${cur === id}" class="${cur === id ? 'on' : ''}" data-a="mergeTab" data-x="hblog" data-id="${id}">${esc(l)}</button>`).join('')}</div></nav></div>`;
+  };
   function vStudio(){
     if(RK === null || RKdom !== siteDom()){ RK = RK || []; RKdom = siteDom(); setTimeout(loadRank, 0); }
     seedLib();
@@ -418,16 +448,13 @@ No text, letters, numbers, logos, watermarks, signage, UI elements or borders. N
     const st = S.ui.bpStage || 'all', counts = Object.fromEntries(Object.keys(STAGE).map(k => [k, B.items.filter(i => i.stage === k).length]));
     const items = B.items.filter(i => st === 'all' || i.stage === st), ideas = counts.idea, newN = research().length;
     const n = +S.ui.bsN || 3, queued = Math.min(n, ideas);
-    const head = `<header class="bs-hero"><div><h1>Create blogs</h1><p>Each topic comes from your keywords, AI questions or competitor gaps. Generate the blog, generate its image, check the SEO score, then publish wherever you are connected.</p>
-        <div class="bs-meta"><button class="bs-chip ${libEdited('master') ? 'on' : ''}" data-a="bsSettings">${libEdited('master') ? '● Your master prompt' : '○ Built-in prompt'}</button><button class="bs-chip" data-a="bsSettings">${c.img.on ? `Images ${c.img.size.replace('x', '×')} · ${c.img.fmt.toUpperCase()} · ≤ ${c.img.maxMb} MB` : 'Images off'}</button><button class="bs-chip" data-a="bsSettings">~${B.words} words · SEO ${c.minScore}+ · ${esc(destName(defTo()))}</button></div></div>
-      <div class="bs-row"><button class="btn ghost" data-a="bsSettings">⚙ Settings</button><button class="btn ghost" data-a="bsPicker">＋ Choose topics${newN ? ` <b class="bs-badge">${newN}</b>` : ''}</button>
-        <span class="bs-go"><button class="btn pri" data-a="bsAuto" ${RUN.size || (!ideas && !newN) ? 'disabled' : ''} title="${queued ? `Writes ${queued} queued topic${queued === 1 ? '' : 's'}${n > queued ? ` + ${n - queued} picked by AI` : ''}` : 'AI picks the best topics from your research'}">${RUN.size ? 'Writing…' : `✨ Write ${n} blog${n === 1 ? '' : 's'} for me`}</button><select data-ch="ui" data-k="bsN" aria-label="How many blogs">${[1, 3, 5, 10].map(x => opt(String(x), String(x), String(n))).join('')}</select></span></div></header>`;
+    const head = '';  // header + actions: gqTop.hblog below
     const pv = B.items.find(i => i.id === S.ui.bsPrev && i.draft), dr = pv ? drawer(pv) : '';
     if(open) return `<div class="bs">${head}${S.ui.bsSet ? settings() : ''}${editor(open)}${dr}</div>`;
     return `<div class="bs">${head}${S.ui.bsSet ? settings() : ''}${S.ui.bsPick ? picker() : ''}
-      <nav class="bs-rail" aria-label="Filter by stage"><button class="${st === 'all' ? 'on' : ''}" data-a="ui" data-k="bpStage" data-x="all"><b>${B.items.length}</b>All blogs</button>${Object.entries(STAGE).map(([k, [l]]) => `<button class="${st === k ? 'on' : ''}" data-a="ui" data-k="bpStage" data-x="${k}"><b>${counts[k]}</b>${l}</button>`).join('')}</nav>
+      ${pipeline(B, counts, st, newN)}
       <div class="bs-compose"><input type="text" id="bsNew" placeholder="Or type your own topic: a question or a keyword (optional)" aria-label="New blog topic"><button class="btn" data-a="bsAdd">Add</button></div>
-      ${items.length ? list(items) : !B.items.length && newN ? '' : `<div class="bs-emptyst"><h3>${B.items.length ? 'Nothing in this stage' : newN ? 'No blogs yet' : 'No keywords or questions in this project yet'}</h3><p>${newN ? `Press <b>Generate</b> on a topic below, or <b>✨ Write ${n} blogs for me</b> and AI picks the best of ${newN}.` : 'AI can find buyer questions for your business to write about, or type your own topic above.'} You can also press <b>✍ Generate blog</b> next to any keyword or question in the app.</p>${newN ? '' : `<button class="btn pri" data-a="bsFind" ${S.ui.aivBusy === 'gen' ? 'disabled' : ''}>${S.ui.aivBusy === 'gen' ? 'Finding topics…' : '✨ Find blog topics with AI'}</button>`}</div>`}${topics()}${dr}</div>`;
+      ${items.length ? `<div class="blx-lh"><h2>${st === 'all' ? 'All blogs' : STAGE[st][0]}<span>${items.length}</span></h2>${st !== 'all' ? '<button class="sa-link" data-a="ui" data-k="bpStage" data-x="all">Show all blogs</button>' : ''}</div>` + list(items) : !B.items.length && newN ? '' : `<div class="bs-emptyst"><h3>${B.items.length ? 'Nothing in this stage' : newN ? 'No blogs yet' : 'No keywords or questions in this project yet'}</h3><p>${newN ? `Press <b>Generate</b> on a topic below, or <b>✨ Write ${n} blogs for me</b> and AI picks the best of ${newN}.` : 'AI can find buyer questions for your business to write about, or type your own topic above.'} You can also press <b>✍ Generate blog</b> next to any keyword or question in the app.</p>${newN ? '' : `<button class="btn pri" data-a="bsFind" ${S.ui.aivBusy === 'gen' ? 'disabled' : ''}>${S.ui.aivBusy === 'gen' ? 'Finding topics…' : '✨ Find blog topics with AI'}</button>`}</div>`}${topics()}${dr}</div>`;
   }
   // ---------------------------------------------------------------- off-page kit: everything to republish a written blog by hand
   // Posting on other blog sites earns mentions and a link back that Google and AI engines read. Nothing is posted automatically.
@@ -486,6 +513,26 @@ No text, letters, numbers, logos, watermarks, signage, UI elements or borders. N
   }
   if(typeof VIEWS === 'object') VIEWS.offpage = vKit;
   window.kitParts = kitParts;  // for the headless check
+
+  // ---------------------------------------------------------------- Publish (sidebar → Publish): connect the site, then publish written blogs
+  // The same rows, destinations and preview as Blog studio, limited to blogs that have a draft.
+  function vPublish(){
+    const B = blogS(); if(!fresh){ fresh = true; setTimeout(() => blogDests(true), 0); }
+    B.items.forEach(i => { if(i.busy && !RUN.has(i.id)) i.busy = null; });
+    const open = B.items.find(i => i.id === S.ui.bpOpen); if(open) return `<div class="bs">${editor(open)}</div>`;
+    const W = B.items.filter(i => i.draft), todo = W.filter(i => i.stage !== 'published' && i.stage !== 'scheduled'), live = W.filter(i => !todo.includes(i));
+    const pv = W.find(i => i.id === S.ui.bsPrev), conn = destOpts().filter(o => o[2] && o[0] !== 'download');
+    const head = pageHead('Publish', 'Connect your website, then publish the blogs you have written. Every post passes the SEO check first.');
+    const site = `<section class="card col" style="gap:10px"><div class="row" style="justify-content:space-between;gap:12px;flex-wrap:wrap"><div><h3 style="margin:0">Your website</h3>
+        <p class="muted" style="margin:4px 0 0;font-size:13px">${conn.length ? 'Publishing to: ' + conn.map(o => esc(o[1])).join(' · ') : 'Not connected yet. Until it is, blogs can be downloaded as HTML + Markdown.'}</p></div>
+        <div class="row" style="gap:8px"><button class="btn ${conn.length ? '' : 'pri'}" data-a="go" data-x="siterepo">Connect website code</button><button class="btn" data-a="go" data-x="apikeys">WordPress, Ghost, Shopify or webhook</button></div></div></section>`;
+    const sec = (t, L, empty) => `<div class="blx-lh"><h2>${t}<span>${L.length}</span></h2></div>${L.length ? list(L) : `<p class="faint">${empty}</p>`}`;
+    return `<div class="bs">${head}${site}
+      ${sec('Review queue', todo, W.length ? 'Every written blog is live or scheduled.' : 'No written blogs yet. Write one in Blog, then publish it here.')}
+      ${live.length ? sec('Live & scheduled', live, '') : ''}
+      ${W.length ? '' : '<div><button class="btn pri" data-a="go" data-x="hblog">Open Blog</button></div>'}${pv ? drawer(pv) : ''}</div>`;
+  }
+  if(typeof VIEWS === 'object') VIEWS.publish = vPublish;
 
   vBlogPipe = vStudio;  // merge.js mounts it as the Blog page's first tab
   if(typeof VIEWS === 'object') VIEWS.aivblog = vStudio;
@@ -660,7 +707,7 @@ No text, letters, numbers, logos, watermarks, signage, UI elements or borders. N
 .bs-th:focus-visible,.bs-ttl:focus-visible,.bs-ring:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 .bs-bt{display:flex;flex-direction:column;gap:6px;min-width:0}
 .bs-ttl{all:unset;cursor:pointer;font:600 14.5px/1.3 var(--f-display);color:var(--ink);letter-spacing:-.01em;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.bs-ttl:hover{text-decoration:underline;text-underline-offset:3px}
-.bs-sub{display:flex;gap:6px;align-items:center;min-width:0}.bs-sub .bs-kind{max-width:none;flex:1;min-width:0}.bs-sub .bs-k{width:17px;height:17px;font-size:9.5px;flex:0 0 auto}
+.bs-sub{display:flex;flex-wrap:wrap;gap:4px 6px;align-items:center;min-width:0}.bs-sub>*{flex:0 0 auto;white-space:nowrap}.bs-sub .bs-kind{max-width:none;flex:1;min-width:0}.bs-sub .bs-k{width:17px;height:17px;font-size:9.5px;flex:0 0 auto}
 .bs-step{display:flex;flex-direction:column;align-items:flex-start;gap:4px;min-width:0}.bs-step.c{align-items:center}
 .bs-done{font-size:12.5px;font-weight:600;color:var(--ok);white-space:nowrap}
 .bs-mini{display:flex;gap:10px;font-size:11.5px;color:var(--ink3)}.bs-mini .bs-link{font-size:11.5px}.bs-link[disabled]{opacity:.4;cursor:default}
@@ -696,8 +743,9 @@ No text, letters, numbers, logos, watermarks, signage, UI elements or borders. N
 .bs-read table{border-collapse:collapse;width:100%;font:14px/1.5 var(--f-body)}.bs-read th,.bs-read td{border:1px solid var(--line);padding:7px 10px;text-align:left}.bs-read .t{overflow:auto;margin:0 0 18px}
 .bs-read blockquote{margin:0 0 16px;padding:2px 18px;border-left:3px solid var(--ink)}.bs-read code{font:14px var(--f-mono);background:var(--soft);padding:1px 5px;border-radius:4px}
 .bs-read details{border-top:1px solid var(--line2);padding:12px 0}.bs-read summary{cursor:pointer;font:600 16px var(--f-display)}.bs-read details p{margin:8px 0 0}
-@media(max-width:1280px){.bs-tr{grid-template-columns:32px minmax(220px,1fr) 130px 130px 56px minmax(220px,1fr) 64px;gap:10px}.bs-th{flex-basis:72px}}
+@media(max-width:1280px){.bs-tr{grid-template-columns:28px minmax(250px,1.7fr) 118px 124px 48px minmax(190px,1fr) 32px;gap:10px}.bs-th{flex-basis:64px}.bs-sub .bs-kind{display:none}}
 @media(max-width:1020px){.bs-thd{display:none}.bs-tr{grid-template-columns:28px 1fr 1fr;row-gap:12px}.bs-cb{grid-row:1/span 4;align-self:start;padding-top:4px}.bs-blog{grid-column:2/-1}.bs-step{grid-column:span 1}.bs-step:before{content:attr(data-h);font:600 10.5px var(--f-body);text-transform:uppercase;letter-spacing:.07em;color:var(--ink3)}.bs-step.c{align-items:flex-start}.bs-more{grid-column:2/-1;justify-content:flex-start;opacity:1}.bs-dgrid{grid-template-columns:1fr}.bs-read{padding:8px 24px 40px}}
+.bs-tbl{container-type:inline-size}@container (max-width:900px){.bs-thd{display:none}.bs-tr{grid-template-columns:28px 1fr 1fr;row-gap:12px}.bs-cb{grid-row:1/span 4;align-self:start;padding-top:4px}.bs-blog{grid-column:2/-1}.bs-step{grid-column:span 1}.bs-step:before{content:attr(data-h);font:600 10.5px var(--f-body);text-transform:uppercase;letter-spacing:.07em;color:var(--ink3)}.bs-step.c{align-items:flex-start}.bs-more{grid-column:2/-1;justify-content:flex-start;opacity:1}.bs-dgrid{grid-template-columns:1fr}.bs-read{padding:8px 24px 40px}}
 .bs-topics{border:1px solid var(--line);border-radius:var(--bs-r);background:var(--panel)}.bs-topics .bs-ph{align-items:center;flex-wrap:wrap}.bs-topics .bs-ph h2{display:flex;align-items:center;gap:6px}.bs-topics input[type=search]{max-width:220px}
 .bs-tl{display:flex;flex-direction:column}
 .bs-topic{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 18px;border-top:1px solid var(--line2)}.bs-topic:first-child{border-top:0}.bs-topic:hover{background:color-mix(in srgb,var(--soft) 55%,transparent)}
@@ -707,6 +755,27 @@ No text, letters, numbers, logos, watermarks, signage, UI elements or borders. N
 @media(max-width:720px){.bs-genf{grid-template-columns:1fr}.bs-tt{flex-wrap:wrap}.bs-tt .bs-from{margin-left:0}}
 @media(max-width:1100px){.bs-edb{grid-template-columns:1fr}.bs-edb aside{border-left:0;border-top:1px solid var(--line2);position:static}.bs-cols{grid-template-columns:1fr}.bs-cols>.bs-sec+.bs-sec{border-left:0;border-top:1px solid var(--line2)}}
 @media(max-width:720px){.bs-rail{grid-template-columns:repeat(3,1fr)}.bs-2,.bs-3,.bs-faq{grid-template-columns:1fr}.bs-edh{grid-template-columns:1fr}.bs-pub{justify-content:flex-start}.bs-sp{display:none}}
+/* Blog page: overview card, list heading, calmer chips */
+html #view .blx .card{border-radius:18px;box-shadow:0 1px 2px rgba(16,24,40,.04)}
+html #view .blx-c{display:flex;flex-direction:column;gap:16px;padding:22px 24px}
+html #view .blx-c h2{margin:0;font:600 16px/1.3 var(--f-display);letter-spacing:-.015em;color:var(--ink)}html #view .blx-c>header p{margin:3px 0 0;font-size:12.5px;color:var(--ink3)}
+html #view .blx-say p{margin:0}html #view .blx-say .big{font:600 22px/1.3 var(--f-display);letter-spacing:-.02em;color:var(--ink)}html #view .blx-say .big b{color:#2B8A5E;font-weight:650}html #view .blx-say .sub{margin-top:8px;font-size:12.5px;color:var(--ink3)}
+html #view .blx-stack{display:flex;gap:2px;height:12px;border-radius:6px;overflow:hidden;background:var(--soft)}
+html #view .blx-lg{display:flex;flex-wrap:wrap;gap:4px;margin:0 0 0 -10px;padding:0;list-style:none}
+html #view .blx-lg button{all:unset;box-sizing:border-box;display:inline-flex;align-items:center;gap:7px;padding:6px 10px;border-radius:8px;font-size:12.5px;color:var(--ink2);cursor:pointer}
+html #view .blx-lg button:hover{background:var(--soft)}html #view .blx-lg button.on{background:var(--soft);color:var(--ink);box-shadow:inset 0 0 0 1px var(--line)}
+html #view .blx-lg button:focus-visible{outline:2px solid var(--ink);outline-offset:1px}
+html #view .blx-lg i{width:9px;height:9px;border-radius:2px}html #view .blx-lg b{font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums}
+.blx-n{font:600 11px/1 var(--f-mono);font-style:normal;padding:3px 6px;border-radius:999px;background:#EDF6F0;color:#145C3E}
+html #view .blx-lh{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:6px 0 -4px}
+html #view .blx-lh h2{display:flex;align-items:center;gap:8px;margin:0;font:600 16px var(--f-display);letter-spacing:-.015em;color:var(--ink)}html #view .blx-lh h2 span{font:500 12px var(--f-mono);color:var(--ink3)}
+html #view .blx-lh .sa-link{padding:0;border:0;background:none;font:500 13px var(--f-body);color:var(--ink);cursor:pointer}html #view .blx-lh .sa-link:hover{text-decoration:underline}
+html #view .bs-tbl,html #view .bs-topics,html #view .bs-compose{border-radius:18px}
+html #view .p9-act .bs-go .btn{height:38px;border-radius:10px 0 0 10px}html #view .p9-act .bs-go select{height:38px;min-width:0;width:auto;margin:0 0 0 -1px;padding:0 26px 0 12px;border:1px solid var(--ink);border-radius:0 10px 10px 0;background-color:var(--ink);color:var(--panel);font-weight:600}
+html #view .blx-lg{margin-top:auto}
+html #view .blx-top .p9-hd>.p9-ttl{flex:1 1 320px;min-width:0}
+.bs-pill{text-transform:none;letter-spacing:0;white-space:nowrap}.bs-pill.info{background:#EDF6F0;color:#145C3E}
+.bs-k.q,.bs-k.k{background:var(--soft);color:var(--ink2)}
 @media(prefers-reduced-motion:reduce){.bs-cover.empty i,.bs-pill.run:before,.bs-run i{animation:none}}`;
   css.textContent += `
 .bs-cat{display:inline-block;padding:1px 8px;border-radius:99px;font:600 11px/18px var(--f-ui,inherit);background:#E7F5EE;color:var(--good,#0F8A3C)}.bs-cat.transactional{background:var(--accentSoft,#ECEFFF);color:var(--accentInk,#1C2FB8)}

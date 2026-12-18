@@ -20,13 +20,14 @@
   //   2. clientScrub() removes, after every render, any control not allowed here and every block in CL_HIDE;
   //   3. a capture-phase guard ignores any click or change that is not allowed, so a missed control still does nothing.
   // Clients can read everything listed, approve or ask for changes, edit Project setup and Brand Memory, and connect their tools.
-  const CL_VIEWS = new Set(['plan90', 'home', 'aivis', 'technical', 'hblog', 'keywords', 'issues', 'tasks', 'onboard', 'memory', 'cl_connect', 'perf', 'onpage', 'backlinks', 'social', 'master']);
+  const CL_VIEWS = new Set(['plan90', 'home', 'aivis', 'technical', 'hblog', 'keywords', 'issues', 'tasks', 'onboard', 'memory', 'cl_connect', 'perf', 'onpage', 'backlinks', 'social', 'master',
+    'aiv_overview', 'ae_questions', 'ae_answers']); // aiv_overview, ae_*: AI Visibility sections (merge.js AIV_SUB)
   const CL_TABS = { // merged pages (merge.js): the tabs a client sees, first = default
     hblog: ['hblog', 'content'], keywords: ['keywords', 'rktrack', 'kwi'], technical: ['technical', 'gqaudit', 'rkindex', 'vcwv', 'images'],
     tasks: ['tasks', 'approvals'], perf: ['perf', 'traffic', 'competitors'], onpage: ['onpage', 'pages', 'schema'],
     backlinks: ['backlinks', 'rklinks', 'linkintel'], social: ['social'], master: ['master', 'reports', 'vroi'],
   };
-  const CL_SUB = {mfNav: ['review', 'keywords', 'tools'], aivTab: ['overview', 'prompts', 'answers', 'sources', 'readiness', 'history']};
+  const CL_SUB = {mfNav: ['audit', 'review', 'keywords', 'tools'], aivTab: ['overview', 'prompts', 'answers', 'sources', 'readiness', 'history']};
   const CL_ACT = new Set(['go', 'menu', 'mergeTab', 'mfNav', 'aivTab', 'ui', 'projPick', 'gqMode', 'gqNavCompact', 'gqNavSec',
     'apDay', 'apMode', 'apMon', 'gqAudJump', 'isFilter', 'isFilterComp', 'isFilterView',
     'mrPdf', 'mrDocx', 'mrXlsx', 'rbPrint', 'rbPage', 'rbCsv', 'exportXlsx', 'kwiXlsx', 'tlDocx', 'insCopy', 'insDocx', 'obDocx',
@@ -47,19 +48,6 @@
   const CV_IDS = new Set(['cl_connect']); // pages only the client view has
 
   // ---------------------------------------------------------------- shared charts (team Overview uses these too)
-  function area(labels, vals, color = 'var(--c-accent)'){
-    if(!vals || vals.length < 2) return empty('chart', 'The trend appears once a few months of data are in.');
-    const w = 760, h = 230, pl = 40, pb = 26, pt = 10, max = Math.max(...vals) * 1.1 || 1;
-    const X = i => pl + i * (w - pl - 8) / (vals.length - 1), Y = v => pt + (h - pt - pb) * (1 - v / max);
-    const line = vals.map((v, i) => `${X(i)},${Y(v)}`).join(' ');
-    const grid = [0, .25, .5, .75, 1].map(f => { const y = Y(max * f); return `<line x1="${pl}" x2="${w - 8}" y1="${y}" y2="${y}" class="g"/><text x="${pl - 8}" y="${y + 4}" text-anchor="end">${fmt(max * f)}</text>`; }).join('');
-    const step = Math.ceil(labels.length / 8);
-    const xl = labels.map((l, i) => i % step && i !== labels.length - 1 ? '' : `<text x="${X(i)}" y="${h - 6}" text-anchor="${i === labels.length - 1 ? 'end' : i === 0 ? 'start' : 'middle'}">${esc(String(l).replace(/ (\d\d)(\d\d)$/, " '$2"))}</text>`).join('');
-    const last = vals.length - 1;
-    return `<svg class="cl-area" viewBox="0 0 ${w} ${h}" role="img" aria-label="Trend chart"><defs><linearGradient id="clg" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="${color}" stop-opacity=".28"/><stop offset="1" stop-color="${color}" stop-opacity="0"/></linearGradient></defs>${grid}
-      <polygon points="${X(0)},${Y(0)} ${line} ${X(last)},${Y(0)}" fill="url(#clg)"/><polyline points="${line}" fill="none" stroke="${color}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
-      <circle cx="${X(last)}" cy="${Y(vals[last])}" r="5" fill="#fff" stroke="${color}" stroke-width="2.5"/>${xl}</svg>`;
-  }
   function ring(p, label, color = 'var(--c-accent)', unit = '%'){
     const R = 44, C = 2 * Math.PI * R, len = C * Math.max(0, Math.min(100, p)) / 100;
     return `<svg class="cl-ring" viewBox="0 0 110 110" role="img" aria-label="${esc(label)} ${p}${unit}"><circle r="${R}" cx="55" cy="55" fill="none" stroke="var(--c-track)" stroke-width="10"/><circle r="${R}" cx="55" cy="55" fill="none" stroke="${color}" stroke-width="10" stroke-linecap="round" stroke-dasharray="${len} ${C}" transform="rotate(-90 55 55)"/><text x="55" y="60" text-anchor="middle">${p}${unit}</text></svg>`;
@@ -76,7 +64,7 @@
     if(k === 'detect') return 'Planned';
     return 'In progress';
   }
-  const PHASES = [['Planned', '#A5B4FC'], ['In progress', '#6366F1'], ['Awaiting approval', '#F59E0B'], ['Going live', '#06B6D4'], ['Live & verified', '#10B981']];
+  const PHASES = [['Planned', '#CFE8DA'], ['In progress', '#93CDAE'], ['Awaiting approval', '#56AE82'], ['Going live', '#2B8A5E'], ['Live & verified', '#145C3E']]; // one green scale: later stage = darker
   const area_ = it => (typeof MOD !== 'undefined' && MOD[it.mod]?.n) || 'General';
   const manager = () => (S.team || []).find(m => m.type === 'human' && m.perm === 'owner') || (S.team || []).find(m => m.type === 'human');
 
@@ -106,36 +94,33 @@
   const clMore = (view, label) => `<button class="clo-link" data-a="go" data-x="${view}">${label}<span aria-hidden="true">→</span></button>`;
   function kwSegs(R){
     const L = R.list, c = (a, b) => L.filter(k => k.pos >= a && k.pos <= b).length;
-    return [{l: 'Top 3', v: c(1, 3), c: '#10B981', t: 'green'}, {l: 'Positions 4–10', v: c(4, 10), c: '#6366F1', t: 'blue'}, {l: 'Positions 11–20', v: c(11, 20), c: '#F59E0B', t: 'pink'}, {l: 'Positions 21–100', v: c(21, 100), c: '#CBD5E1', t: 'grey'}];
-  }
-  function rankSplit(R){
-    const segs = kwSegs(R), tot = R.list.length;
-    return `<div class="clo-split"><div class="clo-split-bar" role="img" aria-label="Keyword positions">${segs.map(s => s.v ? `<i style="flex:${s.v};background:${s.c}" title="${esc(s.l)}: ${s.v}"></i>` : '').join('')}</div>
-      <ul>${segs.map(s => `<li><i style="background:${s.c}" aria-hidden="true"></i><span>${esc(s.l)}</span><b>${fmt(s.v)}</b><em>${pct(s.v, tot)}%</em></li>`).join('')}</ul>
-      <p class="clo-note">${fmt(tot)} keywords tracked · ${fmt(segs[0].v + segs[1].v)} on page 1</p></div>`;
+    return [{l: 'Top 3', v: c(1, 3), c: '#145C3E'}, {l: '4–10', v: c(4, 10), c: '#2B8A5E'}, {l: '11–20', v: c(11, 20), c: '#93CDAE'}, {l: '21–100', v: c(21, 100), c: '#DCE4EE'}];
   }
   function pipeline(items){
     const by = {}; items.forEach(i => { const p = phase(i); by[p] = (by[p] || 0) + 1; }); const tot = items.length;
     if(!tot) return empty('task', 'Work appears here once it is planned.');
-    return `<div class="clo-split"><div class="clo-split-bar" role="img" aria-label="Work by stage">${PHASES.map(([p, c]) => by[p] ? `<i style="flex:${by[p]};background:${c}" title="${p}: ${by[p]}"></i>` : '').join('')}</div>
+    let at = 0; const arcs = PHASES.map(([p, c]) => { const v = 100 * (by[p] || 0) / tot, a = v ? `<circle r="46" cx="60" cy="60" pathLength="100" stroke="${c}" stroke-dasharray="${Math.max(0, v - .6)} ${100 - Math.max(0, v - .6)}" stroke-dashoffset="${-at}"/>` : ''; at += v; return a; }).join('');
+    return `<div class="clo-split ovh-dn"><svg viewBox="0 0 120 120" role="img" aria-label="Work by stage: ${PHASES.map(([p]) => `${p} ${by[p] || 0}`).join(', ')}"><circle r="46" cx="60" cy="60" stroke="var(--soft)"/><g transform="rotate(-90 60 60)">${arcs}</g><text x="60" y="60" class="v">${fmt(tot)}</text><text x="60" y="76" class="l">items</text></svg>
       <ul>${PHASES.map(([p, c]) => `<li><i style="background:${c}" aria-hidden="true"></i><span>${p}</span><b>${fmt(by[p] || 0)}</b><em>${pct(by[p] || 0, tot)}%</em></li>`).join('')}</ul>
       <p class="clo-note">${fmt(tot)} items · ${pct(by['Live & verified'] || 0, tot)}% live and verified</p></div>`;
   }
   function byArea(items){
-    const a = {}; items.forEach(i => { const k = area_(i); a[k] = a[k] || {t: 0, d: 0}; a[k].t++; if(i.flowState === 'done') a[k].d++; });
+    const a = {}; items.forEach(i => { const k = area_(i); a[k] = a[k] || {t: 0, d: 0, w: 0}; a[k].t++; if(i.flowState === 'done') a[k].d++; else if(stageOf(i).kind === 'approve') a[k].w++; });
     const rows = Object.entries(a).sort((x, y) => y[1].t - x[1].t).slice(0, 7); if(!rows.length) return empty('task', 'Work will appear here once planned.');
     const max = rows[0][1].t;
-    return `<div class="clo-areas">${rows.map(([k, v]) => `<div class="clo-area-r" title="${esc(k)}: ${v.d} done of ${v.t}"><span class="l">${esc(k)}</span><span class="t" aria-hidden="true"><i class="d" style="width:${100 * v.d / max}%"></i><i class="o" style="width:${100 * (v.t - v.d) / max}%"></i></span><b>${v.d}<small>/${v.t}</small></b></div>`).join('')}</div>
-      <div class="clo-legend"><span><i style="background:#10B981"></i>Done</span><span><i style="background:#C7D2FE"></i>Open</span></div>`;
+    return `<div class="clo-areas">${rows.map(([k, v]) => `<div class="clo-area-r" title="${esc(k)}: ${v.d} done, ${v.w} awaiting approval, of ${v.t}"><span class="l">${esc(k)}</span><span class="t" aria-hidden="true"><i class="d" style="width:${100 * v.d / max}%"></i><i class="w" style="width:${100 * v.w / max}%"></i><i class="o" style="width:${100 * (v.t - v.d - v.w) / max}%"></i></span><b>${v.d}<small>/${v.t}</small></b></div>`).join('')}</div>
+      <div class="clo-legend"><span><i style="background:#145C3E"></i>Done</span><span><i style="background:#56AE82"></i>Awaiting approval</span><span><i style="background:#CFE8DA"></i>In progress</span></div>`;
   }
   function aiSummary(){
     const V = aivRes();
-    if(V) return `<div class="clo-ai"><div class="clo-ai-top">${ring(V.score, 'AI visibility score', '#8B5CF6', '')}<dl><div><dt>Standing</dt><dd>${esc(V.band[1])}</dd></div><div><dt>Named in</dt><dd>${fmt(V.named)}<small> of ${fmt(V.rows.length)} answers</small></dd></div><div><dt>Questions tracked</dt><dd>${fmt(V.qs.length)}</dd></div></dl></div>
-      ${bars(V.engines.map(x => ({l: engName(x.e), v: pct(x.named, x.n), txt: pct(x.named, x.n) + '%', c: '#8B5CF6'})), 100)}<p class="clo-note">Share of answers that name you, per AI assistant</p></div>`;
+    if(V) return `<div class="clo-ai"><div class="clo-ai-top">${ring(V.score, 'AI visibility score', '#2B8A5E', '')}<dl><div><dt>Standing</dt><dd>${esc(V.band[1])}</dd></div><div><dt>Named in</dt><dd>${fmt(V.named)}<small> of ${fmt(V.rows.length)} answers</small></dd></div><div><dt>Questions tracked</dt><dd>${fmt(V.qs.length)}</dd></div></dl></div>
+      ${bars(V.engines.map(x => ({l: engName(x.e), v: pct(x.named, x.n), txt: pct(x.named, x.n) + '%', c: '#2B8A5E'})), 100)}<p class="clo-note">Share of answers that name you, per AI assistant</p>
+      ${V.pages.length ? `<h3 class="ovh-sub">Your pages AI cites most</h3>${bars(V.pages.slice(0, 4).map(x => ({l: x.l, v: x.v, c: '#93CDAE'})), V.pages[0].v)}` : ''}
+      ${V.rivals.length ? `<h3 class="ovh-sub">Also named in answers</h3><p class="ovh-chips">${V.rivals.slice(0, 6).map(x => `<span>${esc(x.l)}<b>${fmt(x.v)}</b></span>`).join('')}</p>` : ''}</div>`;
     const A = S.ais; if(!A || !A.prompts?.length || typeof aisStats !== 'function') return empty('spark', 'AI answer tracking has not started yet.');
     const s = aisStats(), maxE = Math.max(1, ...A.engines.map(e => s.by[e].mentions + s.by[e].cited));
-    return `<div class="clo-ai"><div class="clo-ai-top">${ring(s.vis, 'AI visibility', '#8B5CF6')}<dl><div><dt>Mentions</dt><dd>${fmt(s.mentions)}</dd></div><div><dt>Citations</dt><dd>${fmt(s.cited)}</dd></div><div><dt>Questions tracked</dt><dd>${fmt(A.prompts.length)}</dd></div></dl></div>
-      ${bars(A.engines.map(e => ({l: ENG[e] || e, v: s.by[e].mentions + s.by[e].cited, txt: `${s.by[e].mentions} / ${s.by[e].cited}`, c: '#8B5CF6'})), maxE)}<p class="clo-note">Per assistant: mentions / citations</p></div>`;
+    return `<div class="clo-ai"><div class="clo-ai-top">${ring(s.vis, 'AI visibility', '#2B8A5E')}<dl><div><dt>Mentions</dt><dd>${fmt(s.mentions)}</dd></div><div><dt>Citations</dt><dd>${fmt(s.cited)}</dd></div><div><dt>Questions tracked</dt><dd>${fmt(A.prompts.length)}</dd></div></dl></div>
+      ${bars(A.engines.map(e => ({l: ENG[e] || e, v: s.by[e].mentions + s.by[e].cited, txt: `${s.by[e].mentions} / ${s.by[e].cited}`, c: '#2B8A5E'})), maxE)}<p class="clo-note">Per assistant: mentions / citations</p></div>`;
   }
 
   // ---------------------------------------------------------------- backend calls from the client portal
@@ -196,23 +181,58 @@
   };
 
   // Core features, in priority order, always visible. Their sub-pages are tabs inside them (merge.js).
+  // Ids that are a tab of another page (competitors, siterepo, datahub, activity) or an AI Visibility section
+  // (aiv_overview, ae_*: merge.js AIV_SUB) open that page on that tab.
+  // Ordered as the SEO workflow runs, first step to last: set up → research → audit → plan → create → links → execute → track → report.
   const PRIMARY = [
-    ['Plan', [['plan90', '90-Day Plan', 'chart', 'teal']]],
-    ['Core', [
-      ['home', 'Overview', 'chart', 'teal'],
-      ['aivis', 'AI Visibility', 'spark', 'violet'],
-      ['technical', 'Site Audit', 'tool'],
-      ['hblog', 'Blog', 'pen', 'amber'],
-      ['keywords', 'Keywords & Rankings', 'key'],
-    ]],
-    ['Work', [
-      ['issues', 'Issues', 'check'],
-      ['tasks', 'Tasks & Approvals', 'task'],
-    ]],
-    ['Manage', [
+    ['', [['home', 'Dashboard', 'chart', 'teal']]],
+    ['Step 1 · Set up project', [
       ['hub', 'Projects', 'folder', 'amber'],
       ['onboard', 'Project setup', 'page'],
-      ['memory', 'Brand Memory', 'bulb'],
+      ['memory', 'Site memory', 'bulb'],
+      ['siterepo', 'Connect website', 'plug'],
+    ]],
+    ['Step 2 · Research', [
+      ['keywords', 'Keywords & Rankings', 'key'],
+      ['competitors', 'Competitive Analysis', 'team'],
+    ]],
+    ['Step 3 · Audit', [
+      ['technical', 'Audit', 'tool'],
+      ['issues', 'Issues', 'check'],
+    ]],
+    ['Step 4 · Plan', [
+      ['plan90', '90-Day Plan', 'cal', 'teal'],
+    ]],
+    ['Step 5 · Create & optimise', [
+      ['onpage', 'On-page fixes', 'page'],
+      ['hblog', 'Blog', 'pen', 'amber'],
+    ]],
+    ['Step 6 · Build authority', [
+      ['backlinks', 'Backlinks', 'link'],
+    ]],
+    ['Step 7 · Execute & publish', [
+      ['tasks', 'Tasks & Approvals', 'task'],
+      ['publish', 'Review & publish', 'send', 'amber'],
+    ]],
+    ['Step 8 · Track results', [
+      ['perf', 'SEO Analytics', 'chart'],
+      ['aiv_overview', 'AI Visibility', 'spark', 'violet'],
+      ['adrec', 'Drop recovery', 'pulse', 'amber'],
+      ['ae_questions', 'AI questions', 'message', 'violet'],
+      ['ae_answers', 'AI answers & citations', 'bot'],
+      ['ae_strategy', 'AI search strategy', 'compass'],
+    ]],
+    ['Step 9 · Report', [
+      ['master', 'Reports', 'page'],
+    ]],
+    ['Agency', [
+      ['agency', 'Clients & agency', 'team'],
+      ['sveleads', 'Prospecting', 'target', 'amber'],
+    ]],
+    ['Settings', [
+      ['setup', 'Settings', 'gear'],
+      ['datahub', 'Your data', 'layers'],
+      ['activity', 'Logs', 'clock'],
     ]],
   ];
   // Everything else, clubbed by job. Anything not listed falls into "More tools".
@@ -220,10 +240,12 @@
     ['Search & on-page', 'chart', ['perf', 'onpage', 'backlinks']],
     ['Marketing', 'social', ['social', 'creative']],
     ['AI assistant & tools', 'task', ['aichat', 'svetools']],
+    ['Specialist SEO', 'tool', ['adrec', 'adlocal', 'adpseo', 'adshop', 'adcro', 'adexp', 'adloop']],
     ['Reports & clients', 'team', ['master', 'agency']],
+    // (Step order for the main menu is in PRIMARY above.)
     ['Team & settings', 'plug', ['team', 'gqauto', 'setup', 'rkfeedback']],
   ];
-  // Overview: the main features as one row of cards, above the performance snapshot.
+  // Overview: a strip of KPI tiles (health + the four main tools); the trend charts follow in teamInsights.
   let blogStat = null, blogAsked = false;
   function featureRow(){
     const be = typeof gqBackend === 'function' ? gqBackend() : (S.setup?.backend || '');
@@ -235,16 +257,35 @@
         if(S.view === 'home') render();
       }).catch(() => {});
     }
-    const open = mod => (S.items || []).filter(i => i.mod === mod && i.flowState !== 'done').length;
-    const kw = (S.kwMap || S.keywords || []).length, ai = (S.aiv?.prompts || []).length;
-    const cards = [
-      ['aivis', 'AI Visibility', 'spark', 'violet', ai, 'prompts tracked across AI assistants', 'Check AI answers'],
-      ['technical', 'Site Audit', 'tool', 'teal', open('technical'), 'open technical fixes', 'Run the audit'],
-      ['hblog', 'Blog', 'pen', 'amber', blogStat ? `${blogStat.live}` : '—', blogStat ? (blogStat.blogs ? `live posts · ${blogStat.total} in total` : 'No blog yet — create one') : 'Write, schedule and publish posts', 'Write a post'],
-      ['keywords', 'Keywords & Rankings', 'key', 'blue', kw, 'keywords tracked', 'Open rankings'],
-    ];
-    return `<section class="ov-sec"><header class="ov-sec-h"><h2>Core features</h2></header>
-      <div class="ov-feats">${cards.map(([v, n, ic, tone, val, note, cta]) => `<button class="ov-feat" data-tone="${tone}" data-a="go" data-x="${v}"><span class="ov-feat-top"><span class="ov-feat-ic" aria-hidden="true">${gqIcon(ic) || ico(ic)}</span><b>${n}</b></span><span class="ov-feat-v">${val}</span><span class="ov-feat-n">${note}</span><span class="ov-feat-cta">${cta}<span aria-hidden="true">→</span></span></button>`).join('')}</div></section>`;
+    const stack = (segs, label) => { const t = segs.reduce((a, x) => a + x.v, 0); return `<div class="ovh-stack" role="img" aria-label="${esc(label)}: ${segs.map(x => `${x.l} ${x.v}`).join(', ')}">${t ? segs.map(x => x.v ? `<i style="flex:${x.v};background:${x.c}"></i>` : '').join('') : ''}</div>`; };
+    // AI Visibility: the team tracker's score when it has run, else the built-in answer check
+    const V = aivRes(), A = S.ais, s = !V && A?.prompts?.length && typeof aisStats === 'function' ? aisStats() : null;
+    // Site Audit: every audited page by its checklist score (status colours: they mean good / needs work / poor)
+    const P = S.pages || [], sc = typeof pageScore === 'function' ? P.map(pageScore) : [];
+    const tRows = [['Healthy (80+)', sc.filter(x => x >= 80).length, '#2B8A5E'], ['Needs work', sc.filter(x => x >= 50 && x < 80).length, '#D69E2E'], ['Poor (under 50)', sc.filter(x => x < 50).length, '#D92D45']];
+    // Blog: live posts from the blog backend; until it answers, the content pieces moving through the team's flow
+    const C = (S.items || []).filter(i => i.mod === 'content'), cBy = {}; C.forEach(i => { const ph = phase(i); cBy[ph] = (cBy[ph] || 0) + 1; });
+    const bs = blogStat?.total ? [{l: 'Live', v: blogStat.live, c: '#145C3E'}, {l: 'Not live yet', v: blogStat.total - blogStat.live, c: '#CFE8DA'}] : null;
+    const cs = PHASES.map(([l, c]) => ({l, v: cBy[l] || 0, c})).filter(x => x.v);
+    // Keywords: where they rank (rank tracker, else the tracked keywords' own positions); before any rank check, the topics they cover
+    const R = S.rank, K = S.keywords || [], kwN = R?.list?.length || K.length || (S.kwMap || []).length;
+    const ranked = R?.list?.length ? R : K.some(k => k.pos) ? {list: K.filter(k => k.pos)} : null, segs = ranked ? kwSegs(ranked) : null;
+    const topics = {}; K.forEach(k => { const t = k.parent || k.kw; topics[t] = (topics[t] || 0) + 1; });
+    const tp = Object.entries(topics).sort((a, b) => b[1] - a[1]), TC = ['#145C3E', '#2B8A5E', '#56AE82', '#93CDAE', '#CFE8DA'];
+    const tSegs = tp.slice(0, 4).map(([l, v], k) => ({l, v, c: TC[k]})).concat(tp.length > 4 ? [{l: `${tp.length - 4} more topics`, v: tp.slice(4).reduce((a, x) => a + x[1], 0), c: TC[4]}] : []);
+    // KPI strip: one tile per headline number, each a way into its module. Same green scale; status colours only where they mean good/needs work/poor.
+    const kpi = (v, label, ic, val, unit, viz, sub, tag = '') => `<button class="ovk" data-a="go" data-x="${v}"><span class="ovk-h"><span class="ovh-ic" aria-hidden="true">${gqIcon(ic) || ico(ic)}</span><span class="ovk-l">${label}</span>${tag}</span><span class="ovk-v">${val}${unit ? `<small>${unit}</small>` : ''}</span>${viz || '<span class="ovh-stack" aria-hidden="true"></span>'}<span class="ovk-s">${sub}</span></button>`;
+    const fill = (p, c, label) => stack([{l: label, v: Math.max(0, Math.min(100, p || 0)), c}, {l: 'rest', v: 100 - Math.max(0, Math.min(100, p || 0)), c: 'transparent'}], label);
+    const open = (S.items || []).filter(i => i.flowState !== 'done'), appr = open.filter(i => flowOf(i)[i.stage]?.kind === 'approve');
+    const hv = projectHealth(), hs = ovHealth(hv), hc = hs[1] === 'bad' ? '#D92D45' : hs[1] === 'warn' ? '#D69E2E' : '#2B8A5E';
+    const avg = sc.length ? Math.round(sc.reduce((a, x) => a + x, 0) / sc.length) : null, weak = tRows[1][1] + tRows[2][1];
+    const aiv = V ? V.score : s ? s.vis : null;
+    return `<div class="ovk-row">
+      ${kpi('reports', 'Health', 'pulse', hv, '/100', fill(hv, hc, 'Project health'), `${fmt(open.length)} open · ${fmt(appr.length)} to approve`, `<span class="ovh-tag ${hs[1]}">${hs[0]}</span>`)}
+      ${kpi('aivis', 'AI visibility', 'spark', aiv == null ? '—' : fmt(aiv), aiv == null ? '' : V ? '/100' : '%', aiv == null ? '' : fill(aiv, '#2B8A5E', 'AI visibility'), V ? `Named in ${fmt(V.named)} of ${fmt(V.rows.length)} answers` : s ? `${fmt(s.mentions)} mentions · ${fmt(s.cited)} citations` : 'Add questions to start tracking')}
+      ${kpi('technical', 'Site audit', 'tool', avg == null ? '—' : fmt(avg), avg == null ? '' : 'avg score', sc.length ? stack(tRows.map(([l, v, c]) => ({l, v, c})), 'Pages by score') : '', sc.length ? `${fmt(sc.length)} pages · ${fmt(weak)} need work` : 'Run the audit to score pages')}
+      ${kpi('keywords', segs ? 'Page 1 keywords' : 'Keywords', 'key', fmt(segs ? segs[0].v + segs[1].v : kwN), segs ? `of ${fmt(kwN)}` : 'tracked', segs ? stack(segs, 'Keyword positions') : tp.length ? stack(tSegs, 'Keywords by topic') : '', segs ? 'Positions 1–10 in Google' : tp.length ? `${fmt(tp.length)} topics · not ranked yet` : 'Add keywords to start')}
+      ${kpi('hblog', 'Blog', 'pen', fmt(bs ? blogStat.live : C.length), bs ? `of ${fmt(blogStat.total)} live` : 'in pipeline', bs ? stack(bs, 'Blog posts') : cs.length ? stack(cs, 'Posts by stage') : '', bs ? `${fmt(blogStat.blogs)} blog${blogStat.blogs === 1 ? '' : 's'}` : cs.length ? cs.map(x => `${x.l} ${x.v}`).join(' · ') : 'No posts planned yet')}</div>`;
   }
 
   function workload(items){
@@ -253,26 +294,67 @@
     const rows = Object.entries(by).sort((a, b) => b[1] - a[1]).slice(0, 7); if(!rows.length) return empty('task', 'No open work assigned yet.');
     const max = rows[0][1], ai = open.filter(i => member(i.owner)?.type === 'ai').length;
     return `<div class="clo-areas">${rows.map(([id, n]) => { const m = member(id), isA = m?.type === 'ai', nm = m?.name || 'Unassigned';
-      return `<div class="clo-wl" title="${esc(nm)}: ${n} open"><span class="wl-av ${isA ? 'ai' : m ? '' : 'none'}" aria-hidden="true">${esc(nm.replace(/^Dr\.? /, '').split(/\s+/).map(w => w[0]).join('').slice(0, 2).toUpperCase())}</span><span class="l">${esc(nm)}</span><span class="t" aria-hidden="true"><i style="width:${100 * n / max}%;background:${isA ? '#8B5CF6' : m ? '#3B82F6' : '#94A3B8'}"></i></span><b>${n}</b></div>`; }).join('')}</div>
-      <div class="clo-legend"><span><i style="background:#3B82F6"></i>People</span><span><i style="background:#8B5CF6"></i>AI agents</span><span><i style="background:#94A3B8"></i>Unassigned</span><span class="r">${pct(ai, open.length)}% of open work with AI</span></div>`;
+      return `<div class="clo-wl" title="${esc(nm)}: ${n} open"><span class="wl-av ${isA ? 'ai' : m ? '' : 'none'}" aria-hidden="true">${esc(nm.replace(/^Dr\.? /, '').split(/\s+/).map(w => w[0]).join('').slice(0, 2).toUpperCase())}</span><span class="l">${esc(nm)}</span><span class="t" aria-hidden="true"><i style="width:${100 * n / max}%;background:${isA ? '#93CDAE' : m ? '#2B8A5E' : '#CBD5E1'}"></i></span><b>${n}</b></div>`; }).join('')}</div>
+      <div class="clo-legend"><span><i style="background:#2B8A5E"></i>People</span><span><i style="background:#93CDAE"></i>AI agents</span><span><i style="background:#CBD5E1"></i>Unassigned</span><span class="r">${pct(ai, open.length)}% of open work with AI</span></div>`;
   }
 
-  // Team Overview: search performance and delivery, built from the client-view chart helpers.
+  // Sparkline: shape only (no axes); the number and change sit beside it.
+  function spark(vals, color = '#2B8A5E'){
+    const max = Math.max(...vals), min = Math.min(...vals), r = max - min || 1, w = 100, h = 40, X = i => i * w / (vals.length - 1), Y = v => 3 + (h - 6) * (1 - (v - min) / r);
+    const pts = vals.map((v, i) => `${X(i).toFixed(1)},${Y(v).toFixed(1)}`).join(' ');
+    return `<svg class="ovh-sp" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" aria-hidden="true"><polygon points="0,${h} ${pts} ${w},${h}" fill="${color}" fill-opacity=".09"/><polyline points="${pts}" fill="none" stroke="${color}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/></svg>`;
+  }
+  // Search performance: four trends over the chosen period, from the rank tracker's monthly history.
+  function perfStrip(){
+    const R = S.rank, n = R?.labels?.length || 0;
+    if(n < 2) return ''; // no monthly history yet: the activity strip below still shows the work
+    const per = Math.min(+S.ui.ovPer || 6, n - 1), from = n - 1 - per, D = R.dist || {}, sum = (a, b) => (a || []).map((v, i) => v + ((b || [])[i] || 0));
+    const cols = [
+      ['Organic visits', R.organic, 'Visits from unpaid Google results, per month'],
+      ['Branded searches', R.branded, 'People searching for your name'],
+      ['Keywords on page 1', D.top3 && sum(D.top3, D.p4_10), 'Tracked keywords in positions 1–10'],
+      ['In AI Overviews', D.aio, 'Keywords where Google’s AI answer shows you'],
+    ].filter(c => c[1]?.length === n);
+    const col = ([l, v, note]) => { const cur = v[n - 1], d = delta(cur, v[from]), up = d >= 0;
+      return `<div class="ovh-pc"><span class="ovh-pk">${l}</span>${spark(v.slice(from))}<span class="ovh-pv">${fmt(cur)}</span><span class="ovh-pd ${cur === v[from] ? '' : up ? 'up' : 'down'}">${up ? '+' : '−'}${Math.abs(d)}% <span>vs ${esc(R.labels[from])}</span></span><p>${note}</p></div>`; };
+    return `<section class="ovh-perf"><header><div><h2>Search performance</h2><p>Change over the last ${per} months, to ${esc(R.labels[n - 1])}</p></div>
+      <label class="ovh-per"><span class="sr-only">Period</span><select data-ch="ui" data-k="ovPer">${[3, 6, 12].filter(m => m < n).map(m => `<option value="${m}" ${m === per ? 'selected' : ''}>Last ${m} months</option>`).join('')}</select></label></header>
+      <div class="ovh-pcs">${cols.map(col).join('')}</div></section>`;
+  }
+  // Daily bars: one per day, today darkest; empty days keep a short stub so the rhythm stays visible.
+  function dayBars(vals){
+    const max = Math.max(1, ...vals), w = vals.length * 10;
+    return `<svg class="ovh-sp ovh-bars" viewBox="0 0 ${w} 40" preserveAspectRatio="none" aria-hidden="true">${vals.map((v, i) => { const h = v ? Math.max(4, 38 * v / max) : 2; return `<rect x="${i * 10 + 1.5}" y="${40 - h}" width="7" height="${h}" rx="1.5" fill="${v ? (i === vals.length - 1 ? '#145C3E' : '#56AE82') : 'var(--soft)'}"/>`; }).join('')}</svg>`;
+  }
+  // Activity: what happened on the project each day for the last two weeks, from its own logs.
+  function activityStrip(){
+    const N = 14, day = k => new Date(Date.now() - k * 864e5).toISOString().slice(0, 10), days = Array.from({length: 2 * N}, (_, k) => day(2 * N - 1 - k));
+    const count = dates => { const c = {}; dates.forEach(d => { if(d) c[String(d).slice(0, 10)] = (c[String(d).slice(0, 10)] || 0) + 1; }); return days.map(d => c[d] || 0); };
+    const D = S.digest || {}, fromDigest = k => days.map(d => (D[d]?.[k] || []).length);
+    const cols = [
+      ['Tasks created', count((S.items || []).map(i => i.created)), 'New work planned by the team and its agents'],
+      ['Issues found', fromDigest('new'), 'Problems caught by the daily checks'],
+      ['Issues fixed', fromDigest('fixed'), 'Problems closed and re-checked'],
+      ['Work updates', count((S.activity || []).map(a => a.at)), 'Drafts, reviews, approvals and reports logged'],
+    ];
+    const col = ([l, v, note]) => { const cur = v.slice(N).reduce((a, x) => a + x, 0), prev = v.slice(0, N).reduce((a, x) => a + x, 0), d = delta(cur, prev);
+      return `<div class="ovh-pc"><span class="ovh-pk">${l}</span>${dayBars(v.slice(N))}<span class="ovh-pv">${fmt(cur)}</span><span class="ovh-pd ${cur === prev || !prev ? '' : d > 0 ? 'up' : 'down'}">${prev ? `${d >= 0 ? '+' : '−'}${Math.abs(d)}% <span>vs the 14 days before</span>` : `<span>${cur ? 'all in the last 14 days' : 'nothing yet'}</span>`}</span><p>${note}</p></div>`; };
+    const f = d => new Date(d).toLocaleDateString('en-IN', {day: 'numeric', month: 'short'});
+    return `<section class="ovh-perf"><header><div><h2>Activity</h2><p>Last 14 days, ${f(days[N])} – ${f(days[2 * N - 1])}</p></div></header><div class="ovh-pcs">${cols.map(col).join('')}</div></section>`;
+  }
+  // Team Overview: trends, then how the work is moving, built from the client-view chart helpers.
   function teamInsights(){
-    const items = S.items || [], R = S.rank, n = R ? R.labels.length : 0, back = Math.min(3, Math.max(0, n - 1));
-    let top = '';
-    if(R && n){ const cur = R.organic[n - 1], prev = R.organic[n - 1 - back], d = delta(cur, prev);
-      top = `<div class="clo-grid g-2-1">${clPanel('Organic traffic', area(R.labels.slice(-12), R.organic.slice(-12), '#3b6ef5'), `<span class="clo-meta"><b>${fmt(cur)}</b>/mo · <span class="clo-d ${d >= 0 ? 'up' : 'down'}">${d >= 0 ? '+' : '−'}${Math.abs(d)}%</span> vs ${back} months ago</span>`, 'clo-chart')}${clPanel('Keyword positions', rankSplit(R), clMore('keywords', 'Rankings'))}</div>`; }
-    return `<section class="ov-sec ov-ins"><header class="ov-sec-h"><h2>Performance & delivery</h2></header>${top}
-      ${isClient() // team workload shows who (and which AI agent) does the work: not for clients
-        ? `<div class="clo-grid g-1-1">${clPanel('Work pipeline', pipeline(items), clMore('tasks', 'Board'))}${clPanel('Progress by area', byArea(items))}</div>
-      <div class="clo-grid g-1-1">${clPanel('AI answer visibility', aiSummary(), clMore('aivis', 'Details'))}</div></section>`
-        : `<div class="clo-grid g-1-1">${clPanel('Work pipeline', pipeline(items), clMore('tasks', 'Board'))}${clPanel('Progress by area', byArea(items))}</div>
-      <div class="clo-grid g-1-1">${clPanel('AI answer visibility', aiSummary(), clMore('aivis', 'Details'))}${clPanel('Team workload', workload(items), clMore('team', 'Team'))}</div></section>`}`; // paired by height: lists with lists, charts with charts
+    const items = S.items || [];
+    return `${perfStrip()}${activityStrip()}<section class="ov-sec ov-ins"><header class="ov-sec-h"><h2>Work & delivery</h2></header>
+      <div class="clo-grid g-1-1">${clPanel('Work pipeline', pipeline(items), clMore('tasks', 'Board'))}${clPanel('Progress by area', byArea(items))}</div>
+      <div class="clo-grid g-1-1">${clPanel('AI answer visibility', aiSummary(), clMore('aivis', 'Details'))}${isClient() ? '' // team workload shows who (and which AI agent) does the work: not for clients
+        : clPanel('Team workload', workload(items), clMore('team', 'Team'))}</div></section>`; // paired by height: lists with lists, charts with charts
   }
   const prevHome = VIEWS.home;
   VIEWS.home = function(){
-    const h = prevHome.apply(this, arguments);
+    let h = prevHome.apply(this, arguments);
+    const who = LOGIN?.name || (isClient() ? '' : null); // greet the signed-in person; a presented client view greets no one by the team's name
+    if(who != null) h = h.replace(/<span class="ovx-nm">[^<]*<\/span>/, who ? `<span class="ovx-nm">, ${esc(who.split(/\s+/)[0])}</span>` : '');
     return h.includes('<!-- home-capabilities -->') ? ovSlot(ovSlot(h, 'home-capabilities', featureRow()), 'home-insights', teamInsights()) : h;
   };
 
@@ -295,10 +377,16 @@
   const navQuery=()=>rail()?'':(S.ui.vosNavQ||'').trim().toLowerCase();
   function teamPrimary(){
     const q=navQuery();
-    const groups = isClient() ? PRIMARY.map(([label, items]) => [label, [...items.filter(([v]) => CL_VIEWS.has(v)), ...(label === 'Manage' ? [['cl_connect', 'Connections', 'plug']] : [])]]) : PRIMARY;
+    const clOk = v => CL_VIEWS.has(v) || Object.values(CL_TABS).some(t => t.includes(v));
+    const groups = isClient() ? PRIMARY.map(([label, items]) => [label, [...items.filter(([v]) => clOk(v)), ...(label === 'Settings' ? [['cl_connect', 'Connections', 'plug']] : [])]]) : PRIMARY;
+    // the current item: the one opening this exact page + tab, else the first one opening this page
+    const where = v => window.gqWhere ? gqWhere(v) : [v, null], here = window.gqHere ? gqHere() : [S.view, null];
+    const ids = groups.flatMap(g => g[1].map(e => e[0]));
+    const on = (v, tab) => { const w = where(v); return w[0] === here[0] && (tab === undefined || w[1] === tab); };
+    const cur = ids.find(v => where(v)[1] != null && on(v, here[1])) || ids.find(v => on(v, null)) || ids.find(v => on(v));
     return groups.map(([label, items])=>{
       const matching=items.filter(([v,l])=>(v!=='onboard'||!isPlaceholder())&&(!q||l.toLowerCase().includes(q)||label.toLowerCase().includes(q)));
-      return matching.length?`<div class="nav-primary-group"><div class="navsec">${label}</div>${matching.map(([v,l,ic,tone])=>navLink(v,l,gqIcon(ic)||ico(ic),S.view===v||(v==='hub'&&S.view==='welcome'),tone)).join('')}</div>`:'';
+      return matching.length?`<div class="nav-primary-group">${label ? `<div class="navsec">${label}</div>` : ''}${matching.map(([v,l,ic,tone])=>navLink(v,l,gqIcon(ic)||ico(ic),v===cur||(v==='hub'&&S.view==='welcome'),tone)).join('')}</div>`:'';
     }).join('');
   }
   function teamSections(){
@@ -358,8 +446,8 @@
       S.ui.clientView = false; S.ui.openItem = null; S.ui.notifOpen = false;
       if(landing){ S.view = landing; landing = ''; } else if(!CL_VIEWS.has(S.view)) S.view = 'home';
       const mt = S.ui.mtab = S.ui.mtab || {}; Object.entries(CL_TABS).forEach(([h, tabs]) => { if(!tabs.includes(mt[h])) mt[h] = tabs[0]; });
-      if(typeof MF_BY !== 'undefined' && MF_BY[S.view] && S.view !== 'aivis'){ const ft = S.ui.mftab = S.ui.mftab || {}, fm = S.ui.mfm = S.ui.mfm || {};
-        if(!(ft[S.view] === 'review' || (ft[S.view] === 'manage' && CL_SUB.mfNav.includes(fm[S.view]) && !(fm[S.view] === 'keywords' && MF_NO_KW.has(S.view))))) ft[S.view] = 'review'; }
+      if(typeof MF_BY !== 'undefined' && MF_BY[S.view] && S.view !== 'aivis'){ const ft = S.ui.mftab = S.ui.mftab || {}, fm = S.ui.mfm = S.ui.mfm || {}, sub = fm[S.view] || (typeof MF_OV !== 'undefined' && MF_OV[S.view] ? 'audit' : 'work');
+        if(!(ft[S.view] === 'review' || ((ft[S.view] || 'manage') === 'manage' && CL_SUB.mfNav.includes(sub) && !(sub === 'keywords' && MF_NO_KW.has(S.view))))) ft[S.view] = 'review'; }
       if(S.view === 'aivis'){ (S.ui.mftab = S.ui.mftab || {}).aivis = 'manage'; }
       if(S.view === 'aivis' && !CL_SUB.aivTab.includes(S.ui.aivTab || 'overview')) S.ui.aivTab = 'overview';
       S.ui.aivWorkflow = false;
@@ -402,7 +490,7 @@
   // (for blocks with no hook of their own): the closest card around the matching heading is removed.
   // How the agency works (agents, models, autopilot, setup gates, cost meters) — never shown to clients.
   const CL_HIDE = ['.fab', '#gqaibar', '.vos-fab', '.panel-chat', '.mchat', '.tb-options', '[data-a="notif"]',
-    '.ap-hd-st', '.p9-act', '.ovx-ai', '.ovx-gate', '.aph-set', 'details.aplg', '.ov-next', '.ov-feat-cta', '.aq-budget',
+    '.ap-hd-st', '.p9-act', '.ovx-ai', '.ovx-gate', '.aph-set', 'details.aplg', '.ov-next', '.ovh-foot', '.aq-budget',
     '.ob-fill', '.cmd', '.mf-flow', '.flow', '.fast-strip', '.setup-help', '.aph-bar', '.pill.ai', '[data-sec="score"]', '[data-workspace-detail="is-upload"]'];
   const CL_HIDE_TEXT = [ // [selector, text, closest block to remove]
     ['.nav-footer .navsec', /^\s*Demo\s*$/],

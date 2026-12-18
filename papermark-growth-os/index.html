@@ -307,7 +307,7 @@ const HUMANS = [
   ['U2','Priya Shah','SEO Manager','SEO','manager',['on-page','strategy','approvals'],10],
   ['U3','Rohan Verma','Technical SEO','Technical','specialist',['crawl','CWV','redirects'],8],
   ['U4','Neha Iyer','Content Writer','Content','specialist',['blogs','service pages','E-E-A-T'],8],
-  ['U5','Karan Desai','Web Developer','Dev','specialist',['WordPress','schema deploy','speed'],8],
+  ['U5','Kiran Rao','Web Developer','Dev','specialist',['WordPress','schema deploy','speed'],8],
   ['U6','Simran Kaur','Link Builder / Outreach','Outreach','specialist',['outreach','digital PR'],8],
   ['U7','Vikram Rao','Social & GMB Executive','Social','specialist',['social','GMB','ads'],8],
   ['U8','Dr. Mehul Joshi','Client — BrightDental','Client','client',['client approval','medical review (YMYL)'],4],
@@ -1136,7 +1136,7 @@ async function chatPlan(text){
   if(cm>=0 || /competitor (report|strategy|analysis)/.test(t)){ const ci=cm>=0?cm:0; const its=await runCompStrategy(ci); items.push(...its); const r=compReport(ci); steps.push(`Full comparison vs ${r.c.domain}: ${r.pages.filter(x=>x.miss.length).length} pages with content gaps, ${r.gap.length} link gaps, ${r.kwGap.length} keywords where they outrank us.`, `Strategy: ${r.strategy.length} actions turned into tasks (on-page, technical, keywords, off-page, content). Open Competitors → View full report for the detail and the Word report.`); }
   if(/checklist|tech audit|technical audit/.test(t) && /agency|sheet|grade|checklist/.test(t)){ const its=await checklistToTasks(); items.push(...its); steps.push(`Agency checklist graded (${S.techChecklist.filter(r=>r.grade==='Fail').length} Fail, ${S.techChecklist.filter(r=>r.grade==='Partial').length} Partial) → ${its.length} tasks with the right owner`); }
   if(/validate|re-?check|revalidate/.test(t)){ const done=S.items.filter(i=>i.flowState==='done' && i.check); let re=0; done.forEach(i=>{ const p=pageBy(i.url); if(p && CHECK_BY[i.check].test(p)[0]==='fail'){ i.stage=flowOf(i).findIndex(s=>s.k==='work'); i.flowState='open'; i.reopened++; i.hist.push({at:nowIso(),who:'A1',msg:'Re-validation failed — issue returned; reopened'}); re++; } }); steps.push(`Re-validated ${done.length} fixed issues; ${re} returned and were reopened`); }
-  if(/developer task|code change/.test(t)){ const its=S.items.filter(i=>i.mod==='technical' && i.flowState!=='done'); its.forEach(i=>{ if(['work','assign'].includes(flowOf(i)[i.stage].kind) && /speed|redirect|404|broken|robots|cwv|lcp|css|javascript|responsive|https/i.test(i.title)){ i.owner='U5'; i.hist.push({at:nowIso(),who:S.actor,msg:'Assigned to developer via chat (code change needed)'}); if(flowOf(i)[i.stage].kind==='assign') i.stage++; notify(`Developer task: ${i.title}`,'U5',i.id); } }); items.push(...its); steps.push(`Developer queue: ${its.filter(i=>i.owner==='U5').length} technical tasks need code changes (Karan Desai). AI prepared plans, steps and acceptance criteria.`); }
+  if(/developer task|code change/.test(t)){ const its=S.items.filter(i=>i.mod==='technical' && i.flowState!=='done'); its.forEach(i=>{ if(['work','assign'].includes(flowOf(i)[i.stage].kind) && /speed|redirect|404|broken|robots|cwv|lcp|css|javascript|responsive|https/i.test(i.title)){ i.owner='U5'; i.hist.push({at:nowIso(),who:S.actor,msg:'Assigned to developer via chat (code change needed)'}); if(flowOf(i)[i.stage].kind==='assign') i.stage++; notify(`Developer task: ${i.title}`,'U5',i.id); } }); items.push(...its); steps.push(`Developer queue: ${its.filter(i=>i.owner==='U5').length} technical tasks need code changes (Kiran Rao). AI prepared plans, steps and acceptance criteria.`); }
   if(/technical|crawl|speed|cwv/.test(t)){ const m=techAudit(); for(const it of S.items.filter(i=>i.mod==='technical'&&i.flowState!=='done')) await driveItem(it); steps.push(`Technical audit: ${m.length} new issue(s)`); }
   if(!steps.length && !items.length){
     if(P){ const its=await fixChecks([], P, 'onpage'); items.push(...its); steps.push(`Analysed ${P.map(p=>p.url).join(', ')} — ${its.length} issues turned into fix tasks`); }
@@ -1940,6 +1940,10 @@ function headingsPanel(raw, o={}){
 // Later layers fill these slots instead of appending to the page: home-capabilities (portal.js),
 // overview-insights (today's issues), home-aside (project journey), home-competitors, home-tools (drawers).
 const ovIcon = k => (typeof gqIcon==='function' && gqIcon(k)) || ico(k);
+// A half dial of ticks lit up to a 0–100 score (Overview health, AI visibility score). Styles: .ovh-g in P9_CSS.
+function tickDial(v,tone,label,sub='of 100'){ const N=31; return `<svg class="ovh-g" viewBox="0 0 220 120" role="img" aria-label="${esc(label)} ${v} of 100">${Array.from({length:N},(_,k)=>{ const a=Math.PI*(1-k/(N-1)), c=Math.cos(a), s2=Math.sin(a); return `<line x1="${(110+72*c).toFixed(1)}" y1="${(112-72*s2).toFixed(1)}" x2="${(110+96*c).toFixed(1)}" y2="${(112-96*s2).toFixed(1)}" stroke="${v&&k/(N-1)*100<=v?tone:'var(--soft)'}"/>`; }).join('')}<text x="110" y="100" text-anchor="middle" class="ovh-gv">${v}</text><text x="110" y="117" text-anchor="middle" class="ovh-gl">${esc(sub)}</text></svg>`; }
+// A small percentage ring for KPI tiles (AI Visibility, Site Audit). Styles: .avx-ring in P9_CSS.
+function ringSm(v,label){ const R=26,C=2*Math.PI*R; return `<svg class="avx-ring" viewBox="0 0 64 64" role="img" aria-label="${esc(label)} ${v==null?'not measured':v+'%'}"><circle r="${R}" cx="32" cy="32" class="t"/>${v?`<circle r="${R}" cx="32" cy="32" class="v" stroke-dasharray="${(C*v/100).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 32 32)"/>`:''}<text x="32" y="37">${v==null?'—':v+'%'}</text></svg>`; }
 function ovSlot(h, name, html){ const k=`<!-- ${name} -->`; return h.includes(k) ? h.replace(k, ()=>html+k) : h+html; }
 function ovDrawer(key, icon, title, desc, body){ return `<details class="ov-acc-i" data-workspace-detail="${key}"><summary>${ovChip(title)||`<span class="ov-acc-ic" aria-hidden="true">${ovIcon(icon)}</span>`}<span class="ov-acc-t"><b>${title}</b><small>${desc}</small></span><span class="ov-acc-chev" aria-hidden="true">${ovIcon('chev')}</span></summary><div class="ov-acc-b">${body}</div></details>`; }
 // One icon + colour per panel / stat title, shared by the team and client Overviews.
@@ -1966,31 +1970,21 @@ function vHome(){
     ['Approve a fix as SEO Manager', S.items.some(i=>i.approvals.some(a=>a.by!=='policy' && Date.parse(a.at)>Date.now()-864e5*0.9)), 'approvals'],
     ['Implement + verify on live site', done.length>0, 'tasks'],
     ['Turn on Autopilot and get the report', S.runs.length>0, 'home'] ];
-  const r = S.runs[0], health = projectHealth(), hs = ovHealth(health);
-  const PRC={P0:'var(--bad)',P1:'#E8590C',P2:'var(--warn)',P3:'var(--ink3)'}, prio=['P0','P1','P2','P3'].map(p=>[p,open.filter(i=>i.prio===p).length]);
-  const share=(a,b)=>b?Math.round(100*a/b):0, apPct=share(appr.length,open.length), donePct=share(done.length,S.items.length);
-  const stat=(label,val,note,bar,tip='')=>`<div class="p9-s"${tip?` title="${esc(tip)}"`:''}><span class="p9-k">${label}</span><span class="p9-v">${val}</span>${bar}<span class="p9-n">${note}</span></div>`;
-  const pb=(pct,lbl,c='')=>`<span class="p9-bar" role="meter" aria-label="${lbl}" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><i style="width:${pct}%${c?';background:'+c:''}"></i></span>`;
-  const hTone=hs[1]==='bad'?'var(--bad)':hs[1]==='warn'?'var(--warn)':'var(--ok)';
+  const r = S.runs[0], health = projectHealth(), hs = ovHealth(health), first=(member(S.actor)?.name||'').replace(/^Dr\.? /,'').split(/\s+/)[0];
   return `${AP_HEAD_CSS}${P9_CSS}${OVX_CSS}
-  <header class="hd ap-hd p9-hd"><div class="p9-ttl"><h1>Overview</h1><p class="p9-sub"><span class="p9-state ${hs[1]}" title="${esc(S.project.name)} · project health: ${hs[0].toLowerCase()}">${esc(S.project.domain||S.project.name)}</span><span class="ovx-ai">${aiWork.length} task${aiWork.length===1?'':'s'} with AI agents</span></p></div>
+  <header class="hd ap-hd p9-hd"><div class="p9-ttl"><h1>Welcome back<span class="ovx-nm">${first?', '+esc(first):''}</span></h1><p class="p9-sub"><span class="p9-state ${hs[1]}" title="${esc(S.project.name)} · project health: ${hs[0].toLowerCase()}">${esc(S.project.domain||S.project.name)}</span><span class="ovx-ai">${aiWork.length} task${aiWork.length===1?'':'s'} with AI agents</span><button class="ovx-ai ovx-rep" data-a="go" data-x="reports">Latest report ${r?esc(fmtT(r.at)):'none yet'}</button></p></div>
    <div class="p9-act ovx-act"><div class="ovx-auto"><span class="p9-fl" id="ovx-auto" title="When on, agents diagnose, assign, draft, implement and verify. Humans approve.">Autopilot</span><div class="aph-seg" role="radiogroup" aria-labelledby="ovx-auto">${[['off','Off'],['on','On']].map(([v,l])=>`<label><input type="radio" name="ovAuto" value="${v}" data-ch="ovAuto" ${(v==='on')===!!S.autopilot?'checked':''}><span>${l}</span></label>`).join('')}</div></div>
     <button class="p9-b pri" data-a="report" title="Run report & plan next steps: reads the checklist, Search Console, rank tracker, backlinks and competitor monitor, writes the report and creates routed tasks">${ovIcon('chart')}Run report</button></div></header>${gate()}
   <div class="ov ovx">
-  <section class="card p9-ov ovx-kpi" aria-label="Project at a glance"><div class="p9-st ovx-st">
-    ${stat('Project health',`${health}<small>/ 100</small>`,`<b class="ovx-hs ${hs[1]}">${hs[0]}</b>`,pb(health,'Project health',hTone),'Weighted page checks minus open issues')}
-    ${stat('Open tasks',open.length,prio.map(([p,n])=>`${n} ${p}`).join(' · '),`<span class="p9-seg ovx-prio" role="img" aria-label="Open tasks by priority: ${prio.map(([p,n])=>p+' '+n).join(', ')}">${prio.map(([p,n])=>n?`<i style="flex:${n};background:${PRC[p]}" title="${p}: ${n}"></i>`:'').join('')}</span>`)}
-    ${stat('Awaiting approval',appr.length,`${apPct}% of open work`,pb(apPct,'Share of open work awaiting approval',appr.length?'var(--warn)':''),'Needs human sign-off')}
-    ${stat('Closed & verified',`${done.length}<small>/ ${S.items.length}</small>`,`${donePct}% of tasks`,pb(donePct,'Share of tasks closed','var(--ok)'),'Closed and re-checked on the live site')}
-   </div>
-   <details class="aplg"${S.ui.ovRepOpen?' open':''}><summary data-a="ovRepT"><span class="aplg-ic" aria-hidden="true">${ovIcon('file')}</span><span class="aplg-tt">Latest report</span><span class="aplg-sub">${r?esc(`${fmtT(r.at)} · ${r.engine}`):'No report yet'}</span>${S.runs.length?`<span class="aplg-n">${S.runs.length} report${S.runs.length===1?'':'s'}</span>`:''}<span class="aplg-chev" aria-hidden="true"></span></summary>
-    <div class="ovx-rep">${r?`<div class="ov-report"><pre>${esc(r.text)}</pre></div><footer class="ov-panel-f">${ovLink('reports','All reports')}${ovLink('tasks','Tasks it created')}</footer>`:`<div class="ovx-empty">No report yet. <b>Run report</b> writes one and plans the next steps.</div>`}</div></details></section>
+  <div class="ovh">
   <!-- home-capabilities -->
+  </div>
   <!-- home-insights -->
   <div class="ov-grid">
     <div class="ov-col">
       ${ovPanel('Needs approval', appr.length, ovLink('approvals','All approvals'), ovRows(appr.slice(0,5),'No approvals pending.'))}
       ${ovPanel(`My queue<span class="ov-who">${esc(member(S.actor)?.name||'')}</span>`, mine.length, ovLink('tasks','Task board'), ovRows(mine.slice(0,5),'<span title="Switch “Acting as” at the top to see another person’s queue">Nothing assigned to you.</span>'))}
+      <!-- home-competitors -->
     </div>
     <aside class="ov-col ov-aside">
       <!-- overview-insights -->
@@ -1998,7 +1992,6 @@ function vHome(){
       <!-- home-aside -->
     </aside>
   </div>
-  <!-- home-competitors -->
   <section class="ov-sec"><header class="ov-sec-h"><h2>Tools & details</h2></header>
     <div class="ov-acc">${ovDrawer('homeAssistant','spark','Ask the AI team','Describe a job in plain words; the planner turns it into routed tasks', commandBox('home','Ask anything for this project, e.g. “Daily audit: find what dropped, fix urgent issues, and give me tomorrow’s plan”'))}<!-- home-tools --></div></section>
   </div>`;
@@ -2006,15 +1999,10 @@ function vHome(){
 // Team Overview, aligned with the 90-Day Plan: flat hairline surfaces, neutral base, colour only where it means something.
 // Scoped to .ovx (html #view prefix beats premium.css's #view tile gradients); shared .clo-* helpers stay untouched elsewhere.
 const OVX_CSS=`<style>
-/* Overview: separate white cards on the grey canvas, one radius, neutral icons; colour only where it carries meaning */
-html #view .ovx{--ovr:18px;--ovs:0 1px 2px rgba(16,24,40,.04);gap:32px;margin-top:20px}
+/* Overview: white cards on the grey canvas, one radius, ink for actions, one green scale for every chart */
+html #view .ovx{--ovr:18px;--ovs:0 1px 2px rgba(16,24,40,.04);--g1:#145C3E;--g2:#2B8A5E;--g4:#CFE8DA;--g5:#EDF6F0;gap:28px;margin-top:20px}
 .ovx-act{gap:16px}.ovx-auto{display:flex;align-items:center;gap:10px}
 #view .p9-sub .ovx-ai:before{content:"";display:inline-block;width:1px;height:14px;margin:0 12px 0 4px;vertical-align:-2px;background:var(--line)}
-html #view .ovx-st{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-top:0}
-.ovx-prio{height:4px!important;margin-top:6px!important}.ovx-hs{font-weight:600;color:var(--ok)}.ovx-hs.warn{color:var(--warn)}.ovx-hs.bad{color:var(--bad)}
-html #view .ovx .ovx-kpi .aplg{border:0;border-top:1px solid var(--line);border-radius:0;background:transparent}html #view .ovx .ovx-kpi .aplg>summary{padding:12px 24px}
-html #view .ovx .ovx-rep{border-top:1px solid var(--line)}html #view .ovx .ovx-rep .ov-panel-f{padding:10px 24px}
-html #view .ovx .ovx-empty{margin:14px 24px;padding:16px;border:1px dashed var(--line);border-radius:12px;text-align:center;font-size:12.5px;color:var(--ink3)}
 /* setup gate: quiet notice + ink button (overrides premium.css's gradient .btn.pri here only) */
 html #view .gate.ovx-gate{display:flex;align-items:center;gap:12px;margin:0 0 16px;padding:12px 14px 12px 16px;border:1px solid color-mix(in srgb,var(--warn) 30%,var(--line));border-radius:12px;background:color-mix(in srgb,var(--warn) 6%,var(--panel));box-shadow:none}
 html #view .ovx-gate-ic{flex:none;display:grid;place-items:center;width:34px;height:34px;border-radius:10px;color:var(--warn);background:color-mix(in srgb,var(--warn) 12%,var(--panel));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--warn) 20%,transparent)}html #view .ovx-gate-ic svg{width:17px;height:17px}
@@ -2023,34 +2011,77 @@ html[data-skin] #view .gate.ovx-gate .btn.pri,html #view .gate.ovx-gate .btn.pri
 html[data-skin] #view .gate.ovx-gate .btn.pri:hover,html #view .gate.ovx-gate .btn.pri:hover{background:color-mix(in srgb,var(--ink) 86%,var(--panel))}
 html #view .gate.ovx-gate .btn.pri:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 @media(max-width:560px){html #view .gate.ovx-gate{flex-wrap:wrap}html #view .ovx-gate-t span{white-space:normal}}
-/* section titles */
-html #view .ovx .ov-sec{gap:14px}html #view .ovx .ov-sec-h h2{font:600 16px/1.3 var(--f-display)!important;letter-spacing:-.015em}
 /* every block is its own card */
-html #view .ovx :is(.ov-feat,.clo-panel,.ov-panel,.ov-acc,.ov-aside .td-card){background:var(--panel);border:1px solid var(--line);border-radius:var(--ovr);box-shadow:var(--ovs)}
+html #view .ovx :is(.ovh-tool,.ovh-health,.ovh-perf,.clo-panel,.ov-panel,.ov-acc,.ov-aside .td-card,.ov-aside .td2,.ov-aside .jr){background:var(--panel);border:1px solid var(--line);border-radius:var(--ovr);box-shadow:var(--ovs)}
 html #view .ovx :is(.clo-panel,.ov-panel,.ov-acc){overflow:hidden}
+html #view .ovx :is(.ovh-health,.ovh-perf) h2{margin:0;font:600 16px/1.3 var(--f-display)!important;letter-spacing:-.015em;color:var(--ink)}
+html #view .ovx :is(.ovh-health,.ovh-perf) header p{margin:3px 0 0;font-size:12.5px;color:var(--ink3)}
+/* KPI strip: five tiles, each a link into its module */
+html #view .ovh{display:block}
+html #view .ovk-row{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:16px}
+html #view .ovk{display:flex;flex-direction:column;gap:10px;min-width:0;padding:18px 20px;border:1px solid var(--line);border-radius:var(--ovr);background:var(--panel);box-shadow:var(--ovs);text-align:left;font:inherit;color:inherit;cursor:pointer;transition:border-color .15s,box-shadow .15s}
+html #view .ovk:hover{border-color:color-mix(in srgb,var(--g2) 40%,var(--line));box-shadow:0 4px 14px rgba(16,24,40,.06)}html #view .ovk:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+html #view .ovk-h{display:flex;align-items:center;gap:10px;min-width:0}html #view .ovk-h .ovh-ic{width:30px;height:30px;border-radius:9px}html #view .ovk-h .ovh-ic svg{width:15px;height:15px}
+html #view .ovk-l{flex:1;min-width:0;font-size:13px;font-weight:500;color:var(--ink2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}html #view .ovk-h .ovh-tag{padding:2px 8px;font-size:11px}
+html #view .ovk-v{font:600 32px/1.05 var(--f-display);letter-spacing:-.03em;color:var(--ink);font-variant-numeric:tabular-nums}html #view .ovk-v small{margin-left:6px;font:400 12.5px var(--f-body);letter-spacing:0;color:var(--ink3)}
+html #view .ovk .ovh-stack{height:6px;margin:2px 0 0}
+html #view .ovk-s{font-size:12px;line-height:1.4;color:var(--ink3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#view .p9-sub .ovx-rep{padding:0;border:0;background:none;font:inherit;color:var(--g2);cursor:pointer}#view .p9-sub .ovx-rep:hover{text-decoration:underline}
+html #view .ovh-ic{flex:none;display:grid;place-items:center;width:38px;height:38px;border-radius:11px;color:var(--g2);background:var(--g5)}html #view .ovh-ic svg{width:18px;height:18px}
+html #view .ovh-tt{flex:1;min-width:0}html #view .ovh-tt h3{margin:1px 0 0;font:600 15px/1.3 var(--f-display);letter-spacing:-.01em;color:var(--ink)}html #view .ovh-tt p{margin:3px 0 0;font-size:12.5px;line-height:1.4;color:var(--ink3)}
+html #view .ovh-btn{flex:none;height:30px;padding:0 12px;border:1px solid var(--line);border-radius:8px;background:var(--panel);font:500 12.5px/1 var(--f-body);color:var(--ink);cursor:pointer;transition:background .15s,border-color .15s}
+html #view .ovh-btn:hover{background:var(--soft);border-color:color-mix(in srgb,var(--ink) 18%,var(--line))}html #view .ovh-btn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+html #view .ovh-viz{flex:1;display:flex;flex-direction:column;justify-content:center;margin-top:16px;padding-top:16px;border-top:1px solid var(--line)}
+html #view .ovh-ring{display:flex;align-items:center;gap:20px}html #view .ovh-ring .cl-ring{flex:none;width:84px;height:84px}html #view .ovh-ring .cl-ring text{font-size:21px;font-weight:650}
+html #view .ovh-ring dl,html #view .ovh-ring dd{margin:0}html #view .ovh-ring dl{flex:1;display:flex;flex-direction:column;gap:8px}
+html #view .ovh-ring dl>div{display:flex;justify-content:space-between;gap:10px;font-size:12.5px}html #view .ovh-ring dt{color:var(--ink3)}html #view .ovh-ring dd{font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums}html #view .ovh-ring dd small{margin-left:4px;font-weight:400;color:var(--ink3)}
+html #view .ovh-m{display:grid;grid-template-columns:minmax(92px,34%) minmax(0,1fr) 24px;align-items:center;gap:12px;font-size:12.5px;color:var(--ink2)}html #view .ovh-m+.ovh-m{margin-top:10px}
+html #view .ovh-mt{display:flex;gap:3px}html #view .ovh-mt i{flex:1;height:14px;border-radius:3px;background:var(--soft)}
+html #view .ovh-m b{text-align:right;font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums}
+html #view .ovh-big{font:600 26px/1.1 var(--f-display);letter-spacing:-.025em;color:var(--ink);font-variant-numeric:tabular-nums}html #view .ovh-big small{margin-left:8px;font:400 12.5px var(--f-body);letter-spacing:0;color:var(--ink3)}
+html #view .ovh-stack{display:flex;gap:2px;height:10px;margin:14px 0 12px;border-radius:6px;overflow:hidden;background:var(--soft)}
+html #view .ovh-lg{display:flex;flex-wrap:wrap;gap:6px 16px;margin:0;padding:0;list-style:none}html #view .ovh-lg li{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--ink2)}html #view .ovh-lg i{width:8px;height:8px;border-radius:2px}html #view .ovh-lg b{font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums}
+html #view .ovh-ms{margin-top:14px}html #view .ovh-lg li{min-width:0;max-width:100%}html #view .ovh-lg li>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:190px}
+html #view .ovx .ovh-dn{display:grid;grid-template-columns:128px minmax(0,1fr);gap:8px 24px;align-items:center}html #view .ovx .ovh-dn>svg{width:128px;height:128px}html #view .ovx .ovh-dn>ul{margin:0}html #view .ovx .ovh-dn>.clo-note{grid-column:1/-1}
+html #view .ovx .ovh-dn circle{fill:none;stroke-width:13}html #view .ovx .ovh-dn text{text-anchor:middle}html #view .ovx .ovh-dn .v{font:650 24px var(--f-display);fill:var(--ink)}html #view .ovx .ovh-dn .l{font:500 10.5px var(--f-body);fill:var(--ink3)}
+html #view .ovx .clo-area-r .t .w{background:#56AE82}
+html #view .ovx .ovh-sub{margin:18px 0 10px;padding-top:14px;border-top:1px solid var(--line);font:600 12.5px/1.3 var(--f-body);color:var(--ink2)}
+html #view .ovx .ovh-chips{display:flex;flex-wrap:wrap;gap:6px;margin:0}html #view .ovx .ovh-chips span{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border:1px solid var(--line);border-radius:999px;font-size:12px;color:var(--ink2)}html #view .ovx .ovh-chips b{font-weight:600;color:var(--ink)}
+/* today's issues (issues layer) in the same voice: plain labels, outlined button, green type bars; severity keeps its status colours */
+html #view .ovx .td2{padding:0!important;overflow:hidden}html #view .ovx .td2-h{padding:18px 22px;align-items:flex-start}
+html #view .ovx .ov-aside .td-clear .jr-eyebrow,html #view .ovx .td2-h .jr-eyebrow{display:block;margin-bottom:2px;font:500 12px/1.3 var(--f-body);letter-spacing:0;text-transform:none;color:var(--ink3)}html #view .ovx .td2-h .td-h{font:600 14.5px/1.3 var(--f-display);letter-spacing:-.01em}
+html #view .ovx .td2-h .btn{margin-left:auto;height:30px;padding:0 12px;border:1px solid var(--line);border-radius:8px;background:var(--panel);box-shadow:none;font:500 12.5px/1 var(--f-body);color:var(--ink)}html #view .ovx .td2-h .btn:hover{background:var(--soft)}
+html #view .ovx .td2-body{padding:18px 22px 20px}html #view .ovx .td2-sub{font:600 12.5px/1.3 var(--f-body);letter-spacing:0;text-transform:none;color:var(--ink2)}
+html #view .ovx .td2-cat .t i{background:var(--g2)!important}
+html #view .ovx .ov-comp td.row{display:table-cell;white-space:nowrap;text-align:right}html #view .ovx .ov-comp td.row .btn+.btn{margin-left:4px}html #view .ovx .ov-comp :is(th,td){padding-left:12px;padding-right:12px}html #view .ovx .ov-comp th{white-space:normal;line-height:1.3}
+html #view .ovh-none{margin:0;padding:14px;border:1px dashed var(--line);border-radius:12px;text-align:center;font-size:12.5px;color:var(--ink3)}
+html #view .ovh-tag{flex:none;padding:4px 10px;border-radius:999px;font-size:12px;font-weight:600;color:var(--g1);background:var(--g5)}html #view .ovh-tag.warn{color:var(--warn);background:color-mix(in srgb,var(--warn) 10%,var(--panel))}html #view .ovh-tag.bad{color:var(--bad);background:color-mix(in srgb,var(--bad) 9%,var(--panel))}
+/* search performance: four trends */
+html #view .ovh-perf{padding:22px 24px 24px}
+html #view .ovh-perf>header{display:flex;align-items:flex-start;justify-content:space-between;gap:16px}
+html #view .ovh-per select{height:32px;padding:0 10px;border:1px solid var(--line);border-radius:8px;background:var(--panel);font:500 12.5px var(--f-body);color:var(--ink);cursor:pointer}
+html #view .ovh-pcs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin-top:20px}
+html #view .ovh-pc{display:flex;flex-direction:column;padding:0 22px}html #view .ovh-pc:first-child{padding-left:0}html #view .ovh-pc:last-child{padding-right:0}html #view .ovh-pc+.ovh-pc{border-left:1px solid var(--line)}
+html #view .ovh-pk{font-size:12.5px;font-weight:500;color:var(--ink2)}
+html #view .ovh-sp{display:block;width:100%;height:46px;margin:12px 0 14px;overflow:visible}
+html #view .ovh-pv{font:600 28px/1.1 var(--f-display);letter-spacing:-.025em;color:var(--ink);font-variant-numeric:tabular-nums}
+html #view .ovh-pd{margin-top:6px;font-size:12.5px;font-weight:600;color:var(--ink3)}html #view .ovh-pd.up{color:var(--g2)}html #view .ovh-pd.down{color:var(--bad)}html #view .ovh-pd span{font-weight:400;color:var(--ink3)}
+html #view .ovh-pc p{margin:8px 0 0;font-size:12px;line-height:1.45;color:var(--ink3)}
+/* section titles + detail panels */
+html #view .ovx .ov-sec{gap:14px}html #view .ovx .ov-sec-h h2{font:600 16px/1.3 var(--f-display)!important;letter-spacing:-.015em}
 html #view .ovx :is(.clo-panel,.ov-panel) h2{display:flex;align-items:center;gap:10px;font:600 14.5px/1.3 var(--f-display)!important;letter-spacing:-.01em}
 html #view .ovx .ov-ic{width:auto;height:auto;padding:0;border:0;border-radius:0;background:none!important;box-shadow:none!important;color:var(--ink3)}html #view .ovx .ov-ic svg{width:17px;height:17px}
-/* core features: four link cards */
-html #view .ovx .ov-feats{gap:16px}
-html #view .ovx .ov-feat{--tone:var(--ink3);gap:4px;padding:20px 22px 18px;transition:border-color .15s,box-shadow .15s}
-html #view .ovx .ov-feat:hover{border-color:color-mix(in srgb,var(--ink) 22%,var(--line));box-shadow:0 1px 2px rgba(16,24,40,.04),0 8px 24px -16px rgba(16,24,40,.25);transform:none}
-html #view .ovx .ov-feat:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-html #view .ovx .ov-feat-top{gap:10px;margin-bottom:14px}html #view .ovx .ov-feat-top b{font-weight:600;font-size:14px}
-html #view .ovx .ov-feat-ic{width:auto;height:auto;background:none;box-shadow:none;color:var(--ink3)}html #view .ovx .ov-feat-ic svg{width:17px;height:17px}
-html #view .ovx .ov-feat-v{font:600 28px/1.1 var(--f-display);letter-spacing:-.025em}
-html #view .ovx .ov-feat-n{font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-html #view .ovx .ov-feat-cta{margin-top:14px;padding-top:12px;font-size:13px;font-weight:550;color:var(--ink)}
-/* performance & delivery: a grid of cards, rows the same height */
 html #view .ovx .ov-ins>.clo-grid{gap:20px;align-items:stretch}html #view .ovx .ov-ins{gap:20px}html #view .ovx .ov-ins>.ov-sec-h{margin-bottom:-6px}
 html #view .ovx .clo-panel>header{border-bottom:0;padding:18px 22px 0}html #view .ovx .clo-body{padding:14px 22px 20px}
+html #view .ovx .clo-area-r .t .d{background:var(--g1)}html #view .ovx .clo-area-r .t .o{background:var(--g4)}
+html #view .ovx .clo-wl .wl-av{color:var(--g1);background:var(--g5)}html #view .ovx .clo-wl .wl-av.ai{color:var(--g2);background:color-mix(in srgb,var(--g4) 60%,var(--panel))}
 /* lists and the side column */
 html #view .ovx .ov-grid{gap:20px}html #view .ovx .ov-col{gap:20px}
 html #view .ovx .ov-panel-h{padding:16px 22px;border-bottom:1px solid var(--line)}html #view .ovx .ov-panel-f{padding:12px 22px}
 html #view .ovx .ov-row:focus-visible,html #view .ovx .ov-step:focus-visible{outline-color:var(--accent)}
 html #view .ovx .ov-empty{margin:16px 22px;padding:16px;border:1px dashed var(--line);border-radius:12px;text-align:center;font-size:12.5px}
-html #view .ovx .aplg-sub{flex:1}
-@media(max-width:1180px){html #view .ovx-st{grid-template-columns:repeat(2,minmax(0,1fr))}html #view .ovx-st>.p9-s:nth-child(3){border-left:0}html #view .ovx-st>.p9-s:nth-child(n+3){border-top:1px solid var(--line)}}
-@media(max-width:700px){html #view .ovx .ovx-kpi .aplg>summary{padding:12px 16px}.ovx-act{gap:10px}.ovx-auto{flex:1 1 100%}}
+@media(max-width:1180px){html #view .ovk-row{grid-template-columns:repeat(3,minmax(0,1fr))}html #view .ovh-pcs{grid-template-columns:repeat(2,minmax(0,1fr));row-gap:24px}html #view .ovh-pc:nth-child(odd){padding-left:0;border-left:0}html #view .ovh-pc:nth-child(even){padding-right:0}}
+@media(max-width:700px){.ovx-act{gap:10px}.ovx-auto{flex:1 1 100%}html #view .ovk-row{grid-template-columns:repeat(2,minmax(0,1fr))}html #view .ovh-pcs{grid-template-columns:minmax(0,1fr)}html #view .ovh-pc{padding:0;border-left:0!important}html #view .ovh-pc+.ovh-pc{padding-top:20px;border-top:1px solid var(--line)}html #view .ovh-perf>header{flex-wrap:wrap}}
 </style>`;
 
 // ---------- Flow map (the wireframe of the whole system) ----------
@@ -3041,7 +3072,7 @@ function seedRank(){ if(S.isBlank || !S.pages.length) return null; const r=prng(
   const comps=(S.competitors||[]).map((c,i)=>({domain:c.domain, common:Math.round(list.length*(0.12+0.5*r())), level:Math.round(20+r()*70), seKw:c.kw, seTraffic:c.traffic}));
   return {labels, list, dist, organic, paid, branded, comps, at:nowIso(), source:'Example data — import Semrush “Organic Research” or connect GSC/Semrush to replace'}; }
 // ---------- charts ----------
-const SERIES_COL={top3:'#f2b01e',p4_10:'#3b3aa8',p11_20:'#5b5fd6',p21_50:'#8d93ea',p51_100:'#c3c7f5',aio:'#e05bd0',serp:'#55c46a',organic:'#5b5fd6',paid:'#2cc7a5',branded:'#b07ef0'};
+const SERIES_COL={top3:'#145C3E',p4_10:'#2B8A5E',p11_20:'#56AE82',p21_50:'#93CDAE',p51_100:'#CFE8DA',aio:'#D69E2E',serp:'#64748B',organic:'#2B8A5E',paid:'#D69E2E',branded:'#64748B'};
 function lineChart(labels, series, o={}){ const W=o.width||980,H=o.h||200,pl=8,pr=40,pt=10,pb=24; const all=series.flatMap(s=>s.vals); const mx=o.max||Math.max(1,...all)*(o.stack?1:1.08);
   const X=i=>pl+i*(W-pl-pr)/Math.max(1,labels.length-1), Y=v=>pt+(H-pt-pb)*(1-v/mx);
   const grid=[0,0.25,0.5,0.75,1].map(f=>`<line x1="${pl}" x2="${W-pr}" y1="${Y(mx*f)}" y2="${Y(mx*f)}" stroke="var(--line)"/><text x="${W-pr+6}" y="${Y(mx*f)+4}" font-size="10" fill="var(--faint)">${fmtN(Math.round(mx*f))}${o.unit||''}</text>`).join('');
@@ -3052,7 +3083,7 @@ function lineChart(labels, series, o={}){ const W=o.width||980,H=o.h||200,pl=8,p
   const tips=labels.map((l,i)=>`<rect x="${X(i)-(W/labels.length)/2}" y="${pt}" width="${W/labels.length}" height="${H-pt-pb}" fill="transparent"><title>${esc(l)}\n${series.map(s=>`${s.name}: ${fmtN(s.vals[i])}`).join('\n')}</title></rect>`).join('');
   return `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block" role="img" aria-label="${esc(o.label||'chart')}">${grid}${paths}${xl}${tips}</svg>`; }
 function legendToggles(key, defs){ const off=S.ui[key]||{}; return `<div class="row" style="gap:12px">${defs.map(d=>`<label class="row" style="gap:5px;font-size:12.5px;cursor:pointer"><input type="checkbox" data-ch="legend" data-x="${key}" data-k="${d[0]}" ${off[d[0]]?'':'checked'} style="accent-color:${SERIES_COL[d[0]]}"><span style="width:10px;height:10px;border-radius:2px;background:${SERIES_COL[d[0]]}"></span>${esc(d[1])}</label>`).join('')}</div>`; }
-function gauge(v){ const a=Math.PI*(1-v/100); return `<svg viewBox="0 0 100 56" width="70"><path d="M8,50 A42,42 0 0 1 92,50" fill="none" stroke="var(--line)" stroke-width="9" stroke-linecap="round"/>${v>0?`<path d="M8,50 A42,42 0 0 1 ${(50+42*Math.cos(a)).toFixed(1)},${(50-42*Math.sin(a)).toFixed(1)}" fill="none" stroke="#5b5fd6" stroke-width="9" stroke-linecap="round"/>`:''}</svg>`; }
+function gauge(v){ const a=Math.PI*(1-v/100); return `<svg viewBox="0 0 100 56" width="70"><path d="M8,50 A42,42 0 0 1 92,50" fill="none" stroke="var(--line)" stroke-width="9" stroke-linecap="round"/>${v>0?`<path d="M8,50 A42,42 0 0 1 ${(50+42*Math.cos(a)).toFixed(1)},${(50-42*Math.sin(a)).toFixed(1)}" fill="none" stroke="#2B8A5E" stroke-width="9" stroke-linecap="round"/>`:''}</svg>`; }
 function sliceN(arr,n){ return arr.slice(Math.max(0,arr.length-n)); }
 // ---------- rank overview ----------
 const RANK_DEFS=[['top3','Top 3'],['p4_10','4–10'],['p11_20','11–20'],['p21_50','21–50'],['p51_100','51–100'],['aio','AI Overviews'],['serp','Other SERP features']];
@@ -3063,12 +3094,12 @@ function rankOverview(o={}){ const R=S.rank; if(!R) return `<div class="note">No
   const extra=['aio','serp'].filter(k=>!off[k]).map(k=>({name:RANK_DEFS.find(d=>d[0]===k)[1],color:SERIES_COL[k],vals:sliceN(R.dist[k],n)}));
   const sort=S.ui.rkSort||'traffic'; const q=(S.ui.rkQ||'').toLowerCase(); const fi=S.ui.rkIntent||'';
   const rows=R.list.filter(k=>(!q||k.kw.includes(q)) && (!fi||k.intent===fi)).sort((a,b)=> sort==='pos'? a.pos-b.pos : sort==='vol'? b.vol-a.vol : b.traffic-a.traffic || a.pos-b.pos);
-  const ints=['Informational','Navigational','Commercial','Transactional']; const icol={Informational:'#97a3f0',Navigational:'#c48ef0',Commercial:'#f0a020',Transactional:'#2cc79a'};
+  const ints=['Informational','Navigational','Commercial','Transactional']; const icol={Informational:'#CFE8DA',Navigational:'#93CDAE',Commercial:'#2B8A5E',Transactional:'#145C3E'};
   const ic=ints.map(i=>({i, n:R.list.filter(k=>k.intent===i).length, t:Math.round(R.list.filter(k=>k.intent===i).reduce((a,k)=>a+k.traffic,0))}));
   const tot=Math.max(1,R.list.length); const lim=o.limit||(S.ui.rkAll?400:10);
   return `<div class="card col"><div class="row" style="justify-content:space-between"><h2>Traffic</h2><span class="faint" style="font-size:11px">${esc(R.source)}</span></div>${legendToggles('trLeg',[['organic','Organic Traffic'],['paid','Paid Traffic'],['branded','Branded Traffic']])}${lineChart(labels,trS,{label:'Traffic trend'})}
    <h2 style="margin-top:6px">Keywords</h2>${legendToggles('rkLeg',RANK_DEFS)}${lineChart(labels,kS,{stack:true,h:220,label:'Keywords by position'})}${extra.length?lineChart(labels,extra,{h:90,label:'AI Overviews and SERP features'}):''}
-   <div class="grid g4">${[['Top 3','top3'],['Top 10','p4_10'],['11–20 (striking)','p11_20'],['AI Overview','aio']].map(([l,k])=>{ const a=R.dist[k], now=k==='p4_10'?a[a.length-1]+R.dist.top3[R.dist.top3.length-1]:a[a.length-1], prev=k==='p4_10'?a[a.length-2]+R.dist.top3[R.dist.top3.length-2]:a[a.length-2]; return `<div class="card flat kpi"><span class="l">${l}</span><span class="v" style="font-size:22px">${now} <span class="${now>=prev?'ok':'bad'}" style="font-size:12px">${now>=prev?'▲':'▼'} ${Math.abs(now-prev)}</span></span></div>`; }).join('')}</div></div>
+   <div class="grid g4 kw-k4">${[['Top 3','top3'],['Top 10','p4_10'],['11–20 (striking)','p11_20'],['AI Overview','aio']].map(([l,k])=>{ const a=R.dist[k], now=k==='p4_10'?a[a.length-1]+R.dist.top3[R.dist.top3.length-1]:a[a.length-1], prev=k==='p4_10'?a[a.length-2]+R.dist.top3[R.dist.top3.length-2]:a[a.length-2]; return `<div class="card flat kpi"><span class="l">${l}</span><span class="v" style="font-size:22px">${now} <span class="${now>=prev?'ok':'bad'}" style="font-size:12px">${now>=prev?'▲':'▼'} ${Math.abs(now-prev)}</span></span></div>`; }).join('')}</div></div>
   <div class="grid" style="grid-template-columns:minmax(0,1.35fr) minmax(0,1fr)">
    <div class="card col"><div class="row" style="justify-content:space-between"><h2>Top organic keywords <span class="faint">${R.list.length}</span></h2><div class="row"><input type="text" data-ch="ui" data-k="rkQ" value="${esc(S.ui.rkQ||'')}" placeholder="Filter keywords" style="width:150px"><select data-ch="ui" data-k="rkSort">${[['traffic','Sort: traffic'],['pos','Sort: position'],['vol','Sort: volume']].map(x=>opt(x[0],x[1],sort)).join('')}</select></div></div>
     <div class="tbl"><table><thead><tr><th>Keyword</th><th>Intent</th><th class="num">Pos.</th><th class="num">Volume</th><th class="num">CPC ₹ (ex.)</th><th class="num">Traffic</th><th>URL</th><th></th></tr></thead><tbody>${rows.slice(0,lim).map(k=>`<tr><td style="min-width:200px">${esc(k.kw)}${k.aio?' '+pill('AIO','ai'):''}${k.serp?' <span class="faint" style="font-size:11px">'+esc(k.serp)+'</span>':''}</td><td><span class="pill" style="background:${icol[k.intent]}33">${k.intent[0]}</span></td><td class="num">${k.pos}</td><td class="num">${fmtN(k.vol)}</td><td class="num">${k.cpc.toFixed(2)}</td><td class="num">${k.traffic}</td><td class="mono" style="font-size:11px;max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(k.url)}">${esc(k.url)}</td><td>${k.pos>3&&k.pos<=20?`<button class="btn sm ai" data-a="rkPush" data-x="${esc(k.kw)}">✨ Push</button>`:''}</td></tr>`).join('')}</tbody></table></div>
@@ -4616,9 +4647,9 @@ const INS_ACT={
 { const _ci=createItem; createItem=function(o){ const it=_ci(o); if(it && it.mod==='content' && !it.cs){ it.cs={research:null, keyword:null, brief:'', body:'', jsonld:'', schemaRev:[], qa:null}; if(!it.suggested) it.suggested=routeFor('article')?.owner||'A3'; it.team=it.team||'Content'; } return it; }; }
 // ===================== PROJECT SCOPE (onboarding step 3): SEO · AEO · GEO · Content · Social · GBP · Ads · Links — with detail questions per service =====================
 const SCOPE=[
- ['seo','SEO (Google rankings)','🔎',[['t','seoPages','Pages to optimise per month','e.g. 10'],['t','seoLocs','Target cities / areas','e.g. Vadodara, Ahmedabad, all Gujarat'],['t','seoPriority','Most important pages / products','e.g. Methanol, Mysol-A']]],
+ ['seo','SEO (Google rankings)','🔎',[['t','seoPages','Pages to optimise per month','e.g. 10'],['t','seoLocs','Target cities / areas','e.g. Pune, Nashik, all Maharashtra'],['t','seoPriority','Most important pages / products','e.g. Dental implants, Clear aligners']]],
  ['aeo','AEO (answer engines: featured snippets, People also ask, voice)','💬',[['a','aeoQs','Questions your customers ask','one per line'],['c','aeoFaq','Add FAQ sections + FAQ schema to key pages']]],
- ['geo','GEO (AI search: ChatGPT, Gemini, Perplexity, Google AI Overviews)','✨',[['m','geoEngines','Track in',['ChatGPT','Gemini','Perplexity','Google AI Overviews','Copilot']],['a','geoPrompts','Prompts buyers would type in AI','e.g. best methanol supplier in Gujarat']]],
+ ['geo','GEO (AI search: ChatGPT, Gemini, Perplexity, Google AI Overviews)','✨',[['m','geoEngines','Track in',['ChatGPT','Gemini','Perplexity','Google AI Overviews','Copilot']],['a','geoPrompts','Prompts buyers would type in AI','e.g. best dental clinic in Pune']]],
  ['content','Content & blogs','✍️',[['t','ctBlogs','Blogs per month','e.g. 8'],['t','ctLang','Languages','e.g. English, Gujarati, Hindi'],['c','ctWriter','Client approves every article before publishing']]],
  ['social','Social media','📣',[['m','soPlat','Platforms',['Facebook','Instagram','LinkedIn','X / Twitter','YouTube','WhatsApp']],['t','soPerWeek','Posts per week (per platform)','e.g. 3'],['t','soHandles','Page links / handles','one per platform'],['s','soConn','Can we connect the accounts?',['Yes — connect now in Setup','Not yet — give me Word / Excel + images','Client posts himself']]]],
  ['gmb','Google Business Profile (GMB)','📍',[['s','gbHas','Does a profile exist?',['Yes, verified','Yes, not verified','No — create one','Not sure — find it']],['t','gbUrl','Profile link / name on Maps',''],['t','gbLocs','Number of locations','e.g. 1'],['t','gbPosts','Posts per week','e.g. 2'],['c','gbReviews','Manage review replies']]],
@@ -4775,7 +4806,7 @@ bwSchedule=function(){ clearTimeout(BW_T); BW_T=setTimeout(()=>{ const s=bwSet()
 // written blog in the task drawer shows which skill / prompt wrote it
 { const _wk=withKit; withKit=function(view, html){ const h=_wk(view, html); return h; }; }
 // ---- KEYWORD PLAN per blog: parent · primary · secondary · child · LSI · topic cluster · internal links (shown in the card + sent to Claude) ----
-const BW_STOP=/^(the|and|for|with|our|your|from|that|this|are|is|of|to|in|on|at|by|an|a|or|we|it|be|all|kinds|since|based|company|ltd|pvt|india|vadodara|gujarat|sudersun|chemical)$/i;
+const BW_STOP=/^(the|and|for|with|our|your|from|that|this|are|is|of|to|in|on|at|by|an|a|or|we|it|be|all|kinds|since|based|company|ltd|pvt|india)$/i;
 function bwRow(it){ const id=String(it.from||'').split('|')[1]; return (S.s90?.plan||[]).find(r=>r.id===id) || (S.s90?.plan||[]).find(r=>r.item===it.id) || null; }
 function bwPlan(it){ if(it.cs?.kwPlan) return it.cs.kwPlan; const row=bwRow(it); const plan=S.s90?.plan||[]; const parents=S.s90?.parents||[];
   const parentKw=row?.parent || (S.kwMap||[]).find(m=>kwKey(m.keyword)===kwKey(it.kw||''))?.parent || it.kw || it.title; const P=parents.find(p=>p.kw===parentKw);
@@ -6093,12 +6124,31 @@ MOD_FNS['Schema'].ctx=(()=>{ const c0=MOD_FNS['Schema'].ctx; return ()=>Object.a
 // Every project has its own S.aiv (state is per project), so prompts, runs, competitors and reports never mix between projects.
 const AIV_PROV=[['claude','Claude','Connected in this app · answers from model knowledge (no live web citations)'],['perplexity','Perplexity','Your key on the backend · live web answers with citations'],['openai','ChatGPT','Your key on the backend · model answers'],['gemini','Gemini','Your key on the backend · model answers'],['claudeweb','Claude web check (chat)','Paste one line in your Claude chat · live web search results']];
 const AIV_COUNTRIES=['India','United States','United Kingdom','Canada','Australia','Germany','United Arab Emirates','Singapore','Global / Multiple countries'];
-function aiv(){ if(!S.aiv) S.aiv={settings:{country:S.profile?.country||'India',lang:S.profile?.language||'English',freq:'Weekly',providers:['claude'],aliases:'',compAliases:{}},prompts:[],runs:[],tags:[]}; return S.aiv; }
+function aiv(){ if(!S.aiv) S.aiv={settings:{country:S.profile?.country||'India',lang:S.profile?.language||'English',freq:'Weekly',providers:['claude'],aliases:'',compAliases:{}},prompts:[],runs:[],tags:[]};
+  if(!S.aiv.seeded){ S.aiv.seeded=true; if(isDemo()&&!S.aiv.runs.length&&!S.aiv.prompts.length) aivSeedDemo(S.aiv); } return S.aiv; }
+// Demo projects only: four weekly runs on four engines, so the module shows what a tracked brand looks like. Same numbers on every load (prng).
+function aivSeedDemo(A){ const r=prng(97), me=ourHost(), city=S.project.city||'Mumbai', comps=(S.competitors||[]).slice(0,4).map(c=>hostOf(c.domain)).filter(Boolean); if(!comps.length) return;
+  Object.assign(A.settings,{providers:['openai','gemini','perplexity','claude'],country:'India',freq:'Weekly',compAliases:{'smilecare.example':'SmileCare','dentalhub.example':'DentalHub','perfectteeth.example':'Perfect Teeth','mumbaidentalcare.example':'Mumbai Dental Care'}});
+  const Q=['best dental clinic in '+city+' for root canal','how much does a root canal cost in '+city,'painless tooth extraction near me','invisible braces cost in india','best dentist for kids in '+city,'teeth whitening price '+city,'is a dental implant safe at 60','emergency dentist open on sunday','smile makeover cost in india','which clinic does same day crowns','zirconia vs porcelain crown','wisdom tooth removal recovery time','dental clinic with emi options','does insurance cover dental implants','laser gum treatment clinic '+city,'top rated dental clinic in bandra'];
+  const ps=Q.map((q,i)=>aivAdd(q,{src:i<10?'Question bank':'Keywords'})).filter(Boolean);
+  const name=d=>aivCompName(d), slug=q=>q.replace(/[^a-z0-9]+/g,'-').slice(0,40);
+  const pool=[['https://www.practo.com/'+city.toLowerCase()+'/dentist',.5],['https://www.justdial.com/'+city+'/Dentists',.3],['https://www.reddit.com/r/'+city.toLowerCase()+'/comments/dentist',.25],['https://en.wikipedia.org/wiki/Dental_implant',.15],['https://www.healthline.com/health/dental-and-oral-health',.2]];
+  for(let w=3;w>=0;w--){ const results=[];
+    A.settings.providers.forEach(pr=>ps.forEach((p,i)=>{ const ours=r()<.38+(3-w)*.09+(pr==='perplexity'?.08:0), rivals=comps.filter(()=>r()<.55); if(!rivals.length&&r()<.8) rivals.push(comps[i%comps.length]);
+      const order=ours?(r()<.4?[me,...rivals]:[...rivals.slice(0,1),me,...rivals.slice(1)]):rivals;
+      const cites=pr==='claude'?[]:[...(ours&&r()<.6?['https://'+me+'/treatments/'+slug(p.q)]:[]),...rivals.filter(()=>r()<.5).map(d=>'https://'+d+'/blog/'+slug(p.q)),...pool.filter(x=>r()<x[1]).map(x=>x[0])];
+      const text=order.length?`For “${p.q}”, people in ${city} most often mention ${order.map((d,k)=>`${k+1}. ${d===me?S.project.name:name(d)}`).join(', ')}. Compare reviews and ask for a written estimate before treatment.`:'It depends on the case. Ask two clinics for a written estimate and check reviews before you book.';
+      results.push(Object.assign({pid:p.id,q:p.q,prov:pr},aivAnalyse(text,cites))); }));
+    const run={id:'RUN'+(++S.seq),at:new Date(Date.now()-w*7*864e5).toISOString(),why:w?'Scheduled (weekly)':'Manual',providers:[...A.settings.providers],country:'India',results,errors:[]}; run.stats=aivStats(run); A.runs.unshift(run); }
+  ps.forEach(p=>{ p.test={at:A.runs[0].at,results:A.runs[0].results.filter(x=>x.pid===p.id),errors:[]}; }); }
 const aivOn=()=>!isDemo();
 // ---------- brands: our brand + project competitors (with aliases) ----------
 function aivBrands(){ const A=aiv(); const our=ourHost(); const name=(bizFacts?.().name||S.project.name||'').replace(/\b(pvt|private|ltd|limited|llp|inc|llc)\b\.?/gi,'').trim();
   const terms=(h,extra)=>[...new Set([h, h.split('.')[0], ...String(extra||'').split(',')].map(x=>String(x).trim().toLowerCase()).filter(x=>x.length>=3))];
-  return [{key:our,label:S.project.name,ours:true,terms:terms(our,[name,A.settings.aliases].join(','))}].concat((S.competitors||[]).map(c=>hostOf(c.domain)).filter(Boolean).map(d=>({key:d,label:d,ours:false,terms:terms(d,A.settings.compAliases?.[d])}))); }
+  return [{key:our,label:S.project.name,ours:true,terms:terms(our,[name,A.settings.aliases].join(','))}].concat((S.competitors||[]).map(c=>hostOf(c.domain)).filter(Boolean).map(d=>({key:d,label:aivCompName(d),ours:false,terms:terms(d,A.settings.compAliases?.[d])}))); }
+// a competitor reads as a brand, not a domain: first alias from Settings, else "clove-dental.com" → "Clove Dental"
+function aivCompName(d){ const a=String(aiv().settings.compAliases?.[d]||'').split(',')[0].trim(); return a||d.split('.')[0].replace(/[-_]+/g,' ').replace(/\b\w/g,c=>c.toUpperCase()); }
+function aivLabel(k){ return aivBrands().find(b=>b.key===k)?.label||k; }
 function aivAnalyse(text, citations){ const t=String(text||'').toLowerCase(); const urls=[...new Set([...(citations||[]),...(String(text).match(/https?:\/\/[^\s)\]"'<>]+/g)||[])].map(u=>u.replace(/[.,;]+$/,'')))];
   // whole words only: brand "artificia" must not match "artificial"
   const at=x=>{ const m=new RegExp('(^|[^a-z0-9])'+x.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'(?![a-z0-9])').exec(t); return m?m.index+m[1].length:Infinity; };
@@ -6219,9 +6269,10 @@ function aivStats(run){ const B=aivBrands(); const R=run.results; const n=Math.m
 function aivGaps(run){ const our=ourHost(); const comps=new Set((S.competitors||[]).map(c=>hostOf(c.domain))); const map={};
   (run?.results||[]).filter(r=>!r.mentioned.includes(our)).forEach(r=>{ r.citations.forEach(u=>{ const d=hostOf(u); if(!d||d.endsWith(our)) return; const m=map[d]=map[d]||{domain:d,count:0,prompts:new Set(),comps:new Set(),urls:new Set(),isComp:comps.has(d)}; m.count++; m.prompts.add(r.q); m.urls.add(u); r.mentioned.filter(k=>k!==our).forEach(k=>m.comps.add(k)); }); });
   return Object.values(map).map(m=>({...m,prompts:[...m.prompts],comps:[...m.comps],urls:[...m.urls]})).sort((a,b)=>b.count-a.count); }
-function aivMissing(run){ const our=ourHost(); const by={}; (run?.results||[]).forEach(r=>{ const k=r.q; const x=by[k]=by[k]||{q:k,ours:false,comps:new Set(),provs:[]}; if(r.mentioned.includes(our)) x.ours=true; r.mentioned.filter(b=>b!==our).forEach(b=>x.comps.add(b)); x.provs.push(r.prov); }); return Object.values(by).filter(x=>!x.ours&&x.comps.size).map(x=>({...x,comps:[...x.comps]})); }
+// a prompt is lost on every engine whose answer names a competitor and not you; provs = the engines it was lost on
+function aivMissing(run){ const our=ourHost(); const by={}; (run?.results||[]).forEach(r=>{ const others=r.mentioned.filter(b=>b!==our); if(r.mentioned.includes(our)||!others.length) return; const x=by[r.q]=by[r.q]||{q:r.q,comps:new Set(),provs:[]}; others.forEach(b=>x.comps.add(b)); x.provs.push(r.prov); }); return Object.values(by).map(x=>({...x,comps:[...x.comps]})); }
 function aivNotify(run){ const A=aiv(); const prev=A.runs[1]; const s=run.stats; const d=prev?s.visibility-prev.stats.visibility:null; notify(`🤖 AI visibility ${s.visibility}%${d!=null?` (${d>=0?'+':''}${d} pts)`:''} · cited ${s.cited} · ${s.gaps} citation gaps — ${S.project.name}`, ownerId(), null, d!=null&&d<0?'warn':'ok'); aivIssues(run); }
-function aivIssues(run){ const L=issList(); aivMissing(run).slice(0,20).forEach(m=>{ const key='aivis:'+m.q; if(!L.some(i=>i.key===key)) L.unshift({id:'ISS-'+(++S.seq),key,cat:'content',title:`AI answers mention ${m.comps.slice(0,3).join(', ')} but not you: “${m.q.slice(0,80)}”`,sev:'P2',src:'AI visibility tracking',rows:[{prompt:m.q,competitors:m.comps.join(', '),providers:m.provs.join(', ')}],status:'new',first:nowIso(),last:nowIso(),chat:[],tasks:[],log:[]}); }); }
+function aivIssues(run){ const L=issList(); aivMissing(run).slice(0,20).forEach(m=>{ const key='aivis:'+m.q; if(!L.some(i=>i.key===key)) L.unshift({id:'ISS-'+(++S.seq),key,cat:'content',title:`AI answers mention ${m.comps.slice(0,3).map(aivLabel).join(', ')} but not you: “${m.q.slice(0,80)}”`,sev:'P2',src:'AI visibility tracking',rows:[{prompt:m.q,competitors:m.comps.join(', '),providers:m.provs.join(', ')}],status:'new',first:nowIso(),last:nowIso(),chat:[],tasks:[],log:[]}); }); }
 // ---------- schedule (runs while the app is open; background needs a scheduled task or backend cron) ----------
 function aivDue(){ const A=S?.aiv; if(!A||isDemo()||A.settings.freq==='Manual'||!A.prompts.length) return false; const last=A.runs[0]?.at; if(!last) return true; const h=(Date.now()-new Date(last))/36e5; return A.settings.freq==='Daily'? h>=23 : h>=24*7-1; }
 function aivTick(){ try{ if(aivDue() && !AIV_RUN && (SAMPLE||S.setup?.backend)) aivRun('Scheduled ('+aiv().settings.freq.toLowerCase()+')'); }catch(e){} }
@@ -6274,9 +6325,17 @@ function aivSources(rows){
   return [...domains.values()].sort((a,b)=>b.count-a.count||a.domain.localeCompare(b.domain));
 }
 function aivSourceTable(sources){
-  return sources.length?`<table class="av-table"><colgroup><col style="width:28%"><col style="width:11%"><col style="width:9%"><col style="width:18%"><col></colgroup><thead><tr><th>Domain</th><th class="num">Citations</th><th class="num">Pages</th><th>Engines</th><th>Example prompt</th></tr></thead><tbody>${sources.map(s=>`<tr><td><a href="${esc([...s.pages][0])}" target="_blank" rel="noopener noreferrer"><b>${esc(s.domain)}</b> ↗</a></td><td class="num">${s.count}</td><td class="num">${s.pages.size}</td><td>${esc([...s.model].join(', '))}</td><td class="av-dim">${esc(s.prompt)}</td></tr>`).join('')}</tbody></table>`:'<div class="av-empty"><b>No citations in this run</b>Engines that answer from memory (like Claude here) return no source links. Add Perplexity or a Claude web check in Settings to see sources.</div>';
+  if(!sources.length) return '<div class="av-empty"><b>No citations in this run</b>Engines that answer from memory (like Claude here) return no source links. Add Perplexity or a Claude web check in Settings to see sources.</div>';
+  const tot=sources.reduce((a,s)=>a+s.count,0), by={}; sources.forEach(s=>{ const k=aivSrcKind(s.domain); by[k]=(by[k]||0)+s.count; });
+  const kinds=AIV_SRC_KINDS.filter(([k])=>by[k]);
+  return `<div class="av-srcmix"><span class="av-eyebrow">Citations by source type</span><div class="av-ribbon" role="img" aria-label="${esc(kinds.map(([k])=>`${k} ${Math.round(100*by[k]/tot)}%`).join(', '))}">${kinds.map(([k,c])=>`<i style="width:${100*by[k]/tot}%;background:${c}" title="${esc(k)}: ${by[k]} citations"></i>`).join('')}</div>
+    <div class="av-legend">${kinds.map(([k,c])=>`<span><i style="background:${c}"></i>${esc(k)} <b>${Math.round(100*by[k]/tot)}%</b></span>`).join('')}</div></div>
+   <table class="av-table"><colgroup><col style="width:26%"><col style="width:15%"><col style="width:10%"><col style="width:8%"><col style="width:17%"><col></colgroup><thead><tr><th>Domain</th><th>Type</th><th class="num">Citations</th><th class="num">Pages</th><th>Engines</th><th>Example prompt</th></tr></thead><tbody>${sources.map(s=>{ const k=aivSrcKind(s.domain); return `<tr><td><a href="${esc([...s.pages][0])}" target="_blank" rel="noopener noreferrer"><b>${esc(s.domain)}</b> ↗</a></td><td><span class="av-tag${k==='Your site'?' you':''}">${esc(k)}</span></td><td class="num">${s.count}</td><td class="num">${s.pages.size}</td><td>${esc([...s.model].join(', '))}</td><td class="av-dim">${esc(s.prompt)}</td></tr>`; }).join('')}</tbody></table>`;
 }
-const aivSourceType=d=>/reddit|quora|youtube|linkedin|medium|wikipedia/.test(d)?'Community':/indiamart|tradeindia|justdial|g2|clutch|yelp|directory|goodfirms|capterra/.test(d)?'Directory':'Publisher';
+// ponytail: domain-name regexes; add a site here when one lands in the wrong bucket
+const aivSourceType=d=>/wikipedia|wikidata|britannica|\.gov|\.edu|\.ac\.|who\.int|nih\.|mayoclinic/.test(d)?'Reference':/reddit|quora|youtube|linkedin|medium|facebook|instagram|twitter|(^|\.)x\.com$|stackexchange|stackoverflow/.test(d)?'Community':/indiamart|tradeindia|justdial|sulekha|practo|g2|clutch|yelp|directory|goodfirms|capterra|trustpilot|tripadvisor|google\.|maps\./.test(d)?'Directory & reviews':'Publisher';
+const AIV_SRC_KINDS=[['Your site','#2B8A5E'],['Competitor','#B4BAD0'],['Directory & reviews','#4F63E7'],['Community','#C98A1B'],['Reference','#7A5AC8'],['Publisher','#5E6678']];
+function aivSrcKind(d){ const B=aivBrands(), b=B.find(x=>d===x.key||d.endsWith('.'+x.key)); return b?(b.ours?'Your site':'Competitor'):aivSourceType(d); }
 // Head-to-head per answer: win = we rank ahead of the competitor (or only we appear), loss = the reverse, tie = neither appears.
 function aivH2H(rows,comp){ const our=ourHost(); let w=0,t=0,l=0; rows.forEach(r=>{ const o=r.rank[our], k=r.rank[comp]; if(!o&&!k) t++; else if(o&&(!k||o<k)) w++; else l++; }); return {w,t,l,rate:aivPercent(w,w+t+l)}; }
 function aivH2HAll(rows){ return aivBrands().filter(b=>!b.ours).map(b=>aivH2H(rows,b.key)).reduce((a,x)=>({w:a.w+x.w,t:a.t+x.t,l:a.l+x.l}),{w:0,t:0,l:0}); }
@@ -6362,26 +6421,30 @@ function aivOverview(A,run){
         <li class="${active?'done':''}"><b>Add the questions your buyers ask</b><span>${active?`${active} prompts ready`:'Write them, import a file or generate them'}</span><button class="av-link" data-a="aivTab" data-x="prompts">Open prompts →</button></li>
         <li class="${eng?'done':''}"><b>Choose the AI engines to ask</b><span>${eng?A.settings.providers.filter(p=>p!=='claudeweb').map(aivModelName).join(', '):'None selected'}</span><button class="av-link" data-a="aivTab" data-x="settings">Open settings →</button></li>
         <li><b>Run tracking</b><span>Every prompt goes to every engine. Results show here.</span></li>
-      </ol></section>${aivProgress([])}`; }
+      </ol></section>`; } // progress cards appear from the first run: before it they would all read “—”
   const prevM=aivMetrics(prevRows);
   const delta=prevRows.length&&n?pct(named,n)-pct(prevM.hits,prevRows.length):null;
-  const kpis=[
-    ['Mention rate',pct(named,n)+'%',`${named} of ${n} answers`,delta],
-    ['Cite your site',pct(m.cited,n)+'%',`${m.cited} answers link to ${esc(our)}`],
-    ['Share of voice',m.mentions?pct(named,m.mentions)+'%':'—','of all tracked brand mentions'],
-    ['Head-to-head',comps.length?aivPercent(h2h.w,h2h.w+h2h.t+h2h.l):'—',comps.length?`${h2h.w} won · ${h2h.l} lost vs competitors`:'Add competitors in Settings'],
-  ];
   const fails=days?0:(run.errors||[]).length;
-  const hero=`<section class="av-card av-hero">
-      <div class="av-hero-top"><span class="av-eyebrow">${days?`Last ${days} days`:`Run of ${esc(fmtT(run.at))}`} · ${esc(market)} · ${esc((model?[model]:models).map(aivModelName).join(', '))}</span>${fails?`<span class="av-tag miss" title="${esc([...new Set(run.errors)].slice(0,3).join(' · '))}">${fails} request${fails===1?'':'s'} failed: results are partial</span>`:''}</div>
-      <div class="aq-hero-score">${aivDial(aivScore(rows),104)}<div><p class="av-thesis">AI assistants named ${name} in <b>${named} of ${n}</b> answers.</p><p class="av-sub">AI visibility score ${aivScore(rows)?.score??'—'}/100 · ${esc(aivBand(aivScore(rows)?.score||0)[2])}. <button class="av-link" data-a="aivTab" data-x="prompts" data-sec="score">How it is scored →</button></p></div></div>
+  // Score card (tick dial + the one sentence + who the answers name) beside four rates, each a ring.
+  const sc=aivScore(rows), sv=sc?.score??0, band=aivBand(sv), tone=band[3]==='hi'?'#2B8A5E':band[3]==='mid'?'var(--warn)':'var(--bad)';
+  const hh=h2h.w+h2h.t+h2h.l;
+  const kpis=[
+    ['Mention rate',pct(named,n),`${named} of ${n} answers name you`,delta],
+    ['Cite your site',pct(m.cited,n),`${m.cited} answers link to your site`],
+    ['Share of voice',m.mentions?pct(named,m.mentions):null,'Of all tracked brand mentions'],
+    ['Head-to-head',comps.length&&hh?pct(h2h.w,hh):null,comps.length?`${h2h.w} won · ${h2h.l} lost vs competitors`:'Add competitors in Settings'],
+  ];
+  const hero=`<div class="avx-hero"><section class="av-card avx-score">
+      <header><div><h2>AI visibility score</h2><p>${days?`Last ${days} days`:`Run of ${esc(fmtT(run.at))}`} · ${esc(market)} · ${esc((model?[model]:models).map(aivModelName).join(', '))}</p></div>${fails?`<span class="av-tag miss" title="${esc([...new Set(run.errors)].slice(0,3).join(' · '))}">${fails} request${fails===1?'':'s'} failed: results are partial</span>`:''}</header>
+      <div class="avx-sc"><div class="avx-dial">${tickDial(sv,tone,'AI visibility score')}<span class="avx-band ${band[3]}">${esc(band[1])}</span></div>
+       <div class="avx-say"><p class="av-thesis">AI assistants named ${name} in <b>${named} of ${n}</b> answers.</p><p class="av-sub">${esc(band[2])}. <button class="av-link" data-a="aivTab" data-x="prompts" data-sec="score">How it is scored →</button></p></div></div>
       <div class="av-ribbon" role="img" aria-label="${named} answers name you, ${rivalOnly} name only competitors, ${open} name no tracked brand">${named?`<i class="you" style="width:${100*named/n}%"></i>`:''}${rivalOnly?`<i class="rival" style="width:${100*rivalOnly/n}%"></i>`:''}${open?`<i class="open" style="width:${100*open/n}%"></i>`:''}</div>
       <div class="av-legend"><span><i class="you"></i>Names you <b>${named}</b></span><span><i class="rival"></i>Names only competitors <b>${rivalOnly}</b></span><span><i class="open"></i>Names no tracked brand <b>${open}</b></span></div>
-      <div class="av-kpis">${kpis.map(([l,v,s,d])=>`<div><span class="av-eyebrow">${l}</span><strong>${v}</strong>${/%$/.test(v)?`<span class="av-kbar"><i style="width:${parseInt(v)}%"></i></span>`:''}<small>${s}${d!=null?` <em class="${d>=0?'up':'down'}">${d>=0?'+':''}${d} pts vs previous ${days} days</em>`:''}</small></div>`).join('')}</div>
-    </section>`;
+    </section>
+    <div class="avx-kpis">${kpis.map(([l,v,s2,d])=>`<section class="av-card avx-kpi">${ringSm(v,l)}<div><h3>${l}</h3><p>${s2}</p>${d!=null?`<em class="avx-d ${d>=0?'up':'down'}">${d>=0?'+':''}${d} pts vs previous ${days} days</em>`:''}</div></section>`).join('')}</div></div>`;
   const lost=aivMissing({results:rows}).length, gaps=aivGaps({results:rows}).length;
   const next=[
-    [comps.length?lost:null,'Prompts you lose to competitors',comps.length?'A competitor is named and you are not. Write the page that answers these directly.':'Add the brands you compete with in Settings to see where they win instead of you.',comps.length?'answers|lost':'settings|','See prompts'],
+    [comps.length?lost:null,'Prompts you lose to competitors',comps.length?'On at least one engine a competitor is named and you are not. Write the page that answers these directly.':'Add the brands you compete with in Settings to see where they win instead of you.',comps.length?'answers|lost':'settings|','See prompts'],
     [open,'Answers with no brand named','Nobody owns these prompts yet, so they are the easiest to win.','answers|open','See answers'],
     [gaps,'Sources to get listed on','Sites AI cites in answers that leave you out. Get mentioned there.','sources|gaps','See sources'],
     [citedNotNamed,'Cited but not named','AI uses your page as a source but credits no one. Put your brand name and key facts in plain text on those pages.','sources|all','See pages'],
@@ -6392,9 +6455,11 @@ function aivOverview(A,run){
   const engBlock=`<div class="av-bars">${engines}</div>`;
   const seriesMode=S.ui.aivTrend==='citations'?'citations':'mentions';
   const history=A.runs.slice(Math.max(0,A.runs.indexOf(run))).filter(r=>r.country===market&&selectRows(r).length).slice(0,12).reverse();
-  const trend=history.map(r=>{ const d=selectRows(r), h=aivMetrics(d); return pct(seriesMode==='citations'?h.cited:h.hits,d.length); });
+  // you plus the three competitors named most in the selected rows, one line each
+  const tKeys=[our,...aivBrands().filter(b=>!b.ours).map(b=>[b.key,rows.filter(r=>r.mentioned.includes(b.key)).length]).filter(x=>x[1]).sort((a,b)=>b[1]-a[1]).slice(0,3).map(x=>x[0])], TCOL=['#2B8A5E','#4F63E7','#C98A1B','#8E96AA'];
+  const tSeries=tKeys.map((k,i)=>({name:aivLabel(k),color:TCOL[i],vals:history.map(r=>{ const d=selectRows(r); return pct(d.filter(x=>seriesMode==='citations'?x.citedBrands.includes(k):x.mentioned.includes(k)).length,d.length); })}));
   const trendCard=`<section class="av-card"><header><div><h2>Trend</h2><p title="AI answers vary from run to run, so read the direction, not one point">${history.length} run${history.length===1?'':'s'} · ${esc(market)}</p></div><div class="av-seg" role="group" aria-label="Trend metric">${[['mentions','Mentions'],['citations','Citations']].map(([k,l])=>`<button class="${seriesMode===k?'on':''}" data-a="ui" data-k="aivTrend" data-x="${k}" aria-pressed="${seriesMode===k}">${l}</button>`).join('')}</div></header>
-    ${trend.length>1?lineChart(history.map(r=>new Date(r.at).toLocaleDateString('en-IN',{day:'numeric',month:'short'})),[{name:seriesMode==='mentions'?'Mention rate':'Citation rate',color:'#3b6ef5',vals:trend}],{width:640,h:180,max:100,unit:'%',label:'AI visibility by run'}):'<div class="av-empty"><b>One run so far</b>The trend appears after the next run.</div>'}</section>`;
+    ${history.length>1?`<div class="av-legend av-trendlg">${tSeries.map(s=>`<span><i style="background:${s.color}"></i>${esc(s.name)} <b>${s.vals[s.vals.length-1]}%</b></span>`).join('')}</div>${lineChart(history.map(r=>new Date(r.at).toLocaleDateString('en-IN',{day:'numeric',month:'short'})),[...tSeries].reverse(),{width:520,h:220,max:100,unit:'%',label:(seriesMode==='mentions'?'Share of answers that name each brand':'Share of answers that cite each brand')+', by run'})}`:'<div class="av-empty"><b>One run so far</b>The trend appears after the next run.</div>'}</section>`;
   const stages=['Awareness','Consideration','Comparison','Decision'];
   const stageOfQ=q=>{ const s=String(q||'').toLowerCase(); return /\bvs\b|compare|alternative|better/.test(s)?'Comparison':/price|cost|book|near me|quote|buy|hire/.test(s)?'Decision':/best|top|review|provider|compan|agenc|who /.test(s)?'Consideration':'Awareness'; };
   const cols=models.filter(k=>!model||k===model);
@@ -6402,13 +6467,14 @@ function aivOverview(A,run){
     <div class="av-heat" style="--cols:${cols.length}"><div class="r"><span></span>${cols.map(k=>`<span class="h">${esc(aivModelName(k))}</span>`).join('')}</div>
     ${stages.map(st=>`<div class="r"><span class="l">${st}</span>${cols.map(k=>{ const a=rows.filter(r=>r.prov===k&&stageOfQ(r.q)===st); if(!a.length) return '<span class="c na">—</span>'; const p=pct(a.filter(r=>r.mentioned.includes(our)).length,a.length); return `<span class="c ${p>=55?'hi':''}" style="--p:${Math.max(p,4)}" title="${st} · ${esc(aivModelName(k))}: ${p}% of ${a.length} answers">${p}%</span>`; }).join('')}</div>`).join('')}</div></section>`;
   const avgPos=k=>{ const ms=rows.filter(r=>r.rank[k]); return ms.length?'#'+(Math.round(ms.reduce((a,r)=>a+r.rank[k],0)/ms.length*10)/10):'—'; };
-  const brandRows=aivBrands().map(b=>({b,rate:pct(rows.filter(r=>r.mentioned.includes(b.key)).length,n),x:b.ours?null:aivH2H(rows,b.key)})).sort((a,b)=>b.rate-a.rate);
+  const allBrands=aivBrands().map(b=>({b,rate:pct(rows.filter(r=>r.mentioned.includes(b.key)).length,n),x:b.ours?null:aivH2H(rows,b.key)})).sort((a,b)=>b.rate-a.rate);
+  const brandRows=allBrands.filter(x=>x.b.ours||x.rate), unseen=allBrands.filter(x=>!x.b.ours&&!x.rate).map(x=>x.b.label);
   const compCard=`<section class="av-card"><header><div><h2>You and your competitors</h2></div><button class="av-link" data-a="aivTab" data-x="settings">Edit competitors →</button></header>
     ${comps.length?`<table class="av-table"><colgroup><col style="width:26%"><col><col style="width:96px"><col style="width:88px"></colgroup><thead><tr><th>Brand</th><th>Mention rate</th><th class="num" title="Average position when named; 1 = named first">Avg position</th><th class="num" title="Answers where you were named before / after this brand">Won / lost</th></tr></thead><tbody>
-      ${brandRows.map(({b,rate,x})=>`<tr class="${b.ours?'me':''}"><td><b>${esc(b.label)}</b>${b.ours?' <span class="av-tag you">You</span>':''}</td><td><div class="av-bar mini"><span class="track"><i class="${b.ours?'':'rival'}" style="width:${rate}%"></i></span><span class="v">${rate}%</span></div></td><td class="num">${avgPos(b.key)}</td><td class="num">${x?`${x.w} / ${x.l}`:'—'}</td></tr>`).join('')}</tbody></table>`
+      ${brandRows.map(({b,rate,x})=>`<tr class="${b.ours?'me':''}"><td><b>${esc(b.label)}</b>${b.ours?' <span class="av-tag you">You</span>':''}<span class="av-dom">${esc(b.key)}</span></td><td><div class="av-bar mini"><span class="track"><i class="${b.ours?'':'rival'}" style="width:${rate}%"></i></span><span class="v">${rate}%</span></div></td><td class="num">${avgPos(b.key)}</td><td class="num">${x?`${x.w} / ${x.l}`:'—'}</td></tr>`).join('')}</tbody></table>${unseen.length?`<p class="av-sub">Not named in any of these answers: ${esc(unseen.join(', '))}</p>`:''}`
       :`<div class="av-empty"><b>No competitors yet</b>Add the brands you lose deals to, and this compares you with them in every answer.</div>`}</section>`;
   const series=A.runs.slice(Math.max(0,A.runs.indexOf(run))).filter(r=>r.country===market).map(r=>{ const d=selectRows(r); return {run:r,rows:d.length,p:aivParams(d)}; }).filter(s=>s.rows).reverse();
-  return `${filters}${hero}${aivProgress(series)}<div class="av-grid">${nextCard}${heat}</div><div class="av-grid">${trendCard}${compCard}</div>${aivLog(series)}`;
+  return `${filters}${hero}${aivProgress(series)}<div class="av-grid">${nextCard}${heat}</div>${compCard}<div class="av-grid">${trendCard}${aivLog(series)}</div>`;
 }
 function aivSelectedRun(A){ return A.runs.find(r=>r.id===S.ui.aivOverviewRun)||A.runs[0]; }
 function aivSelectedRows(run){
@@ -6640,7 +6706,7 @@ function aivRescueCard(rows,tested){ const L=aivRescueList(), our=ourHost();
       <ul>${its.map(({p,f})=>`<li><div><span class="aq-q">${esc(p.q)}</span><small>${f.comps.length?`Named instead: <b>${esc(f.comps.slice(0,3).join(', '))}</b>`:'No brand named'}${f.sources.length?` · AI read: ${esc(f.sources.join(', '))}`:''}${k==='sharpen'&&p.page?` · Page: <a href="${esc(p.page)}" target="_blank" rel="noopener">${esc(p.page.replace(/^https?:\/\/[^/]+/,'')||'/')} ↗</a>`:''}</small></div>
         <div class="aq-act nw">${['publish','compare','sharpen'].includes(k)?(window.blogBtn?.(p.q,'AI rescue')||''):''}<button class="btn sm" data-a="aivRescue" data-x="${p.id}">Create task</button></div></li>`).join('')}</ul></article>`; }).join('');
   return `<section id="aq-s4" class="av-card aq-step aq-rescue${tested&&!L.length?' is-done':''}" data-n="4">${head}<div class="aq-lanes">${lanes}</div>
-    <div class="aq-levers"><b>Also lifts every question:</b> the same name, address and description everywhere (site, Google Business Profile, directories, LinkedIn), fresh reviews, original numbers AI can quote, and a site AI crawlers can read. <button class="av-link" data-a="aivTab" data-x="readiness">Check site readiness →</button></div></section>`; }
+    <div class="aq-levers"><b>Also lifts every question:</b> the same name, address and description everywhere (site, Google Business Profile, directories, LinkedIn), fresh reviews, original numbers AI can quote, and a site AI crawlers can read.</div></section>`; }
 // ---------- blog plan: tested questions, the ones AI names you on least first; each gets a blog title written from its result ----------
 const AIV_PRIO=['Hold','Priority 3','Priority 2','Priority 1']; // by standing: Owned · Mostly named · Rarely named · Not named
 function aivPlanRows(){ const our=ourHost(); return aiv().prompts.map(p=>{ const ev=aivEvidence(p), s=aivQScore(ev); if(!s.n) return null; const st=aivStand(s);
@@ -6772,6 +6838,37 @@ function aivPromptsTab(A){
   const panel={questions:(genOpen?gen:'')+grid,coverage:score,score:scoreCard,rescue:aivRescueCard(rows,tested.length),plan:aivPlanCard()}[sec];
   return rail+(needId?aivIdentityCard():'')+`<div class="aq-panel" role="tabpanel">${panel}</div>`;
 }
+// AI Visibility in the Overview's language: white 18px cards, plain sentence-case labels, one green for "you".
+const AIVX_CSS=`<style>
+html #view .aivw{--you:#2B8A5E;--rival:#CBD5E1;--g1:#145C3E;--g5:#EDF6F0;gap:24px}
+html #view .aivw .av-card{border-radius:18px;box-shadow:0 1px 2px rgba(16,24,40,.04)}html #view .aivw .av-card:not(.aq-step){padding:22px 24px}
+/* prompts: flat generator, visible pause boxes, quiet row actions, green results */
+html #view .aivw .p9-grp>.p9-b+.p9-b{border-left:1px solid var(--line)}html #view .aivw input[type=checkbox]{accent-color:var(--you)}
+html #view .aivw .aq-gen{background:var(--panel)}html #view .aivw .aq-step>header{background:var(--panel)}
+html #view .aivw .aq-t td:first-child{padding-left:16px;padding-right:0}html #view .aivw .aq-t td:first-child input{width:16px;height:16px;margin:0;accent-color:var(--you);cursor:pointer}
+html #view .aivw .aq-q{font-weight:500;color:var(--ink)}
+html #view .aivw .aq-c.yes,html #view .aivw .aq-pts.hi{background:var(--g5);color:var(--g1)}
+html #view .aivw .aq-pts{font:650 13px var(--f-body)}
+html #view .aivw .aq-act .btn{height:28px;padding:0 10px;border:1px solid var(--line);border-radius:8px;background:var(--panel);box-shadow:none;font:500 12.5px/1 var(--f-body);color:var(--ink)}html #view .aivw .aq-act .btn:hover{background:var(--soft)}
+html #view .aivw .aq-act .btn.ghost{border-color:transparent;color:var(--ink3)}
+html #view .aivw .av-card h2{font:600 16px/1.3 var(--f-display);letter-spacing:-.015em}
+html #view .aivw .av-eyebrow{font:500 12px/1.3 var(--f-body);letter-spacing:0;text-transform:none;color:var(--ink3)}
+html #view .aivw .av-filters label{font:500 12.5px/1 var(--f-body);letter-spacing:0;text-transform:none;color:var(--ink3)}
+html #view .aivw .av-filters select{height:32px;padding:0 10px;border:1px solid var(--line);border-radius:8px;background:var(--panel)}
+html #view .aivw .av-nav{gap:2px;margin-top:-6px}html #view .aivw .av-nav button{font:500 13.5px/1 var(--f-body);padding:12px 14px}
+html #view .aivw .av-nav button.on{font-weight:600;border-bottom-color:var(--you)}
+html #view .aivw em{font:600 11px/1 var(--f-body)}
+html #view .aivw .av-tag.you{background:var(--g5);color:var(--g1)}
+html #view .aivw .av-table tr.me td{background:color-mix(in srgb,var(--you) 5%,transparent)}
+html #view .aivw .av-heat .c,html #view .aivw .av-heat .c.hi{height:36px;border-radius:8px;font:600 12px var(--f-body);background:color-mix(in srgb,var(--you) calc(var(--p) * .45%),var(--soft));color:var(--g1)}
+html #view .aivw .av-param{background:var(--panel);border-radius:14px}
+html #view .aivw .av-chip{border-radius:999px}
+/* overview hero */
+html #view .aivw .avx-score{gap:18px}
+html #view .aivw .avx-say .av-thesis{font:600 22px/1.3 var(--f-display);letter-spacing:-.02em;max-width:30ch}html #view .aivw .avx-say .av-thesis b{color:var(--you);font-weight:650}
+html #view .aivw .avx-score .av-ribbon{height:10px;margin-top:4px}
+html #view .avx-d{display:inline-block;margin-top:6px;padding:0;background:none!important;font:600 12px var(--f-body)!important}html #view .avx-d.up{color:var(--you)!important}html #view .avx-d.down{color:var(--bad)!important}
+</style>`;
 const AIV_POLISH=`<style>
 .aivw{--you:#3b6ef5;--rival:#c3c8d6;--mono:Geist,Inter,system-ui,sans-serif}
 .aivw strong,.aivw td.num,.aivw .v,.aivw em{font-variant-numeric:tabular-nums}
@@ -6814,11 +6911,12 @@ const AIV_POLISH=`<style>
 @media(max-width:1300px){.aivw .av-params{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:640px){.aivw .av-params{grid-template-columns:1fr}.aivw .av-param.is-score{grid-column:auto}}
 </style>`;
 function vAiVis(){ aivEnsureScored(); const A=aiv();const run=aivSelectedRun(A); const r=AIV_RUN;
-  const legacy={results:'answers',gaps:'sources',reports:'history',blogs:'overview'}; if(S.ui.aivTab==='gaps') S.ui.aivSrc='gaps'; if(legacy[S.ui.aivTab]) S.ui.aivTab=legacy[S.ui.aivTab];
+  const legacy={results:'answers',gaps:'answers',sources:'answers',reports:'history',blogs:'overview'}; /* Sources lives on the Answers & citations tab */ if(S.ui.aivTab==='gaps') S.ui.aivSrc='gaps'; if(legacy[S.ui.aivTab]) S.ui.aivTab=legacy[S.ui.aivTab];
   const tab=S.ui.aivTab||'overview', our=ourHost();
   const ready=A.prompts.some(p=>p.active)&&A.settings.providers.some(p=>p!=='claudeweb');
-  const runBar=`<button class="btn pri" data-a="aivRun" ${r||!ready?'disabled':''} ${!ready&&!r?'title="Add prompts and choose an engine first"':''}>${r?`Running ${r.done} of ${r.total}…`:'Run tracking'}</button>`;
-  const tabs=[['overview','Overview'],['prompts','Prompts',A.prompts.length],['answers','Answers',run?.results.length],['sources','Sources'],['strategy','Strategy'],['readiness','Site readiness',0,'Checks that decide whether AI engines can read, trust and cite the site. Evidence to review, not a promise of citations.'],['history','History',A.runs.length]];
+  const runBar=`<button class="p9-b pri" data-a="aivRun" ${r||!ready?'disabled':''} ${!ready&&!r?'title="Add prompts and choose an engine first"':''}>${r?`Running ${r.done} of ${r.total}…`:'Run tracking'}</button>`;
+  // Overview opens from the sidebar (AI Visibility); Site readiness only from old links (aeotools)
+  const tabs=[['prompts','Prompts',A.prompts.length],['answers','Answers & citations',run?.results.length],['strategy','Strategy'],['history','History',A.runs.length]];
   let body='';
   if(tab==='overview') body=aivOverview(A,run);
   else if(tab==='strategy') body=aivStrategy(A);
@@ -6832,18 +6930,18 @@ function vAiVis(){ aivEnsureScored(); const A=aiv();const run=aivSelectedRun(A);
        <div class="av-seg" role="group" aria-label="Engine">${['all',...run.providers].map(p=>`<button class="${pf===p?'on':''}" data-a="ui" data-k="aivProv" data-x="${p}">${p==='all'?'All engines':esc(aivModelName(p))}</button>`).join('')}</div>
        <div class="av-seg" role="group" aria-label="Outcome">${[['all','All'],['named','Names you'],['lost','Competitor only'],['open','No brand']].map(([k,l])=>`<button class="${of===k?'on':''}" data-a="ui" data-k="aivOut" data-x="${k}">${l} <em>${base.filter(byOut[k]).length}</em></button>`).join('')}</div></div>
      ${rows.length?`<table class="av-table av-answers-t"><colgroup><col><col style="width:13%"><col style="width:13%"><col style="width:22%"><col style="width:8%"></colgroup><thead><tr><th>Prompt</th><th>Engine</th><th>You</th><th>Competitors named</th><th class="num">Sources</th></tr></thead><tbody>${rows.map((x,i)=>{ const o=String(S.ui.aivOpen)===String(i);
-       return `<tr><td>${esc(x.q)}<br><button class="av-link" data-a="ui" data-k="aivOpen" data-x="${o?'':i}" aria-expanded="${o}">${o?'Hide answer':'Read answer'}</button></td><td>${esc(aivModelName(x.prov))}</td><td>${x.rank[our]?`<span class="av-tag you">#${x.rank[our]}</span>`:'<span class="av-tag miss">Not named</span>'}${x.citedBrands.includes(our)?' <span class="av-tag ok">Cited</span>':''}</td><td class="av-dim">${esc(x.mentioned.filter(k=>k!==our).map(k=>`${k} #${x.rank[k]}`).join(', ')||'—')}</td><td class="num">${x.citations.length}</td></tr>${o?`<tr class="av-open"><td colspan="5"><div class="av-quote">${esc(x.snippet)}</div>${x.citations.length?`<div class="av-tags">${x.citations.slice(0,12).map(u=>`<a class="av-tag" href="${esc(u)}" target="_blank" rel="noopener">${esc(hostOf(u))} ↗</a>`).join('')}</div>`:''}</td></tr>`:''}`; }).join('')}</tbody></table>`:'<div class="av-empty"><b>Nothing here</b>No answers match this filter.</div>'}
+       return `<tr><td>${esc(x.q)}<br><button class="av-link" data-a="ui" data-k="aivOpen" data-x="${o?'':i}" aria-expanded="${o}">${o?'Hide answer':'Read answer'}</button></td><td>${esc(aivModelName(x.prov))}</td><td>${x.rank[our]?`<span class="av-tag you">#${x.rank[our]}</span>`:'<span class="av-tag miss">Not named</span>'}${x.citedBrands.includes(our)?' <span class="av-tag ok">Cited</span>':''}</td><td class="av-dim">${esc(x.mentioned.filter(k=>k!==our).map(k=>`${aivLabel(k)} #${x.rank[k]}`).join(', ')||'—')}</td><td class="num">${x.citations.length}</td></tr>${o?`<tr class="av-open"><td colspan="5"><div class="av-quote">${esc(x.snippet)}</div>${x.citations.length?`<div class="av-tags">${x.citations.slice(0,12).map(u=>`<a class="av-tag" href="${esc(u)}" target="_blank" rel="noopener">${esc(hostOf(u))} ↗</a>`).join('')}</div>`:''}</td></tr>`:''}`; }).join('')}</tbody></table>`:'<div class="av-empty"><b>Nothing here</b>No answers match this filter.</div>'}
      ${run.errors.length?`<p class="av-warn">${run.errors.length} request${run.errors.length===1?'':'s'} failed: ${esc([...new Set(run.errors)].slice(0,3).join(' · '))}</p>`:''}</section>`; } }
-  else if(tab==='sources'){ const rows=aivSelectedRows(run), mode=S.ui.aivSrc==='gaps'?'gaps':'all', all=aivSources(rows), g=aivGaps({results:rows});
-    body=`<section class="av-card"><header><div><h2 title="${mode==='gaps'?'Sites cited in answers that do not name you. Being listed there is how you get into those answers. A gap shows what was cited, not that the site will cite you.':'Every site the engines linked to in this run, most cited first.'}">${mode==='gaps'?'Where you’re missing':'Cited sources'}</h2></div>
+  if(tab==='answers'&&run){ const rows=aivSelectedRows(run), mode=S.ui.aivSrc==='gaps'?'gaps':'all', all=aivSources(rows), g=aivGaps({results:rows}); // cited sources, below the answers
+    body+=`<section class="av-card"><header><div><h2 title="${mode==='gaps'?'Sites cited in answers that do not name you. Being listed there is how you get into those answers. A gap shows what was cited, not that the site will cite you.':'Every site the engines linked to in this run, most cited first.'}">${mode==='gaps'?'Where you’re missing':'Cited sources'}</h2></div>
       <div class="av-seg" role="group" aria-label="Sources view"><button class="${mode==='all'?'on':''}" data-a="ui" data-k="aivSrc" data-x="all">All sources <em>${all.length}</em></button><button class="${mode==='gaps'?'on':''}" data-a="ui" data-k="aivSrc" data-x="gaps">Where you’re missing <em>${g.length}</em></button></div></header>
-     ${!run?'<div class="av-empty"><b>No run yet</b>Sources appear after the first tracking run.</div>':mode==='all'?aivSourceTable(all):!g.length?aivSourceTable([]):`<table class="av-table"><colgroup><col style="width:24%"><col style="width:9%"><col style="width:12%"><col style="width:20%"><col><col style="width:150px"></colgroup><thead><tr><th>Source</th><th class="num">Cited</th><th>Type</th><th>Competitors there</th><th>Prompts</th><th></th></tr></thead><tbody>${g.slice(0,60).map(x=>`<tr><td><b>${esc(x.domain)}</b></td><td class="num">${x.count}</td><td><span class="av-tag">${x.isComp?'Competitor':aivSourceType(x.domain)}</span></td><td class="av-dim">${esc(x.comps.join(', ')||'—')}</td><td class="av-dim">${esc(x.prompts.slice(0,2).join(' · '))}${x.prompts.length>2?' …':''}</td><td><button class="btn sm" data-a="aivGapTask" data-x="${esc(x.domain)}|${x.isComp?'content':'outreach'}">${x.isComp?'Write counter page':'Get listed'}</button></td></tr>`).join('')}</tbody></table><div class="av-foot"><button class="btn" data-a="aivGapAll">Create tasks for the top 10</button></div>`}</section>`; }
+     ${!run?'<div class="av-empty"><b>No run yet</b>Sources appear after the first tracking run.</div>':mode==='all'?aivSourceTable(all):!g.length?aivSourceTable([]):`<table class="av-table"><colgroup><col style="width:24%"><col style="width:9%"><col style="width:12%"><col style="width:20%"><col><col style="width:150px"></colgroup><thead><tr><th>Source</th><th class="num">Cited</th><th>Type</th><th>Competitors there</th><th>Prompts</th><th></th></tr></thead><tbody>${g.slice(0,60).map(x=>`<tr><td><b>${esc(x.domain)}</b></td><td class="num">${x.count}</td><td><span class="av-tag">${x.isComp?'Competitor':aivSourceType(x.domain)}</span></td><td class="av-dim">${esc(x.comps.map(aivLabel).join(', ')||'—')}</td><td class="av-dim">${esc(x.prompts.slice(0,2).join(' · '))}${x.prompts.length>2?' …':''}</td><td><button class="btn sm" data-a="aivGapTask" data-x="${esc(x.domain)}|${x.isComp?'content':'outreach'}">${x.isComp?'Write counter page':'Get listed'}</button></td></tr>`).join('')}</tbody></table><div class="av-foot"><button class="btn" data-a="aivGapAll">Create tasks for the top 10</button></div>`}</section>`; }
   else if(tab==='history'){ const ag=curAgency();
     body=`<section class="av-card"><header><div><h2>Client report</h2><p>${run?`Run of ${esc(fmtT(run.at))} · ${run.stats.answers} answers · branded as <b>${esc(ag.brand?.name||ag.name)}</b> (change in Agency admin)`:'Available after the first run.'}</p></div>
       <div class="av-inline"><button class="btn pri" data-a="aivRep" data-x="html" ${run?'':'disabled'}>Download report</button><button class="btn" data-a="aivRep" data-x="docx" ${run?'':'disabled'}>Word</button><button class="btn" data-a="aivRep" data-x="csv" ${run?'':'disabled'}>CSV of answers</button></div></header></section>
      <section class="av-card"><header><div><h2 title="The last 60 runs are kept for this project">Runs</h2></div></header>
      ${A.runs.length?`<table class="av-table"><colgroup><col style="width:17%"><col style="width:17%"><col style="width:17%"><col style="width:9%"><col><col style="width:10%"><col style="width:8%"><col style="width:8%"></colgroup><thead><tr><th>Date</th><th>Trigger</th><th>Engines</th><th class="num">Answers</th><th>Mention rate</th><th class="num">Share of voice</th><th class="num">Cited</th><th class="num">Gaps</th></tr></thead><tbody>${A.runs.map(x=>`<tr><td>${esc(fmtT(x.at))}</td><td class="av-dim">${esc(x.why)}</td><td class="av-dim">${esc(x.providers.map(aivModelName).join(', '))}</td><td class="num">${x.stats.answers}</td><td><div class="av-bar mini"><span class="track"><i style="width:${x.stats.visibility}%"></i></span><span class="v">${x.stats.visibility}%</span></div></td><td class="num">${x.stats.sov}%</td><td class="num">${x.stats.cited}</td><td class="num">${x.stats.gaps}</td></tr>`).join('')}</tbody></table>`:'<div class="av-empty"><b>No runs yet</b>Each run is listed here with its numbers.</div>'}</section>`; }
-  else { const st=A.settings; const comps=(S.competitors||[]).map(c=>hostOf(c.domain)).filter(Boolean); const seen=Object.fromEntries(aivDiscover().map(x=>[x.domain,x.n])), news=aivDiscover().filter(x=>!x.known&&x.n>=2).length;
+  else if(tab==='settings'){ const st=A.settings; const comps=(S.competitors||[]).map(c=>hostOf(c.domain)).filter(Boolean); const seen=Object.fromEntries(aivDiscover().map(x=>[x.domain,x.n])), news=aivDiscover().filter(x=>!x.known&&x.n>=2).length;
     body=`<div class="av-grid"><div class="av-stack">
      <section class="av-card"><header><div><h2>Market and schedule</h2></div></header>
       <div class="fields"><label class="f">Country<select data-ch="aivSet" data-k="country">${AIV_COUNTRIES.map(c=>opt(c,c,st.country)).join('')}</select></label><label class="f">Language<input type="text" data-ch="aivSet" data-k="lang" value="${esc(st.lang)}"></label></div>
@@ -6861,9 +6959,9 @@ function vAiVis(){ aivEnsureScored(); const A=aiv();const run=aivSelectedRun(A);
      <section class="av-card"><header><div><h2>Answer-engine benchmarks</h2><p title="Also imports research from the Claude skills and answers you captured by hand.">Official-API tracking, including Grok, Google AI Overviews and AI Mode</p></div><button class="btn" data-a="ui" data-k="aivBench" data-x="${S.ui.aivBench?'':'1'}" aria-expanded="${!!S.ui.aivBench}">${S.ui.aivBench?'Hide':'Open benchmarks'}</button></header>
       ${S.ui.aivBench&&VIEWS.gqvis?`<div class="av-embed">${VIEWS.gqvis()}</div>`:''}</section>`; }
   const sc0=run?aivScore(run.results)?.score:null, b0=sc0==null?null:aivBand(sc0);
-  return `<div class="aivw">${AIV_POLISH}
-   <header class="av-head"><div><div class="av-tt"><h1>AI visibility</h1>${b0?`<span class="av-st ${b0[3]}" title="${esc(b0[2])}">${sc0}/100 · ${b0[1]} · last run ${esc(fmtT(run.at))}</span>`:'<span class="av-st">Not tracked yet</span>'}</div><div class="av-meta"><span>${esc(our)}</span><span>${esc(A.settings.country)}</span><span>${A.prompts.filter(p=>p.active).length} prompts</span><span>${esc(A.settings.providers.map(aivModelName).join(', ')||'No engines')}</span><span>${esc(A.settings.freq)}</span></div></div>
-     <div class="av-actions">${isDemo()?'':'<button class="btn ghost" data-a="aivWorkflow">Work queue</button>'}<button class="btn ${tab==='settings'?'on':''}" data-a="aivTab" data-x="settings" aria-pressed="${tab==='settings'}">Settings</button>${runBar}</div></header>
+  return `<div class="aivw">${AIV_POLISH}${AP_HEAD_CSS}${P9_CSS}${AIVX_CSS}
+   <header class="hd ap-hd p9-hd"><div class="p9-ttl"><h1>AI Visibility</h1><p class="p9-sub"><span class="p9-state ${!b0?'idle':b0[3]==='hi'?'':b0[3]==='mid'?'warn':'bad'}" title="${b0?esc(b0[2]):'No tracking run yet'}">${b0?`${sc0}/100 · ${b0[1]}`:'Not tracked yet'}</span><span>${esc(our)} · ${esc(A.settings.country)} · ${A.prompts.filter(p=>p.active).length} prompts · ${esc(A.settings.providers.map(aivModelName).join(', ')||'No engines')} · ${esc(A.settings.freq)}</span></p></div>
+     <div class="p9-act"><div class="p9-grp">${isDemo()?'':`<button class="p9-b" data-a="aivWorkflow">${ovIcon('task')}Work queue</button>`}<button class="p9-b${tab==='settings'?' on':''}" data-a="aivTab" data-x="settings" aria-pressed="${tab==='settings'}">${ovIcon('sliders')}Settings</button></div>${runBar}</div></header>
    <nav class="av-nav" aria-label="AI visibility sections">${tabs.map(([k,l,c,t])=>`<button class="${tab===k?'on':''}" data-a="aivTab" data-x="${k}" ${tab===k?'aria-current="page"':''}${t?` title="${t}"`:''}>${l}${c?` <em>${c}</em>`:''}</button>`).join('')}</nav>
    ${body}</div>`; }
 // AI visibility page styles. Built on the app's cobalt tokens; one signature: the answer ribbon on Overview.
@@ -6928,6 +7026,9 @@ function vAiVis(){ aivEnsureScored(); const A=aiv();const run=aivSelectedRun(A);
 .av-legend span{display:inline-flex;align-items:center;gap:7px}
 .av-legend i{width:10px;height:10px;border-radius:2px;display:inline-block}
 .av-legend b{color:var(--ink);font:600 12.5px var(--mono)}
+.av-srcmix{display:grid;gap:10px;margin:0 0 18px}
+.av-trendlg{margin:-4px 0 10px}
+.av-dom{display:block;font:500 11.5px/1.3 var(--mono);color:var(--ink3);margin-top:2px}
 .av-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-top:1px solid var(--line);margin:8px -24px 0}
 .av-kpis>div{padding:16px 24px 18px;border-left:1px solid var(--line);min-width:0}
 .av-kpis>div:first-child{border-left:0}
@@ -7566,7 +7667,7 @@ function csImgForm(m){ const f=csF(m); const w=CSM.busy.write===m; const W=`<but
   if(m==='web') return `${csPhoto(m)}${csSel(m,'wtype','Image for',Object.keys(CS_WEB),'Hero banner (16:9)')}${csIn(m,'topic','Page or topic','e.g. Porcelain slab tiles page')}${common}${csQual(m)}<div class="row" style="justify-content:space-between;align-items:center"><b style="font-size:12.5px">Text</b>${W}</div>${csIn(m,'headline','Headline')}${csIn(m,'sub','Subtext (optional)')}${csIn(m,'cta','Button (optional)','Explore range')}`;
   if(m==='social'){ const cal=(S.calendar?.entries||[]).filter(e=>!/Blog/.test(e.platform)).slice(0,60); return `${cal.length?`<label class="col" style="gap:4px;font-size:12.5px"><b>Start from your 30-day plan (optional)</b><select data-csin="social" data-k="fromCal"><option value="">— pick a planned post —</option>${cal.map(e=>opt(e.id,`${e.date} · ${e.platform} · ${e.topic}`.slice(0,90),f.fromCal)).join('')}</select></label>`:''}${csPhoto(m)}${csSel(m,'plat','Platform & size',Object.keys(CS_SOC),'Instagram post (1:1)')}${csIn(m,'topic','Topic')}${common}${csQual(m)}<div class="row" style="justify-content:space-between;align-items:center"><b style="font-size:12.5px">Text</b>${W}</div>${csIn(m,'headline','Headline')}${csIn(m,'sub','Subtext (optional)')}${csIn(m,'cta','Call to action (optional)','DM us')}`; }
   if(m==='cover') return `${csPhoto(m,'Background photo (optional)')}${csSel(m,'ctype','Cover type',Object.keys(CS_COV),'eBook / lead magnet (2:3)')}${csIn(m,'headline','Title','The Complete Tile Buying Guide')}${csIn(m,'sub','Subtitle (optional)')}${csIn(m,'author','Author / brand',csBrandName())}${csIn(m,'genre','Mood (optional)','premium, calm, modern')}${common}${csQual(m)}<div class="row">${W}</div>`;
-  if(m==='avatar') return `${csPhoto(m,'Your photo')}${csIn(m,'name','Name','Ronak Shah')}${csIn(m,'role','Role / tagline','Founder · SEO & Growth')}<span class="faint" style="font-size:11.5px">Makes 4 profile pictures with a brand ring — for LinkedIn, Google Business, WhatsApp and team pages. For a LinkedIn banner use Social post → LinkedIn banner (4:1).</span>`;
+  if(m==='avatar') return `${csPhoto(m,'Your photo')}${csIn(m,'name','Name','Priya Nair')}${csIn(m,'role','Role / tagline','Founder · SEO & Growth')}<span class="faint" style="font-size:11.5px">Makes 4 profile pictures with a brand ring — for LinkedIn, Google Business, WhatsApp and team pages. For a LinkedIn banner use Social post → LinkedIn banner (4:1).</span>`;
   return ''; }
 function csImgTab(){ const c=cs(); const m=c.imgMode; const res=CSM.res[m]||[]; const busy=CSM.busy.img===m;
   return `<div class="row" style="gap:6px;flex-wrap:wrap">${CS_IMG_MODES.map(([k,l])=>csChip(m===k,'csTab',`data-k="imgMode" data-x="${k}"`,l)).join('')}</div>
@@ -7952,7 +8053,7 @@ KS_ACT.aiBarHide=()=>{ S.ui.aiBarHide=true; };
 const MF_MODS=[
   ['content','Blogs & Content','pen','Blogs, pages and articles written, approved and published',st=>mfItems(st,'content').length,'pieces'],
   ['onpage','On-Page SEO','page','Titles, metas, headings, schema and copy fixes per page',st=>mfItems(st,'onpage').length,'fixes'],
-  ['technical','Technical SEO','tool','Speed, indexing, errors, redirects and site health',st=>mfItems(st,'technical').length,'fixes'],
+  ['technical','Site Audit','tool','Speed, indexing, errors, redirects and site health',st=>mfItems(st,'technical').length,'fixes'],
   ['keywords','Keywords & Ranks','key','Keyword map, rank tracking and gaps',st=>(st.keywords||[]).length,'keywords'],
   ['backlinks','Backlinks','link','Outreach, lost links, toxic links and new links',st=>mfItems(st,'backlinks').length,'links'],
   ['social','Social Media','social','30-day plans, posts, creatives and publishing',st=>(st.calendar?.entries||[]).length,'posts'],
@@ -7982,7 +8083,7 @@ const mfOverdue=i=>i.flowState!=='done'&&i.due&&i.due<new Date().toISOString().s
 const mfDoneAt=i=>i.flowState==='done'?((i.hist||[]).slice(-1)[0]?.at||i.created):null;
 function mfStatus(st,mod){ const its=mfItems(st,mod); const open=its.filter(i=>i.flowState!=='done'); if(st.autopilot===false) return ['Paused','']; if(open.some(i=>i.busy||mfKind(i)==='ai')) return ['Running','run']; if(open.length) return ['Active','ok']; if(MF_BY[mod][4](st)) return ['Up to date','ok']; return ['Not started','']; }
 const mfPill=([t,c])=>`<span class="pill ${c==='ok'?'ok':''}" style="font-size:11px;${c==='run'?'background:#e0e7ff;color:#3730a3':''}">${c==='ok'?'● ':c==='run'?'◌ ':''}${t}</span>`;
-function mfKpi(label,val,icon,sub=''){ return `<div class="card col" style="gap:6px;min-width:0"><div class="row" style="justify-content:space-between;align-items:center"><span class="faint" style="font-size:12.5px">${label}</span><span style="width:30px;height:30px;border-radius:50%;background:var(--accentSoft,#eef);display:flex;align-items:center;justify-content:center">${ico(icon)}</span></div><b style="font-size:26px;line-height:1">${val}</b>${sub?`<span class="faint" style="font-size:11.5px">${sub}</span>`:''}</div>`; }
+function mfKpi(label,val,icon,sub=''){ return `<div class="card col" style="gap:6px;min-width:0"><div class="row" style="justify-content:space-between;align-items:center;flex-wrap:nowrap;gap:8px"><span class="faint" style="font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${label}</span><span class="mf-kic">${ico(icon)}</span></div><b style="font-size:26px;line-height:1">${val}</b>${sub?`<span class="faint" style="font-size:11.5px">${sub}</span>`:''}</div>`; }
 const mfKpis=a=>`<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px">${a.join('')}</div>`;
 function mfProjects(){ const ag=curAgency(); return ag.projects.map(p=>({p,st:p.id===ROOT.cur.p?S:(p.state||{})})); }
 // ---------- 1) Dashboard: every project, every module ----------
@@ -8016,25 +8117,131 @@ function mfNext(mod){ const {c,done}=mfStepCounts(mod); const ready=!!S.profile?
 // One header + one navigation for every module page. Merged tool pages (merge.js) reuse it, so the header never jumps.
 // Primary: Workflow · Review · [Keywords] · Tools · AI setup. Tools has a second row of chips for the module's tool pages.
 const MF_NO_KW=new Set(['technical']); // keyword research lives in Keywords & Rankings
-const MF_TONE={setup:'#64748B',detect:'#0284C7',ai:'#7C3AED',work:'#2563EB',approve:'#D97706',deploy:'#059669',verify:'#0D9488'};
+const MF_TONE={setup:'#64748B',detect:'#2B8A5E',ai:'#2B8A5E',work:'#2B8A5E',approve:'#B7791F',deploy:'#2B8A5E',verify:'#145C3E'};
 const MF_TOOL_IC={gqaudit:'graph',baudit:'clock',checklist:'list',images:'page',vcwv:'chart',rkindex:'check',pages:'page',schema:'tool',vschema:'spark'};
-function mfHead(mod,act,tool){ const [id,name,ic,desc]=MF_BY[mod]; const tools=(typeof gqMergeTabs==='function'?gqMergeTabs(mod):null)||[[mod,'All tools']];
-  const P=[['work','Workflow','flow','#4F46E5'],['review','Review','chart','#0D9488'],...(MF_NO_KW.has(mod)?[]:[['keywords','Keywords','key','#D97706']]),['tools','Tools','tool','#2563EB',tools.length],['prompt','AI setup','spark','#7C3AED']];
-  const cur=tool||(act==='tools'?mod:null);
-  return `<div class="mf-top"><header class="mf-hd2"><div class="mf-hd-l"><span class="mf-ic2">${ico(ic)}</span><div class="mf-hd-t"><nav class="mf-crumb" aria-label="Breadcrumb"><button data-a="go" data-x="overview">${ico('home')} Dashboard</button><span aria-hidden="true">/</span><b>${esc(S.project?.name||'')}</b></nav><h1>${esc(name)}</h1><p>${esc(act==='review'?'Results, quality and visibility after the changes':desc)}</p></div></div><div class="mf-hd-r">${mfPill(mfStatus(S,mod))}${S.project?.domain?`<span class="mf-chip">${ico('link')}${esc(S.project.domain)}</span>`:''}</div></header>
-   <nav class="mf-nav" aria-label="${esc(name)} sections"><div class="mf-nav-p" role="tablist">${P.map(([k,l,i,t,n])=>`<button role="tab" aria-selected="${act===k}" class="${act===k?'on':''}" style="--tone:${t}" data-a="mfNav" data-x="${k}">${l}${n>1?`<em>${n}</em>`:''}</button>`).join('')}</div>
+function mfHead(mod,act,tool){ mfHead.last=mod; const [id,name,ic,desc]=MF_BY[mod]; const tools=(typeof gqMergeTabs==='function'?gqMergeTabs(mod):null)||[[mod,'All tools']];
+  const P=[...(MF_OV[mod]?[['audit','Overview']]:[]),['work','Workflow'],['review','Review'],...(MF_NO_KW.has(mod)?[]:[['keywords','Keywords']]),['tools','Tools',tools.length],['prompt','AI setup']];
+  const cur=tool||(act==='tools'?mod:null), st=mfStatus(S,mod);
+  return `${AP_HEAD_CSS}${P9_CSS}<div class="mf-top"><header class="hd ap-hd p9-hd"><div class="p9-ttl"><h1>${esc(name)}</h1><p class="p9-sub"><span class="p9-state ${st[1]?'':'idle'}">${esc(st[0])}</span><span>${S.project?.domain?esc(S.project.domain)+' · ':''}${esc(act==='review'?'Results, quality and visibility after the changes':desc)}</span></p></div></header>
+   <nav class="mf-nav" aria-label="${esc(name)} sections"><div class="mf-nav-p" role="tablist">${P.map(([k,l,n])=>`<button role="tab" aria-selected="${act===k}" class="${act===k?'on':''}" data-a="mfNav" data-x="${k}">${l}${n>1?`<em>${n}</em>`:''}</button>`).join('')}</div>
    ${act==='tools'&&tools.length>1?`<div class="mf-nav-s" role="tablist" aria-label="Tools">${tools.map(([tid,l])=>`<button role="tab" aria-selected="${cur===tid}" class="${cur===tid?'on':''}" ${tid===mod?`data-a="mfNav" data-x="tools"`:`data-a="mergeTab" data-x="${mod}" data-id="${tid}"`}>${ico(tid===mod?'tool':MF_TOOL_IC[tid]||'page')}${esc(l)}</button>`).join('')}</div>`:''}</nav></div>`; }
 // Stats + 7-step pipeline + next step, in one card. "Completed" lives in the Total tile; "Awaiting approval" replaces it.
 function mfFlow(mod){ const [id,name,ic,desc,fn,unit]=MF_BY[mod]; const {c,done}=mfStepCounts(mod); const nx=mfNext(mod); const sel=(S.ui.mfstep||{})[mod]; const I=mfItems(S,mod); const open=I.length-done; const od=I.filter(mfOverdue).length; const pct=I.length?Math.round(done/I.length*100):0;
   const stat=(l,v,i,t,sub,bar)=>`<div class="mf-stat" style="--tone:${t}"><div class="mf-stat-h"><span>${l}</span><i>${ico(i)}</i></div><b>${v}</b><small>${sub}</small>${bar!=null?`<div class="mf-bar"><i style="width:${bar}%"></i></div>`:''}</div>`;
-  return `<div class="mf-stats">${stat('Total '+unit,fn(S),ic,'#4F46E5',`${done} completed · ${pct}%`,pct)}${stat('Open',open,'task','#2563EB',open?'not finished yet':'nothing open')}${stat('Awaiting approval',c.approve||0,'check','#D97706',c.approve?'needs your review':'nothing to review')}${stat('Overdue',od,'clock',od?'#E11D48':'#059669',od?'past the due date':'all on schedule')}</div>
+  return `<div class="mf-stats">${stat('Total '+unit,fn(S),ic,'#145C3E',`${done} completed · ${pct}%`,pct)}${stat('Open',open,'task','#2B8A5E',open?'not finished yet':'nothing open')}${stat('Awaiting approval',c.approve||0,'check','#B7791F',c.approve?'needs your review':'nothing to review')}${stat('Overdue',od,'clock',od?'#C2410C':'#2B8A5E',od?'past the due date':'all on schedule')}</div>
   <section class="card mf-flow"><div class="mf-flow-h"><div><h3>Workflow</h3><p>All ${esc(unit)} move through these seven steps. Select a step to see what is in it.</p></div></div>
    <ol class="mf-steps">${MF_STEPS.map(([k,l,e],i)=>{ const n=k==='setup'?(S.profile?.done?'Ready':'To do'):k==='verify'?(c.verify+done):(c[k]||0); const st=nx.step===k?'cur':(k==='setup'?(S.profile?.done?'has':'cur'):n?'has':''); return `<li class="${st} ${sel===k?'sel':''}" style="--tone:${MF_TONE[k]}"><button data-a="mfStepGo" data-x="${k}" aria-pressed="${sel===k}"><span class="mf-dot">${k==='setup'&&S.profile?.done?'✓':i+1}</span><span class="mf-sl">${e} ${l}</span><span class="mf-n">${n}</span></button></li>`; }).join('')}</ol>
-   <div class="mf-next" style="--tone:${MF_TONE[nx.step]||'#4F46E5'}"><span class="mf-next-ic">${ico('spark')}</span><div><span class="mf-eye">Next step</span><b>${esc(nx.t)}</b><p>${esc(nx.d)}</p></div><button class="btn pri" data-a="${nx.btn[1]}" data-x="${nx.btn[2]}">${esc(nx.btn[0])} →</button></div>
+   <div class="mf-next" style="--tone:${MF_TONE[nx.step]||'#2B8A5E'}"><span class="mf-next-ic">${ico('spark')}</span><div><span class="mf-eye">Next step</span><b>${esc(nx.t)}</b><p>${esc(nx.d)}</p></div><button class="btn pri" data-a="${nx.btn[1]}" data-x="${nx.btn[2]}">${esc(nx.btn[0])} →</button></div>
    ${sel?mfStepList(mod,sel):''}</section>`; }
-function mfShell(mod,inner){ let tab=(S.ui.mftab||{})[mod]||'manage'; S.ui.mfm=S.ui.mfm||{}; if(tab==='prompt'){ tab='manage'; S.ui.mfm[mod]='prompt'; S.ui.mftab[mod]='manage'; } let sub=S.ui.mfm[mod]||'work'; if(sub==='skills') sub='prompt'; if(sub==='keywords'&&MF_NO_KW.has(mod)) sub='work';
+// Site Audit overview: how healthy the site is by the page checklist (runChecks), what fails most, and which pages need work.
+const SA_CSS=`<style>
+html #view .sa{display:grid;gap:20px}
+html #view .sa .card{border-radius:18px;box-shadow:0 1px 2px rgba(16,24,40,.04)}
+html #view .sa-c{display:flex;flex-direction:column;gap:16px;padding:22px 24px}
+html #view .sa-c>header{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+html #view .sa-c h2{margin:0;font:600 16px/1.3 var(--f-display);letter-spacing:-.015em;color:var(--ink)}html #view .sa-c>header p{margin:3px 0 0;font-size:12.5px;color:var(--ink3)}
+html #view .sa-say p{margin:0}html #view .sa-say .big{font:600 22px/1.3 var(--f-display);letter-spacing:-.02em;color:var(--ink);max-width:30ch}html #view .sa-say .big b{color:#2B8A5E;font-weight:650}html #view .sa-say .sub{margin-top:8px;font-size:12.5px;color:var(--ink3)}
+html #view .sa-stack{display:flex;gap:2px;height:10px;border-radius:6px;overflow:hidden;background:var(--soft)}
+html #view .sa-lg{display:flex;flex-wrap:wrap;gap:6px 18px;margin:0;padding:0;list-style:none;font-size:12.5px;color:var(--ink2)}html #view .sa-lg li{display:flex;align-items:center;gap:7px}html #view .sa-lg i{width:9px;height:9px;border-radius:2px}html #view .sa-lg b{color:var(--ink);font-weight:600}
+html #view .sa-grid{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:20px;align-items:stretch}
+html #view .sa-bars{display:flex;flex-direction:column;gap:12px;margin:0;padding:0;list-style:none}
+html #view .sa-bar{display:grid;grid-template-columns:minmax(0,38%) minmax(0,1fr) 64px;align-items:center;gap:14px;font-size:13px}
+html #view .sa-bar .l{display:flex;flex-direction:column;min-width:0}html #view .sa-bar .l b{font-weight:500;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}html #view .sa-bar .l small{font-size:11.5px;color:var(--ink3)}
+html #view .sa-bar .t{height:8px;border-radius:5px;background:var(--soft);overflow:hidden}html #view .sa-bar .t i{display:block;height:100%;border-radius:inherit}
+html #view .sa-bar .v{text-align:right;font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums}html #view .sa-bar .v small{font-weight:400;color:var(--ink3)}
+html #view .sa-link{align-self:flex-start;padding:0;border:0;background:none;font:500 13px var(--f-body);color:var(--ink);cursor:pointer}html #view .sa-link:hover{text-decoration:underline}
+html #view .sa-t{width:100%;border-collapse:collapse;font-size:13px}html #view .sa-t th{padding:0 12px 10px 0;text-align:left;font-size:12px;font-weight:500;color:var(--ink3);border-bottom:1px solid var(--line)}
+html #view .sa-t td{padding:12px 12px 12px 0;border-bottom:1px solid var(--line);vertical-align:middle}html #view .sa-t tr:last-child td{border-bottom:0}
+html #view .sa-t .u{font-family:var(--f-mono,ui-monospace);font-size:12px;color:var(--ink)}html #view .sa-t .ty{color:var(--ink3)}
+html #view .sa-sc{display:flex;align-items:center;gap:10px}html #view .sa-sc .t{flex:1;max-width:160px;height:6px;border-radius:4px;background:var(--soft);overflow:hidden}html #view .sa-sc .t i{display:block;height:100%}html #view .sa-sc b{min-width:26px;font-weight:600;font-variant-numeric:tabular-nums}
+html #view .sa-fails{display:flex;flex-wrap:wrap;gap:4px}html #view .sa-fails span{padding:2px 8px;border-radius:999px;background:var(--soft);font-size:11.5px;color:var(--ink2)}
+html #view .sa-empty{padding:40px;text-align:center}html #view .sa-empty .p9-b{align-self:center;border-radius:10px}html #view .sa-empty p{margin:0 0 16px;color:var(--ink3)}
+@media(max-width:1000px){html #view .sa-grid{grid-template-columns:minmax(0,1fr)}html #view .sa-t .ty,html #view .sa-t .fl{display:none}}
+</style>`;
+function saOverview(){
+  const P=S.pages||[], share=(a,b)=>b?Math.round(100*a/b):0;
+  if(!P.length) return `${SA_CSS}<div class="sa"><section class="card sa-c sa-empty"><h2>No pages audited yet</h2><p>Run the full site audit to score every page against the checklist.</p><button class="p9-b pri" data-a="mergeTab" data-x="technical" data-id="gqaudit">Run the full site audit</button></section></div>`;
+  const R=P.map(p=>({p,c:runChecks(p).filter(x=>x.st!=='na'),s:pageScore(p)})), avg=Math.round(R.reduce((a,x)=>a+x.s,0)/R.length), hs=ovHealth(avg);
+  const band=hs[1]==='bad'?'low':hs[1]==='warn'?'mid':'hi', tone=hs[1]==='bad'?'var(--bad)':hs[1]==='warn'?'var(--warn)':'#2B8A5E';
+  const segs=[['Healthy (80+)',R.filter(x=>x.s>=80).length,'#2B8A5E'],['Needs work (50–79)',R.filter(x=>x.s>=50&&x.s<80).length,'#D69E2E'],['Poor (under 50)',R.filter(x=>x.s<50).length,'#D92D45']];
+  const clean=R.filter(x=>x.c.every(c=>c.st==='pass')).length, all=R.flatMap(x=>x.c), last=P.map(p=>p.fetched).filter(Boolean).sort().pop();
+  const rate=id=>{ const a=R.map(x=>x.c.find(c=>c.id===id)).filter(Boolean); return a.length?share(a.filter(c=>c.st==='pass').length,a.length):null; };
+  const I=mfItems(S,'technical'), done=I.filter(i=>i.flowState==='done').length;
+  const worst=R.slice().sort((a,b)=>a.s-b.s).slice(0,8), sTone=v=>v>=80?'#2B8A5E':v>=50?'#D69E2E':'#D92D45';
+  const kpis=[['Checks passed',share(all.filter(c=>c.st==='pass').length,all.length),`${all.filter(c=>c.st==='pass').length} of ${all.length} checks across all pages`],
+    ['Indexable pages',rate('index'),'Pages Google is allowed to index'],
+    ['Valid schema',rate('schema'),'Pages with readable structured data'],
+    ['Fixes completed',I.length?share(done,I.length):null,I.length?`${done} of ${I.length} technical fixes done`:'No fixes planned yet']];
+  // what fails most: each check by the pages it fails on
+  const by={}; R.forEach(x=>x.c.forEach(c=>{ if(c.st==='pass') return; (by[c.id]=by[c.id]||{n:c.n,team:c.team,ev:c.ev,pages:[]}).pages.push(x.p.url); }));
+  const top=Object.values(by).sort((a,b)=>b.pages.length-a.pages.length).slice(0,7);
+  const teams={}; all.forEach(c=>{ const t=teams[c.team]=teams[c.team]||{p:0,n:0}; t.n++; if(c.st==='pass') t.p++; });
+    const tab=id=>`data-a="mergeTab" data-x="technical" data-id="${id}"`;
+  return `${SA_CSS}<div class="sa">
+   <div class="avx-hero"><section class="card sa-c"><header><div><h2>Site health</h2><p>${R.length} pages checked${last?` · last crawl ${esc(fmtT(last))}`:''}</p></div></header>
+     <div class="avx-sc"><div class="avx-dial">${tickDial(avg,tone,'Site health','average page score')}<span class="avx-band ${band}">${esc(hs[0])}</span></div>
+      <div class="sa-say"><p class="big"><b style="color:${sTone(share(clean,R.length))}">${clean} of ${R.length}</b> pages pass every check.</p><p class="sub">Each page is scored against the checklist for its page type. Indexing, canonicals and titles weigh the most.</p></div></div>
+     <div class="sa-stack" role="img" aria-label="Pages by score: ${segs.map(x=>`${x[0]} ${x[1]}`).join(', ')}">${segs.map(([l,n,c])=>n?`<i style="flex:${n};background:${c}" title="${l}: ${n}"></i>`:'').join('')}</div>
+     <ul class="sa-lg">${segs.map(([l,n,c])=>`<li><i style="background:${c}"></i>${l}<b>${n}</b></li>`).join('')}</ul></section>
+    <div class="avx-kpis">${kpis.map(([l,v,d])=>`<section class="card avx-kpi">${ringSm(v,l)}<div><h3>${l}</h3><p>${d}</p></div></section>`).join('')}</div></div>
+   <div class="sa-grid"><section class="card sa-c"><header><div><h2>What fails most</h2><p>Checks by the number of pages they fail on</p></div></header>
+     ${top.length?`<ul class="sa-bars">${top.map(x=>`<li class="sa-bar" title="${esc(x.pages.join(', '))}"><span class="l"><b>${esc(x.n)}</b><small>${esc(x.team)} team</small></span><span class="t"><i style="width:${share(x.pages.length,R.length)}%;background:${x.pages.length/R.length>=.5?'#D92D45':'#D69E2E'}"></i></span><span class="v">${x.pages.length}<small> page${x.pages.length===1?'':'s'}</small></span></li>`).join('')}</ul>`:'<p class="sa-say sub">Every page passes every check.</p>'}
+     <button class="sa-link" ${tab('checklist')}>Open the page checklist →</button></section>
+    <section class="card sa-c"><header><div><h2>Pass rate by team</h2><p>Who owns the checks that fail</p></div></header>
+     <ul class="sa-bars">${Object.entries(teams).sort((a,b)=>share(a[1].p,a[1].n)-share(b[1].p,b[1].n)).map(([t,x])=>{ const v=share(x.p,x.n); return `<li class="sa-bar"><span class="l"><b>${esc(t)}</b><small>${x.n-x.p} failing of ${x.n}</small></span><span class="t"><i style="width:${v}%;background:${sTone(v)}"></i></span><span class="v">${v}%</span></li>`; }).join('')}</ul></section></div>
+   <section class="card sa-c"><header><div><h2>Pages that need work</h2><p>Lowest scores first</p></div><button class="sa-link" ${tab('checklist')}>All ${R.length} pages →</button></header>
+    <table class="sa-t"><colgroup><col style="width:32%"><col class="ty" style="width:12%"><col style="width:22%"><col></colgroup><thead><tr><th>Page</th><th class="ty">Type</th><th>Score</th><th class="fl">Failing checks</th></tr></thead><tbody>
+    ${worst.map(x=>{ const f=x.c.filter(c=>c.st!=='pass'); return `<tr><td class="u">${esc(x.p.url)}</td><td class="ty">${esc(x.p.type||'')}</td><td><span class="sa-sc"><span class="t"><i style="width:${x.s}%;background:${sTone(x.s)}"></i></span><b>${x.s}</b></span></td><td class="fl"><span class="sa-fails">${f.slice(0,3).map(c=>`<span title="${esc(c.ev||'')}">${esc(c.n)}</span>`).join('')}${f.length>3?`<span>+${f.length-3}</span>`:''}${f.length?'':'<span>None</span>'}</span></td></tr>`; }).join('')}</tbody></table></section>
+  </div>`;
+}
+const KW_CSS=`<style>
+html #view .kw-mv{margin-left:6px;font-size:11.5px;font-weight:600}html #view .kw-mv.up{color:#2B8A5E}html #view .kw-mv.down{color:var(--bad)}
+html #view .kw-ai{padding:2px 8px;border-radius:999px;background:#EDF6F0;color:#145C3E;font-size:11.5px;font-weight:600}
+html #view .sa-c>header .sa-link{white-space:nowrap}html #view .kw-chips{gap:6px}html #view .kw-chips span{padding:4px 10px;font-size:12.5px}
+html #view .kw-cta{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
+html #view .sa-t td.n,html #view .sa-t th.n{text-align:right;font-variant-numeric:tabular-nums}
+</style>`;
+// Keywords & Ranks overview: where the keywords rank, what is close, what has no page yet
+function kwOverview(){
+  const K=S.keywords||[], N=K.length, share=(a,b)=>b?Math.round(100*a/b):null, P=k=>+(k.pos||k.position||0)||0, nav=x=>`data-a="mfNav" data-x="${x}"`;
+  if(!N) return `${SA_CSS}${KW_CSS}<div class="sa"><section class="card sa-c sa-empty"><h2>No keywords yet</h2><p>Add the searches you want to be found for, or let AI find them from your website.</p><button class="p9-b pri" ${nav('keywords')}>Add keywords</button></section></div>`;
+  const segs=[['Top 3',k=>P(k)&&P(k)<=3,'#145C3E'],['4–10',k=>P(k)>=4&&P(k)<=10,'#2B8A5E'],['11–20',k=>P(k)>=11&&P(k)<=20,'#56AE82'],['21–50',k=>P(k)>=21&&P(k)<=50,'#93CDAE'],['51+',k=>P(k)>50,'#CFE8DA'],['No position yet',k=>!P(k),'#E4E7EC']].map(([l,f,c])=>[l,K.filter(f).length,c]);
+  const ranked=K.filter(P), p1=K.filter(k=>P(k)&&P(k)<=10).length, mapped=K.filter(k=>k.url).length, aioOn=K.some(k=>'aio' in k);
+  const mv=k=>{ const h=(k.hist||[]).map(Number).filter(x=>x>0); return h.length>=2?h[0]-h[h.length-1]:null; }, withH=K.filter(k=>mv(k)!=null), up=withH.filter(k=>mv(k)>0).length;
+  const avg=ranked.length?(ranked.reduce((a,k)=>a+P(k),0)/ranked.length).toFixed(1):null, near=K.filter(k=>P(k)>=11&&P(k)<=20).sort((a,b)=>(+b.vol||0)-(+a.vol||0));
+  const kpis=[['On page 1',ranked.length?share(p1,N):null,ranked.length?`${p1} of ${N} keywords rank in the top 10`:'Shown once positions come in'],
+    ['Mapped to a page',share(mapped,N),`${mapped} of ${N} keywords have a target page`],
+    ['In AI Overviews',aioOn?share(K.filter(k=>k.aio).length,N):null,aioOn?`${K.filter(k=>k.aio).length} of ${N} show an AI Overview that cites you`:'Not checked yet'],
+    ['Moving up',withH.length?share(up,withH.length):null,withH.length?`${up} of ${withH.length} improved since tracking began`:'Needs two or more rank checks']];
+  const say=ranked.length?`<p class="big"><b style="color:${p1?'#2B8A5E':'var(--ink)'}">${p1} of ${N}</b> keywords rank on page 1 of Google.</p><p class="sub">Average position ${avg} · ${near.length} within reach in positions 11–20${N-ranked.length?` · ${N-ranked.length} without a position yet`:''}</p>`
+    :`<p class="big">No positions yet for your <b style="color:var(--ink)">${N} keywords</b>.</p><p class="sub">Pull real positions from Search Console, or check where each keyword ranks on Google today.</p><div class="kw-cta p9-act"><span class="p9-grp"><button class="p9-b" data-a="mfKwGsc">Positions from Search Console</button></span><button class="p9-b pri" data-a="mergeTab" data-x="keywords" data-id="rktrack">Check live Google ranks</button></div>`;
+  // groups: the parent topic each keyword belongs to
+  const G={}; K.forEach(k=>{ const g=k.parent||k.tier||''; if(!g) return; const x=G[g]=G[g]||{n:0,p1:0}; x.n++; if(P(k)&&P(k)<=10) x.p1++; });
+  const groups=Object.entries(G).sort((a,b)=>b[1].n-a[1].n).slice(0,7), gmax=Math.max(1,...groups.map(g=>g[1].n));
+  const unmapped=K.filter(k=>!k.url);
+  const opp=near.length?`<section class="card sa-c"><header><div><h2>Closest to page 1</h2><p>Positions 11–20, biggest searches first</p></div></header>
+      <table class="sa-t"><thead><tr><th>Keyword</th><th class="n">Position</th><th class="n">Searches / mo</th></tr></thead><tbody>${near.slice(0,7).map(k=>`<tr><td>${esc(k.kw)}</td><td class="n">${P(k)}</td><td class="n">${k.vol!=null?(+k.vol).toLocaleString():'—'}</td></tr>`).join('')}</tbody></table></section>`
+    :unmapped.length?`<section class="card sa-c"><header><div><h2>Keywords without a page</h2><p>Each needs an existing page to optimise or a new page to write</p></div><button class="sa-link" data-a="mfKwPlan">Turn into tasks →</button></header>
+      <div class="sa-fails kw-chips">${unmapped.slice(0,18).map(k=>`<span>${esc(k.kw)}</span>`).join('')}${unmapped.length>18?`<span>+${unmapped.length-18} more</span>`:''}</div></section>`:'';
+  const top=K.slice().sort((a,b)=>(P(a)||999)-(P(b)||999)||(+b.vol||0)-(+a.vol||0)).slice(0,10);
+  return `${SA_CSS}${KW_CSS}<div class="sa">
+   <div class="avx-hero"><section class="card sa-c"><header><div><h2>Rankings</h2><p>${N} tracked keyword${N===1?'':'s'} by Google position</p></div></header>
+     <div class="sa-say">${say}</div>
+     <div class="sa-stack" role="img" aria-label="Keywords by position: ${segs.map(x=>`${x[0]} ${x[1]}`).join(', ')}">${segs.map(([l,n,c])=>n?`<i style="flex:${n};background:${c}" title="${l}: ${n}"></i>`:'').join('')}</div>
+     <ul class="sa-lg">${segs.map(([l,n,c])=>`<li><i style="background:${c}"></i>${l}<b>${n}</b></li>`).join('')}</ul></section>
+    <div class="avx-kpis">${kpis.map(([l,v,d])=>`<section class="card avx-kpi">${ringSm(v,l)}<div><h3>${l}</h3><p>${d}</p></div></section>`).join('')}</div></div>
+   ${groups.length>1||opp?`<div class="sa-grid">${groups.length>1?`<section class="card sa-c"><header><div><h2>Keyword groups</h2><p>Keywords per topic, and how many rank on page 1</p></div></header>
+     <ul class="sa-bars">${groups.map(([g,x])=>`<li class="sa-bar"><span class="l"><b>${esc(g)}</b><small>${x.p1} on page 1</small></span><span class="t"><i style="width:${Math.round(100*x.n/gmax)}%;background:#2B8A5E"></i></span><span class="v">${x.n}<small> kw</small></span></li>`).join('')}</ul></section>`:''}${opp}</div>`:''}
+   <section class="card sa-c"><header><div><h2>Your keywords</h2><p>Best positions first</p></div><button class="sa-link" ${nav('keywords')}>All ${N} keywords →</button></header>
+    <table class="sa-t"><thead><tr><th>Keyword</th><th class="n">Position</th><th class="n">Searches / mo</th><th class="ty">Page</th><th class="fl">AI Overview</th></tr></thead><tbody>
+    ${top.map(k=>{ const m=mv(k); return `<tr><td>${esc(k.kw)}</td><td class="n">${P(k)||'—'}${m?`<span class="kw-mv ${m>0?'up':'down'}">${m>0?'▲':'▼'}${Math.abs(m)}</span>`:''}</td><td class="n">${k.vol!=null?(+k.vol).toLocaleString():'—'}</td><td class="ty u">${esc(k.url||'—')}</td><td class="fl">${k.aio?'<span class="kw-ai">Cited</span>':'<span class="faint">—</span>'}</td></tr>`; }).join('')}</tbody></table></section>
+  </div>`;
+}
+const MF_OV={technical:()=>saOverview(),keywords:()=>kwOverview()};
+function mfShell(mod,inner){ let tab=(S.ui.mftab||{})[mod]||'manage'; S.ui.mfm=S.ui.mfm||{}; if(tab==='prompt'){ tab='manage'; S.ui.mfm[mod]='prompt'; S.ui.mftab[mod]='manage'; } if(MF_OV[mod]&&mfHead.last!==mod){ (S.ui.mftab=S.ui.mftab||{})[mod]='manage'; tab='manage'; S.ui.mfm[mod]='audit'; }  // arriving from another page opens the overview
+  let sub=S.ui.mfm[mod]||(MF_OV[mod]?'audit':'work'); if(sub==='audit'&&!MF_OV[mod]) sub='work'; if(sub==='skills') sub='prompt'; if(sub==='keywords'&&MF_NO_KW.has(mod)) sub='work';
   const act=tab==='review'?'review':sub; const head=mfHead(mod,act);
-  if(tab==='review') return head+mfReview(mod); if(sub==='work') return head+`<div class="mf-body">${mfFlow(mod)}${mfWork(mod,inner)}</div>`; if(sub==='prompt') return head+`<div class="mf-body">${mfPrompt(mod)}${mfSkills(mod)}</div>`; if(sub==='keywords') return head+mfKw(mod); return head+`<div class="mf-tool">${inner}</div>`; }
+  if(tab==='review') return head+mfReview(mod); if(sub==='audit') return head+MF_OV[mod](); if(sub==='work') return head+`<div class="mf-body">${mfFlow(mod)}${mfWork(mod,inner)}</div>`; if(sub==='prompt') return head+`<div class="mf-body">${mfPrompt(mod)}${mfSkills(mod)}</div>`; if(sub==='keywords') return head+mfKw(mod); return head+`<div class="mf-tool">${inner}</div>`; }
 function mfStepList(mod,k){ if(k==='setup') return `<div class="mf-steplist col" style="gap:6px"><b>1. Set up</b>${[['Business details',!!S.profile?.done,'onboard'],['Website pages read',(S.pages||[]).length>0,'pages'],['Keywords mapped',(S.keywords||[]).length>0,'keywords'],['Connections (GSC, GA4, keys)',!!(S.setup?.saved||S.setup?.backend),'apikeys']].map(([t,ok,v])=>`<div class="row" style="justify-content:space-between;align-items:center"><span>${ok?'✅':'⬜'} ${t}</span>${ok?'':`<button class="btn sm" data-a="go" data-x="${v}">Do it</button>`}</div>`).join('')}</div>`;
   const its=mfItems(S,mod).filter(i=>k==='verify'?['verify','done'].includes(mfStep(mfKind(i))):mfStep(mfKind(i))===k);
   return `<div class="mf-steplist col" style="gap:6px"><div class="row" style="justify-content:space-between;align-items:center"><b>${MF_STEPS.find(s=>s[0]===k)[1]} · ${its.length}</b><span class="row" style="gap:6px">${k==='approve'&&its.length?`<button class="btn sm ok" data-a="approveAll">Approve all</button>`:''}${k==='detect'&&its.length?`<button class="btn sm" data-a="mfRunAI">Start AI on all</button>`:''}<button class="btn sm ghost" data-a="mfStepGo" data-x="${k}">✕</button></span></div>${its.slice(0,25).map(i=>`<a href="#" data-a="open" data-id="${i.id}" class="row" style="gap:8px;justify-content:space-between;color:inherit;flex-wrap:nowrap;padding:6px 0;border-bottom:1px solid var(--line,#f0f0f0)"><span class="col" style="gap:1px;min-width:0"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(i.title)}</span><span class="faint" style="font-size:11.5px">${esc(i.id)} · ${esc(statusOf(i))} · ${esc(member(i.owner)?.name||i.suggested||'Unassigned')}</span></span><span style="font-size:12px;white-space:nowrap;color:${mfOverdue(i)?'var(--bad,#dc2626)':'inherit'}">${esc(i.due||'')}</span></a>`).join('')||'<span class="faint">Nothing in this step</span>'}${its.length>25?`<a href="#" data-a="go" data-x="tasks">+${its.length-25} more in Tasks</a>`:''}</div>`; }
@@ -8047,7 +8254,7 @@ function mfReview(mod){ const {p,from,to}=mfPeriod(); const q=(S.ui.mfQ||'').toL
   let body='';
   if(sub==='summary'){ const weeks=[]; for(let w=7;w>=0;w--){ const a=new Date(Date.now()-(w+1)*7*864e5).toISOString().slice(0,10), b=new Date(Date.now()-w*7*864e5).toISOString().slice(0,10); weeks.push({l:b.slice(5),c:its.filter(i=>i.created&&i.created.slice(0,10)>a&&i.created.slice(0,10)<=b).length,d:its.filter(i=>{ const x=mfDoneAt(i); return x&&x.slice(0,10)>a&&x.slice(0,10)<=b; }).length}); } const mx=Math.max(1,...weeks.map(w=>Math.max(w.c,w.d)));
     body=`${mfKpis([mfKpi('Total '+MF_BY[mod][5],MF_BY[mod][4](S),MF_BY[mod][2]),mfKpi('Created',created.length,'list','in period'),mfKpi('Completed',doneP.length,'check','in period'),mfKpi('Open',open.length,'task'),mfKpi('Overdue',od.length,'clock'),mfKpi('Avg time to done',avg,'clock')])}
-     <div class="card col" style="gap:8px;margin-top:12px"><b>Last 8 weeks</b><div class="row" style="gap:10px;align-items:flex-end;height:120px">${weeks.map(w=>`<div class="col" style="flex:1;gap:3px;align-items:center;justify-content:flex-end;height:100%"><div class="row" style="gap:2px;align-items:flex-end;height:100%"><div title="created ${w.c}" style="width:9px;height:${Math.round(w.c/mx*100)}%;min-height:2px;background:var(--line,#ddd);border-radius:2px"></div><div title="done ${w.d}" style="width:9px;height:${Math.round(w.d/mx*100)}%;min-height:2px;background:var(--accent);border-radius:2px"></div></div><span class="faint" style="font-size:10px">${w.l}</span></div>`).join('')}</div><span class="faint" style="font-size:11.5px">▮ grey = created · ▮ colour = completed</span></div>`; }
+     <div class="card col" style="gap:8px;margin-top:12px"><b>Last 8 weeks</b><div class="row" style="gap:10px;align-items:flex-end;height:120px">${weeks.map(w=>`<div class="col" style="flex:1;gap:3px;align-items:center;justify-content:flex-end;height:100%"><div class="row" style="gap:2px;align-items:flex-end;height:100%"><div title="created ${w.c}" style="width:9px;height:${Math.round(w.c/mx*100)}%;min-height:2px;background:#CFE8DA;border-radius:3px 3px 0 0"></div><div title="done ${w.d}" style="width:9px;height:${Math.round(w.d/mx*100)}%;min-height:2px;background:#2B8A5E;border-radius:3px 3px 0 0"></div></div><span class="faint" style="font-size:10px">${w.l}</span></div>`).join('')}</div><span class="row faint" style="gap:14px;font-size:11.5px"><span><i style="display:inline-block;width:8px;height:8px;border-radius:2px;background:#CFE8DA;margin-right:6px"></i>Created</span><span><i style="display:inline-block;width:8px;height:8px;border-radius:2px;background:#2B8A5E;margin-right:6px"></i>Completed</span></span></div>`; }
   if(sub==='items'){ const L=its.filter(i=>(!q||(i.title+' '+(i.url||'')).toLowerCase().includes(q))&&(p==='all'||inP(i.created)||inP(mfDoneAt(i))||i.flowState!=='done'));
     body=`<div class="card" style="overflow-x:auto;padding:0"><table style="width:100%;border-collapse:collapse;font-size:12.5px;min-width:640px"><thead><tr style="text-align:left;background:var(--line,#f5f5f5)">${['#','Task','Page','Status','Owner','Created','Due','Done'].map(h=>`<th style="padding:8px">${h}</th>`).join('')}</tr></thead><tbody>${L.slice(0,200).map((i,n)=>`<tr style="border-top:1px solid var(--line,#eee)"><td style="padding:8px">${n+1}</td><td style="padding:8px"><a href="#" data-a="open" data-id="${i.id}">${esc(i.title)}</a></td><td style="padding:8px;max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(i.url||'')}</td><td style="padding:8px">${esc(statusOf(i))}</td><td style="padding:8px">${esc(member(i.owner)?.name||'—')}</td><td style="padding:8px">${esc((i.created||'').slice(0,10))}</td><td style="padding:8px;color:${mfOverdue(i)?'var(--bad,#dc2626)':'inherit'}">${esc(i.due||'')}</td><td style="padding:8px">${esc((mfDoneAt(i)||'').slice(0,10))}</td></tr>`).join('')||`<tr><td colspan="8" style="padding:16px" class="faint">No items in this period</td></tr>`}</tbody></table></div>`; }
   if(sub==='quality'){ const re=its.filter(i=>i.reopened), bl=its.filter(i=>i.blocked), rej=its.filter(i=>(i.hist||[]).some(h=>/reject|changes requested|sent back/i.test(h.msg||''))); const appr=its.filter(i=>(i.approvals||[]).length);
@@ -8070,7 +8277,7 @@ function mfCfg(mod){ S.modCfg=S.modCfg||{}; return S.modCfg[mod]=S.modCfg[mod]||
 function mfPrompt(mod){ const c=mfCfg(mod); const T=(S.ui.mfTest||{})[mod]; const cards=[['claude',''],...Object.keys(AIC_MODELS).filter(p=>p!=='claude').map(p=>[p,AIC_MODELS[p][0][0]])];
   const allM=[...AIC_MODELS.claude.map(m=>['claude',m[0],m[1],'Anthropic']),...['openai','gemini','grok','perplexity','deepseek','mistral'].map(p=>[p,AIC_MODELS[p][0][0],AIC_MODELS[p][0][1],CS_LLM[p][0]])];
   return `<div class="col" style="gap:12px"><div class="card col" style="gap:10px"><b>Default model for ${MF_BY[mod][1]} · ${esc(S.project?.name||'')}</b><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px">${allM.map(([p,id,n,v])=>{ const on=c.prov===p&&(c.model?c.model===id:id===allM.find(m=>m[0]===p)?.[1]); /* no model saved = the provider's first model */ const ready=typeof provReady==='function'?provReady(p):true;
-     return `<button class="card col" data-a="mfModel" data-p="${p}" data-x="${esc(id)}" style="gap:6px;text-align:left;cursor:pointer;${on?'border:2px solid var(--accent);background:var(--accentSoft,#eef)':''}"><div class="row" style="justify-content:space-between"><span>${CS_LLM[p][1]}</span>${on?'<span class="pill ok" style="font-size:10.5px">✓ Selected</span>':''}</div><b style="font-size:13.5px">${esc(n)}</b><span class="faint" style="font-size:11.5px">${esc(v)}${ready?'':' · needs key'}</span></button>`; }).join('')}</div>
+     return `<button class="card col" data-a="mfModel" data-p="${p}" data-x="${esc(id)}" style="gap:6px;text-align:left;cursor:pointer;${on?'border:1.5px solid #2B8A5E;background:#F4FAF6':''}"><div class="row" style="justify-content:space-between"><span>${CS_LLM[p][1]}</span>${on?'<span class="pill ok" style="font-size:10.5px">✓ Selected</span>':''}</div><b style="font-size:13.5px">${esc(n)}</b><span class="faint" style="font-size:11.5px">${esc(v)}${ready?'':' · needs key'}</span></button>`; }).join('')}</div>
      <span class="faint" style="font-size:11.5px">Used by this module’s AI steps, “Ask AI” box and suggestions for this project only. Other models: Ask every AI → model picker.</span></div>
     <div class="card col" style="gap:8px"><div class="row" style="justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px"><b>Prompt</b><button class="btn sm ghost" data-a="mfSub2" data-x="skills">📜 Skill: ${esc((S.skills||[]).find(x=>x.id===c.skill)?.name||'none')} ▾</button></div>
      <textarea rows="7" data-ch="mfPromptTxt" data-x="${mod}" placeholder="Rules for ${MF_BY[mod][1]} on this project — tone, must-use facts, format, what to avoid. Use {brand}, {domain}, {keyword}.">${esc(c.prompt||'')}</textarea>
@@ -8099,11 +8306,11 @@ function mfWork(mod,inner){ const [id,name,ic,desc,fn,unit]=MF_BY[mod]; const c=
     ${S.ui.mfOld?table(done,'No finished work yet'):table(open,`Nothing open — tap ＋ Add, or run the analysis below and let the AI find work.`)}</section></div>`; }
 // ---------- Find keywords (per module, per project) ----------
 function mfKw(mod){ const c=mfCfg(mod); c.kws=c.kws||[]; const K=S.keywords||[]; const F=(S.ui.mfKwF||{})[mod]; const q=(S.ui.mfKwQ||'').toLowerCase(); const L=K.filter(k=>!q||String(k.kw||'').toLowerCase().includes(q));
-  return `<div class="col" style="gap:12px"><div class="card col" style="gap:8px"><div class="row" style="justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px"><b>Keywords for ${MF_BY[mod][1]} · ${c.kws.length} selected</b><div class="row" style="gap:6px"><button class="btn sm" data-a="mfKwPlan" title="Existing page → on-page task · new page → brief · questions → FAQ + AI-search tracking">🧩 Turn keywords into tasks${(S.keywords||[]).filter(k=>!k.planned).length?` (${(S.keywords||[]).filter(k=>!k.planned).length})`:''}</button><button class="btn sm" data-a="mfKwGsc" title="Real positions for your keywords, plus the queries you already get impressions for">📈 Positions from Search Console</button><button class="btn pri sm" data-a="mfKwFind" ${F?.busy?'disabled':''}>${F?.busy?'⏳ Finding…':'✨ Find keywords with AI'}</button></div></div>
-    <div class="row" style="gap:6px"><input type="text" id="mf_kw_new" placeholder="Add a keyword…" style="flex:1"><button class="btn sm" data-a="mfKwAdd">＋ Add</button></div>
+  return `<div class="col" style="gap:12px"><div class="card col" style="gap:8px"><div class="row" style="justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px"><b>Keywords for ${MF_BY[mod][1]} · ${c.kws.length} selected</b><div class="row" style="gap:6px"><button class="btn sm" data-a="mfKwPlan" title="Existing page → on-page task · new page → brief · questions → FAQ + AI-search tracking">Turn keywords into tasks${(S.keywords||[]).filter(k=>!k.planned).length?` (${(S.keywords||[]).filter(k=>!k.planned).length})`:''}</button><button class="btn sm" data-a="mfKwGsc" title="Real positions for your keywords, plus the queries you already get impressions for">Positions from Search Console</button><button class="btn pri sm" data-a="mfKwFind" ${F?.busy?'disabled':''}>${F?.busy?'Finding…':'Find keywords with AI'}</button></div></div>
+    <div class="row" style="gap:6px"><input type="text" id="mf_kw_new" placeholder="Add a keyword…" style="flex:1"><button class="btn sm" data-a="mfKwAdd">Add</button></div>
     ${F?.list?.length?`<div class="card flat col" style="gap:4px;padding:8px"><div class="row" style="justify-content:space-between"><b style="font-size:13px">Found by ${esc(F.model||'AI')} · ${F.list.length}${F.src?` <span class="faint" style="font-weight:400">· ${esc(F.src)}</span>`:''}</b><button class="btn sm ok" data-a="mfKwAddAll">Add all</button></div>${F.list.map((k,i)=>`<div class="row" style="justify-content:space-between;gap:6px;font-size:12.5px;flex-wrap:nowrap"><span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(k.kw)} ${k.google?'<span class="pill ok" style="font-size:10px" title="Real Google search suggestion">Google ✓</span> ':''}${k.volume!=null?`<b style="font-size:11.5px">${esc(k.volume)}/mo</b> `:''}<span class="faint">${k.cluster?esc(k.cluster)+' · ':''}${esc(k.intent||'')}${k.priority?' · '+esc(k.priority):''}${k.page?' → '+esc(k.page):''}</span></span><button class="btn sm ghost" data-a="mfKwAddOne" data-x="${i}">＋</button></div>`).join('')}</div>`:F?.err?`<span style="color:var(--bad,#dc2626);font-size:12.5px">${esc(F.err)}</span>`:''}</div>
    <div class="card col" style="gap:6px"><div class="row" style="gap:6px;align-items:center"><input type="text" placeholder="Search ${K.length} project keywords…" value="${esc(S.ui.mfKwQ||'')}" data-ch="mfKwQ" style="flex:1"></div>
-    <div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:12.5px;min-width:420px"><thead><tr style="text-align:left;background:var(--line,#f5f5f5)"><th style="padding:6px">Use</th><th style="padding:6px">Keyword</th><th style="padding:6px">Position</th><th style="padding:6px">Volume</th><th style="padding:6px">Page</th></tr></thead><tbody>${L.slice(0,150).map(k=>`<tr style="border-top:1px solid var(--line,#eee)"><td style="padding:6px"><input type="checkbox" data-ch="mfKwPick" data-x="${esc(k.kw)}" ${c.kws.includes(k.kw)?'checked':''}></td><td style="padding:6px">${esc(k.kw)}</td><td style="padding:6px">${esc(k.pos??'—')}</td><td style="padding:6px">${esc(k.vol??'—')}</td><td style="padding:6px;max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(k.url||'')}</td></tr>`).join('')||`<tr><td colspan="5" class="faint" style="padding:12px">No keywords in this project yet — find them with AI or add one.</td></tr>`}</tbody></table></div>
+    <div style="overflow-x:auto"><table class="mf-kt"><thead><tr><th>Use</th><th>Keyword</th><th>Position</th><th>Volume</th><th>Page</th></tr></thead><tbody>${L.slice(0,150).map(k=>`<tr><td><input type="checkbox" data-ch="mfKwPick" data-x="${esc(k.kw)}" ${c.kws.includes(k.kw)?'checked':''}></td><td>${esc(k.kw)}</td><td>${esc(k.pos??'—')}</td><td>${esc(k.vol??'—')}</td><td class="u">${esc(k.url||'')}</td></tr>`).join('')||`<tr><td colspan="5" class="faint" style="padding:12px">No keywords in this project yet — find them with AI or add one.</td></tr>`}</tbody></table></div>
     <span class="faint" style="font-size:11.5px">Selected keywords go into this module’s AI work and prompts for ${esc(S.project?.name||'')} only.</span></div></div>`; }
 // ---------- Skills (built-in + custom, per module, per project) ----------
 function mfSkills(mod){ const c=mfCfg(mod); const q=(S.ui.mfSkQ||'').toLowerCase(); const all=(S.skills||[]).filter(x=>x.enabled!==false&&(!q||(x.name+' '+(x.cat||'')).toLowerCase().includes(q))); const isB=x=>x.type==='built-in'||x.builtIn; const rel=x=>String(x.module||'')===mod||(x.kinds||[]).length===0;
@@ -8539,6 +8746,20 @@ html #view .card.aph{padding:0!important;overflow:hidden}
 </style>`;
 // header, buttons, popovers and stat cells shared by the 90-Day Plan and the Overview
 const P9_CSS=`<style>
+/* score hero + ring KPI tiles (AI Visibility, Site Audit) */
+html #view .avx-hero{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:20px;align-items:stretch}
+html #view .avx-sc{display:grid;grid-template-columns:minmax(180px,230px) minmax(0,1fr);gap:28px;align-items:center}
+html #view .avx-dial{display:flex;flex-direction:column;align-items:center;gap:8px}
+html #view .avx-band{padding:4px 10px;border-radius:999px;font-size:12px;font-weight:600;color:#145C3E;background:#EDF6F0}html #view .avx-band.mid{color:var(--warn);background:color-mix(in srgb,var(--warn) 10%,var(--panel))}html #view .avx-band.low{color:var(--bad);background:color-mix(in srgb,var(--bad) 9%,var(--panel))}
+html #view .avx-kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
+html #view .avx-kpi{display:flex;flex-direction:row;align-items:center;gap:16px;padding:20px}
+html #view .avx-kpi h3{margin:0;font:600 14px/1.3 var(--f-display);color:var(--ink)}html #view .avx-kpi p{margin:4px 0 0;font-size:12.5px;line-height:1.4;color:var(--ink3)}
+html #view .avx-ring{flex:none;width:72px;height:72px}html #view .avx-ring circle{fill:none;stroke-width:7}html #view .avx-ring .t{stroke:var(--soft)}html #view .avx-ring .v{stroke:#2B8A5E;stroke-linecap:round}
+html #view .avx-ring text{text-anchor:middle;font:650 14px var(--f-display);fill:var(--ink)}
+@media(max-width:1180px){html #view .avx-hero{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:640px){html #view .avx-sc,html #view .avx-kpis{grid-template-columns:minmax(0,1fr)}html #view .avx-dial{max-width:240px;margin:0 auto}}
+/* tick dial (tickDial) */
+html #view .ovh-g{display:block;width:100%}html #view .ovh-g line{stroke-width:5.5;stroke-linecap:round}html #view .ovh-gv{font:650 40px var(--f-display);letter-spacing:-.03em;fill:var(--ink)}html #view .ovh-gl{font:500 11.5px var(--f-body);fill:var(--ink3)}
 #view .hd.ap-hd.p9-hd{display:flex;align-items:center;justify-content:space-between;gap:16px 24px;flex-wrap:wrap;padding:0;margin:0}#view .hd.ap-hd.p9-hd>.p9-ttl{display:block}
 #view .hd.p9-hd h1{margin:0;font:650 26px/1.15 var(--f-display);letter-spacing:-.025em;color:var(--ink);background:none;-webkit-text-fill-color:currentColor}#view .hd.p9-hd h1:before{display:none}
 .p9-sub{display:flex;align-items:center;flex-wrap:wrap;margin:8px 0 0;font-size:13.5px;color:var(--ink3);font-variant-numeric:tabular-nums}
@@ -8744,7 +8965,7 @@ html #view .card.p9-cal{padding:20px 24px 24px!important;display:flex;flex-direc
   ${apLogHtml(A)}
   </div>${modal}`; }
 function vPlan90(){ return apCard(); }
-const AP_ACT={ ovRepT:()=>{ S.ui.ovRepOpen=!S.ui.ovRepOpen; }, /* Overview's Latest report row */ apMvT:d=>{ S.ui.apMv=S.ui.apMv===d.x?null:d.x; }, apDay:d=>{ S.ui.apDay=d.x; S.ui.apMonth=d.x.slice(0,7); }, apClose:()=>{ S.ui.apDay=null; },
+const AP_ACT={ apMvT:d=>{ S.ui.apMv=S.ui.apMv===d.x?null:d.x; }, apDay:d=>{ S.ui.apDay=d.x; S.ui.apMonth=d.x.slice(0,7); }, apClose:()=>{ S.ui.apDay=null; },
   apMon:d=>{ if(d.x) S.ui.apMonth=d.x; }, apMode:d=>{ S.ui.apMode=d.x; }, apSync:()=>{ const n=apSync('Manual replan'); toast(n?`Replanned: ${n} new signal${n>1?'s':''}`:'Replanned: no new signals, schedule refreshed'); },
   apSend:d=>{ const n=apSend(d.x,d.id); toast(n?'Sent to the writer — approve it to start writing':'Already sent'); }, apSendDay:d=>{ const n=apSend(d.x); toast(`${n} blog${n===1?'':'s'} sent to the writer — approve them to start writing`); },
   apSave:()=>{ const A=ap(), what=[]; if(AP_DRAFT.perDay&&AP_DRAFT.perDay!==A.perDay){ what.push(`Blogs per day: ${A.perDay} → ${AP_DRAFT.perDay}`); A.perDay=AP_DRAFT.perDay; } if(AP_DRAFT.start&&AP_DRAFT.start!==A.start){ what.push(`Start date: ${A.start} → ${AP_DRAFT.start}`); A.start=AP_DRAFT.start; }
@@ -9078,7 +9299,7 @@ const ACT = {
   tlInv: d=>{ const t=S.traffic.find(x=>x.id===d.x); investigate(t); toast('Investigation done — see confirmed vs suspected causes'); },
   tlPlan: d=>{ const t=S.traffic.find(x=>x.id===d.x); recoveryPlan(t); toast(`${t.plan.length} recovery actions planned`); },
   tlSafe: async d=>{ const t=S.traffic.find(x=>x.id===d.x); await fixWithAI(`Run safe fixes for ${t.url}`, 'Fix:tl'+t.id, ()=>executePlan(t,'safe')); },
-  tlDev: async d=>{ const t=S.traffic.find(x=>x.id===d.x); const m=await executePlan(t,'dev'); m.forEach(i=>{ if(i && flowOf(i)[i.stage].kind!=='done'){ i.owner='U5'; notify(`Developer task: ${i.title}`,'U5',i.id); } }); toast(`${m.length} developer task(s) created for Karan Desai`); },
+  tlDev: async d=>{ const t=S.traffic.find(x=>x.id===d.x); const m=await executePlan(t,'dev'); m.forEach(i=>{ if(i && flowOf(i)[i.stage].kind!=='done'){ i.owner='U5'; notify(`Developer task: ${i.title}`,'U5',i.id); } }); toast(`${m.length} developer task(s) created for Kiran Rao`); },
   tlPlanAll: async ()=>{ const all=[]; for(const t of S.traffic){ investigate(t); recoveryPlan(t); all.push(...await executePlan(t,'all')); } toast(`Recovery plan: ${all.length} tasks across ${S.traffic.length} losses — AI parts drafted`); },
   tlDocx: ()=>{ saveFile(`Traffic-recovery-${S.project.domain}.docx`, recoveryReportDocx()); },
   pkAdd: ()=>{ const v=val('pk_new').split(',').map(x=>x.trim().toLowerCase()).filter(Boolean); v.forEach(kw=>{ if(S.kwi.primaries.some(p=>p.kw===kw)) return; const pg=S.pages.find(p=>p.kw.includes(kw.split(' ')[0])); S.kwi.primaries.push({id:'PK'+(++S.seq),kw,country:'India',intent:/cost|price|book|near/.test(kw)?'Transactional':/how|what|why/.test(kw)?'Informational':'Commercial',cat:'Service',vol:null,kd:null,cpc:null,pos:null,url:pg?.url||`/${kw.replace(/[^a-z0-9]+/g,'-')}/`,compPos:null,source:'Added manually — needs data',checked:nowIso(),priority:'Medium',relevance:'High',status:pg?'Mapped':'Unmapped',children:childKws(kw,[]),approved:{}}); }); toast(`${v.length} keyword(s) added with child keywords`); },
@@ -9245,5 +9466,9 @@ setInterval(()=>{ try{ if(S.autopilot && !S.ui.clientView){ const n=checkSLA(fal
 <script src="./start.js"></script>
 <script src="./blog_studio.js"></script>
 <script src="./site_repo.js"></script>
+<script src="./adoptify_modules.js"></script>
+<script src="./adoptify_bg.js"></script>
+<script src="./adoptify_recovery.js"></script>
+<script src="./adoptify_skills.js"></script>
 <script src="./merge.js"></script>
 </body></html>

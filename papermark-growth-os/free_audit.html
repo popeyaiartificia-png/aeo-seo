@@ -7,7 +7,7 @@
 <meta name="description" content="Free website audit with rule-based checks, mobile speed, and optional Search Console, Bing and backlink data.">
 <meta name="theme-color" content="#F2F3F5">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Urbanist:wght@300..700&family=Geist+Mono:wght@400;500&family=Newsreader:ital,opsz,wght@1,6..72,400&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap">
 <style>
 :root{
   --night:#141414;--night2:#1E1E22;--cobalt:#1F6BFF;--cobaltDeep:#1450C8;--amber:#F29D0B;
@@ -20,7 +20,7 @@
   --grad:linear-gradient(100deg,#1F6BFF 0%,#7C5CFF 50%,#E0338A 100%);
   --aurora:radial-gradient(520px 340px at 92% 0%,rgba(124,92,255,.55),transparent 65%),radial-gradient(460px 320px at 0% 100%,rgba(31,107,255,.45),transparent 65%),radial-gradient(380px 280px at 70% 115%,rgba(255,79,160,.35),transparent 65%);
   --glow:radial-gradient(560px 420px at 84% 10%,rgba(124,92,255,.18),transparent 70%),radial-gradient(480px 360px at 100% 90%,rgba(255,79,160,.12),transparent 70%),radial-gradient(520px 400px at 50% 100%,rgba(31,107,255,.10),transparent 70%),radial-gradient(460px 320px at 0% 0%,rgba(242,157,11,.08),transparent 70%);
-  --fd:"Urbanist",system-ui,sans-serif;--fb:"Urbanist",system-ui,sans-serif;--fm:"Geist Mono",ui-monospace,Consolas,monospace;
+  --fd:"Inter",system-ui,sans-serif;--fb:"Inter",system-ui,sans-serif;--fm:"Geist Mono",ui-monospace,Consolas,monospace;
   --r:18px;--rl:28px;--lift:0 1px 2px rgba(20,20,20,.05),0 28px 56px -40px rgba(91,63,214,.30)}
 *{box-sizing:border-box}
 html{scroll-behavior:smooth;scroll-padding-top:72px}
@@ -820,6 +820,236 @@ footer.site .wrap{display:flex;justify-content:space-between;gap:12px;flex-wrap:
 @media screen and (max-width:760px){.steps li{border-right:0;border-bottom:1px solid var(--rule)}.steps li:last-child{border-bottom:0}
   #stStart,.specimen-wrap{padding:22px}}
 @media screen and (max-width:520px){form.scan{border-radius:var(--rc);padding:6px}form.scan label{padding:6px 10px}}
+
+/* ===== Start: split-screen wizard. Left: one step at a time, Back / Continue pinned at the bottom.
+   Right: a dark panel whose live preview follows what you type. Progress: a dark "building your report" screen. ===== */
+@media screen{
+  :root{--navy:#0A0F24;--wblue:#2F5BEA;--wzpad:clamp(24px,5.5vw,88px);--hh:65px}
+  .hero{padding:0}
+  .hero .split{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr)}
+  .wz{background:var(--card);height:calc(100vh - var(--hh));min-height:560px}
+  .wz-scroll{height:100%;overflow:auto;display:flex;flex-direction:column;padding:36px var(--wzpad) 0}
+  /* step bars */
+  #wizard .stepper{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:0 0 44px;font:500 14px var(--fb);color:var(--ink3)}
+  #wizard .stepper li{display:block;overflow:hidden;text-overflow:ellipsis}
+  #wizard .stepper li::before{content:"";display:block;width:auto;height:4px;border:0;border-radius:99px;background:var(--rule);margin-bottom:12px}
+  #wizard .stepper li::after{display:none}
+  #wizard .stepper li span{display:inline}
+  #wizard .stepper span::before{content:counter(st) ". "}
+  #wizard .stepper li.on{color:var(--ink);font-weight:600}
+  #wizard .stepper li.done{color:var(--wblue)}
+  #wizard .stepper li.done span::before{content:"✓ " counter(st) ". "}
+  #wizard .stepper li.on::before,#wizard .stepper li.done::before{background:var(--wblue)}
+  /* step 1 */
+  #stStart{background:none;border:0;border-radius:0;padding:0;overflow:visible}
+  #stStart::before{display:none}
+  .hero h1,#wizard .dlg-h h2{font-size:clamp(30px,3vw,40px);font-weight:600;letter-spacing:-.03em;line-height:1.12}
+  .hero .lead{font-size:17px;margin:12px 0 32px}
+  .scan-field-label{font-size:16px;font-weight:600;margin-bottom:10px}
+  form.scan{display:block;border:0;padding:0;border-radius:0;background:none;box-shadow:none}
+  form.scan:focus-within{box-shadow:none}
+  form.scan label{display:flex;align-items:center;gap:6px;min-height:58px;padding:0 18px;border:1px solid var(--rule);border-radius:12px;font:500 16px var(--fb);color:var(--ink3);transition:border-color .15s,box-shadow .15s}
+  form.scan label:focus-within{border-color:var(--ink);box-shadow:0 0 0 1px var(--ink)}
+  form.scan input{font:500 16px var(--fb);padding:16px 0}
+  .help{font-size:13.5px;color:var(--ink2);margin:8px 0 0}
+  .wz .btn{border-radius:10px;background:var(--navy);border-color:var(--navy);padding:14px 26px;font-size:16px}
+  .wz .btn:hover{background:#000}
+  /* pinned footer: Continue on step 1, the dialogs' own actions on later steps */
+  .wz-foot,#wizard .dlg-f{position:sticky;bottom:0;z-index:3;margin:auto calc(-1 * var(--wzpad)) 0;padding:16px var(--wzpad) 20px;background:var(--card);border-top:1px solid var(--rule);border-radius:0}
+  .wz-foot{display:flex;justify-content:flex-end;margin-top:auto}
+  .wz:has(dialog[open]) #stStart,.wz:has(dialog[open]) .wz-foot{display:none}
+  /* steps 2-3: the dialogs open in place, as the next step of the wizard */
+  #wizard dialog{position:static;inset:auto;width:auto;max-width:none;max-height:none;margin:0;padding:0;border:0;border-radius:0;box-shadow:none;background:none;color:inherit;overflow:visible}
+  #wizard dialog[open]{display:flex;flex-direction:column;flex:1}
+  #wizard dialog form{display:flex;flex-direction:column;flex:1}
+  #wizard .dlg-h{padding:0 0 12px;background:none;border:0}
+  #wizard .dlg-h::before{display:none}
+  #wizard .dlg-h .sub{font-size:16px;margin-top:10px}
+  #wizard .credentials{padding:12px 0 24px}
+  #sourceDialog .src-row{border:1px solid var(--rule);border-radius:12px;padding:16px 18px;margin-bottom:10px;transition:border-color .15s}
+  #sourceDialog .src-row:hover,#sourceDialog .src-row:focus-within{border-color:#C9CDD5}
+  #detailsDialog .src-row{border:0;padding:10px 0}
+  #wizard .dialog-actions .gbtn{border:0;background:none;padding-left:0;color:var(--ink2);font-size:15px}
+  #wizard .dialog-actions .gbtn:hover{color:var(--ink)}
+
+  /* right: dark panel with the live preview */
+  .hero .specimen-wrap{position:relative;height:calc(100vh - var(--hh));min-height:560px;overflow:auto;border:0;border-radius:0;padding:clamp(28px,5vw,72px);
+    background:radial-gradient(640px 420px at 75% 15%,rgba(59,91,253,.22),transparent 70%),radial-gradient(520px 380px at 10% 100%,rgba(124,92,255,.16),transparent 70%),var(--navy);color:#fff}
+  .hero .specimen-wrap::before{inset:0;height:auto;background:radial-gradient(rgba(255,255,255,.07) 1px,transparent 1.3px) 0 0/22px 22px;pointer-events:none}
+  .specimen-wrap>*{position:relative}
+  .engines{display:flex;align-items:center;gap:12px;font-size:14px;color:rgba(255,255,255,.75)}
+  .stack{display:flex}
+  .stack .logo{width:30px;height:30px;border-radius:50%;border:2px solid var(--navy);background:#fff;margin-left:-7px}
+  .stack .logo:first-child{margin-left:0}
+  .stack .logo img{padding:5px;border-radius:50%}
+  .hero h2.pitch{font-size:clamp(32px,3.4vw,48px);font-weight:700;letter-spacing:-.035em;line-height:1.05;margin-top:28px;color:#fff}
+  .hero .specimen-wrap>p.sub{font-size:17px;color:rgba(255,255,255,.7);margin:14px 0 0;max-width:540px}
+  .hero .specimen{margin-top:32px;padding:0;overflow:hidden;font-family:var(--fb);color:#fff;background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.1);border-radius:18px;box-shadow:0 30px 60px -30px rgba(0,0,0,.7)}
+  .sp-top{display:flex;align-items:center;justify-content:space-between;padding:12px 16px;border-bottom:1px solid rgba(255,255,255,.08)}
+  .sp-top .logo{width:26px;height:26px;margin-left:4px;border:0}
+  .live-dot{display:flex;align-items:center;gap:7px;font-size:13px;color:#34D399}
+  .live-dot::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
+  .sp-body{padding:18px}
+  .hero .sq{display:block;width:fit-content;max-width:92%;margin:0 0 18px auto;border:0;border-radius:12px;background:rgba(255,255,255,.08);color:#fff;padding:12px 16px;font-size:15.5px}
+  #specQuery::after{content:"";display:inline-block;width:1.5px;height:1.05em;background:#fff;margin-left:2px;vertical-align:-3px;animation:blink 1s steps(1) infinite}
+  @keyframes blink{50%{opacity:0}}
+  .hero .res .site-line{color:rgba(255,255,255,.85)}.hero .res .site-line small{color:rgba(255,255,255,.55)}
+  .hero .fav{background:rgba(255,255,255,.12);color:#fff}
+  .hero .res h3{color:#8AB4F8;font-family:var(--fb)}
+  .hero .res p{color:rgba(255,255,255,.6)}
+  .hero .mark{position:static;display:inline-flex;margin:10px 6px 0 0;box-shadow:none;font-family:var(--fb);font-weight:600}
+  .hero .ai{margin-top:18px;padding:16px 0 0;border:0;border-top:1px solid rgba(255,255,255,.08);border-radius:0;background:none}
+  .hero .ai b{color:#fff}.hero .ai p{color:rgba(255,255,255,.7);font-size:14px}
+  .rank{list-style:none;margin:6px 0 0;padding:0;counter-reset:r}
+  .rank li{display:flex;align-items:center;gap:10px;padding:6px 0;font-size:15px;counter-increment:r}
+  .rank li::before{content:counter(r);width:14px;font-size:13px;color:rgba(255,255,255,.4)}
+  .rank li.you{margin-top:6px;padding:10px 12px;border:1px solid var(--wblue);border-radius:10px;background:rgba(47,91,234,.14)}
+  .rank li.you::before{content:"?";color:#8EA2FF;font-weight:700}
+  .rank li.you small{margin-left:auto;font-size:12.5px;color:rgba(255,255,255,.8)}
+  .hero .cites{align-items:center;margin-top:14px}
+  .hero .cites em{font-style:normal;font-size:12.5px;color:rgba(255,255,255,.5);margin-right:4px}
+  .hero .cites span{background:rgba(255,255,255,.06);border-color:rgba(255,255,255,.12);color:rgba(255,255,255,.85);font-family:var(--fb);font-size:12px}
+  .hero .cites .you{border-color:var(--amber);color:#FFC861}
+  .hero .specimen-cap{color:rgba(255,255,255,.5);text-align:left;margin-top:14px}
+  .hero #tierInfo{margin-top:24px;padding-top:20px;border-top:1px solid rgba(255,255,255,.1)}
+  .incl-h{display:block;font-size:15px;font-weight:600}
+  .hero .incl li{color:rgba(255,255,255,.85)}
+  .hero .incl li::before{background:rgba(52,211,153,.15);color:#34D399}
+  .hero .tools{border-color:rgba(255,255,255,.1)}.hero .tools p{color:rgba(255,255,255,.65)}
+  .hero .tools li{background:rgba(255,255,255,.06);border-color:rgba(255,255,255,.12)}
+  .hero .upgrade{background:rgba(47,91,234,.16)}.hero .upgrade a{color:#A9B8FF}
+
+  /* progress: dark, centred */
+  body:has(#progressWrap:not([hidden])){background:var(--navy)}
+  body:has(#progressWrap:not([hidden])) footer.site{border-color:rgba(255,255,255,.08);color:rgba(255,255,255,.45)}
+  #progressWrap{max-width:none;min-height:calc(100vh - var(--hh));padding:64px 20px 72px;color:#fff;
+    background:radial-gradient(700px 460px at 50% 0%,rgba(59,91,253,.2),transparent 70%),radial-gradient(rgba(255,255,255,.06) 1px,transparent 1.3px) 0 0/22px 22px}
+  #progressWrap>*{max-width:600px;margin-inline:auto}
+  .phead{text-align:center;margin-bottom:28px}
+  .pmark{display:inline-grid;place-items:center;width:52px;height:52px;border-radius:16px;background:var(--grad);margin-bottom:18px}
+  .pmark svg{width:26px;height:26px;color:#fff}
+  #progressWrap .phead h2{display:block;font-size:clamp(26px,3.2vw,36px);font-weight:700;letter-spacing:-.03em;color:#fff}
+  .psite{display:inline-flex;align-items:center;gap:8px;margin-top:14px;padding:6px 14px;border-radius:99px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.12);font-size:15px}
+  .psite:empty{display:none}
+  #progressWrap .phead .sub{color:rgba(255,255,255,.7);margin-top:14px}
+  #progressWrap .progress{grid-template-columns:1fr;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.1);border-radius:18px;color:#fff}
+  #progressWrap .progress::before{display:none}
+  #progressWrap .spark{display:none}
+  #progressWrap .ptop b{font:500 15px var(--fb);color:rgba(255,255,255,.75)}
+  #progressWrap .meta{color:rgba(255,255,255,.5)}
+  #progressWrap .ptime{background:rgba(255,255,255,.06);border-color:rgba(255,255,255,.12);color:#fff}
+  #progressWrap .ptime::before{border-color:rgba(255,255,255,.15);border-top-color:#8EA2FF}
+  #progressWrap .bar{background:rgba(255,255,255,.1)}
+  #progressWrap .bar i{background:linear-gradient(90deg,#3B82F6,#8B5CF6)}
+  #progressWrap .plist li.run{border-color:rgba(255,255,255,.12);background:rgba(255,255,255,.04)}
+  #progressWrap .plist small{color:rgba(255,255,255,.55)}
+  #progressWrap .ic.ok{background:none;border:2px solid #34D399;color:#34D399}
+  #progressWrap .ic.run{border-color:rgba(255,255,255,.15);border-top-color:#8EA2FF}
+  #progressWrap .ic.todo{border-color:rgba(255,255,255,.2)}
+  #progressWrap .ic.skip{background:rgba(255,255,255,.08);color:rgba(255,255,255,.5)}
+  #progressWrap .stt.ok{background:rgba(52,211,153,.12);color:#6EE7B7}
+  #progressWrap .stt.run{background:none;border-color:rgba(255,255,255,.15);color:#A9B8FF}
+  #progressWrap .stt.skip{background:rgba(255,255,255,.06);color:rgba(255,255,255,.55)}
+  #progressWrap .stt.bad,#progressWrap .ic.bad{background:rgba(242,157,11,.15);color:#FFC861}
+  #progressWrap .pfoot{border-color:rgba(255,255,255,.08);color:rgba(255,255,255,.7)}
+  #progressWrap .live{background:rgba(0,0,0,.18);border-left:0;border-top:1px solid rgba(255,255,255,.08)}
+  #progressWrap .live h4{color:#fff}
+  #progressWrap .lrow,#progressWrap .note{color:rgba(255,255,255,.6)}
+  #progressWrap .lbar{background:rgba(255,255,255,.1)}#progressWrap .lbar i{background:#8EA2FF}
+  #progressWrap .lbox{background:rgba(255,255,255,.04);border-color:rgba(255,255,255,.1)}
+  #progressWrap .lbox .li+.li{border-color:rgba(255,255,255,.06)}
+  #progressWrap .lsite small{color:rgba(255,255,255,.5)}
+  #progressWrap .live .eyebrow{color:rgba(255,255,255,.55)}
+  #wizard .eyebrow{color:var(--wblue)}
+  header.top .wrap{max-width:none;padding-inline:var(--wzpad)}
+}
+@media screen and (max-width:980px){
+  .hero .split{grid-template-columns:1fr}
+  .wz,.wz-scroll,.hero .specimen-wrap{height:auto;min-height:0;overflow:visible}
+  .wz-scroll{padding-top:28px}
+}
+@media screen and (max-width:640px){#wizard .stepper li:not(.on) span{visibility:hidden}}
+
+/* ===== Report: Inter, a tighter type scale, the summary as the first card of the content column ===== */
+@media screen{
+  body{font-size:14px;line-height:1.55;font-feature-settings:"cv11","ss01"}
+  h1,h2,h3,h4{letter-spacing:-.015em}
+  #report::before{height:3px}
+  .report-layout{max-width:1240px;margin:0 auto;padding:24px 24px 0;grid-template-columns:196px minmax(0,1fr);gap:24px}
+  .rnav{top:84px;margin-top:0;padding:6px}
+  .rnav a{font-size:13px;padding:8px 10px}
+  main.report{padding-top:0;padding-bottom:56px}
+  /* summary card */
+  .rhead{background:var(--card);border:1px solid var(--rule);border-radius:var(--rc);padding:24px 28px;margin:0 0 20px}
+  .rhead-in{display:grid;grid-template-columns:minmax(0,1fr) 190px;gap:28px;align-items:center}
+  .rhead-in>.gauge{grid-column:2;grid-row:1;width:190px;height:112px;justify-self:end}
+  .rhead-in>div:nth-child(2){grid-column:1;grid-row:1;min-width:0}
+  .rhead .eyebrow{font-size:12px;margin-bottom:6px}
+  .rhead h1{font-size:22px;font-weight:600;letter-spacing:-.02em;display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+  .rhead h1 .logo{width:28px;height:28px;margin:0;vertical-align:0}
+  .rhead .grade{min-width:30px;height:30px;margin:0;font-size:15px;border-radius:8px}
+  .verdict{font-size:14.5px;font-weight:500;margin:8px 0 12px}
+  .chip{font-size:12px;padding:3px 10px}
+  .scope{font-size:13px;margin-top:10px}
+  .ractions{margin-top:16px;gap:8px}
+  .ractions .btn{font-size:13px;padding:8px 14px;border-radius:8px}
+  .receipt{font-size:12px;margin-top:12px}
+  #receiptId{font-size:11.5px}
+  .gauge b{font-size:40px;font-weight:600}
+  .gauge small{font-size:12px}
+  .gauge .read{bottom:0}
+  /* sections */
+  .rsec{margin-bottom:20px}
+  .rsec .sec-h{margin-bottom:10px}
+  .rsec .sec-h h2,.report-section-heading h2{font-size:17px;font-weight:600;gap:10px}
+  .rsec .sec-h .sub,.report-section-heading span{font-size:13px}
+  .rsec h2 .ico.sm,.report-section-heading .ico.sm{width:28px;height:28px;border-radius:8px}
+  .rsec h2 .ico.sm svg,.report-section-heading .ico.sm svg{width:15px;height:15px}
+  .card{padding:18px}
+  .report-priority{padding:18px}
+  .priority-finding{padding:14px}
+  .priority-finding h3{font-size:14px;font-weight:600;line-height:1.4}
+  .priority-finding .linkbtn{font-size:13px}
+  .pillar{padding:12px 0}.pillar .lbl{font-size:14px}.pillar .num{font-size:17px}
+  .pillar .txt,.unmeasured li,.insights li,.report-pair .insights li{font-size:13px}
+  .unmeasured b{font-size:13px}
+  .unmeasured ul{grid-template-columns:repeat(auto-fill,minmax(180px,1fr))}
+  details.how{font-size:13px}
+  .upsell h3{font-size:15px}
+  .ai-score b{font-size:34px}
+  .ai-card h4{font-size:14px}
+  .ai-card,.ai-card p,.ai-card li{font-size:13.5px}
+  .sev button{padding:12px 14px}.sev b{font-size:20px}.sev span{font-size:12px}
+  .areas{gap:8px}
+  .area{padding:12px}.area h4{font-size:13px}.area p{font-size:12px}.status{font-size:11.5px}
+  #problemSearch{font-size:13.5px;padding:8px 14px}
+  details.issue summary{padding:12px 16px 12px 20px}
+  .hl{font-size:14px;font-weight:500}
+  .tags{margin-top:5px;gap:6px}
+  .pill{font-size:11px;padding:2px 8px}
+  .srcpill,.traffic{font-size:11px}
+  .count{font-size:12.5px}
+  .body{padding:0 16px 16px 20px}
+  .field{padding:12px 14px}.field p{font-size:13.5px}.field ul{font-size:12px}
+  details.ev>summary{font-size:14px;padding:13px 16px}
+  details.ev>div{padding:0 16px 16px}
+  .tile b,.metric .v{font-size:19px}.pscore b{font-size:32px}
+  table.t,.prov{font-size:13px}
+  .prov td .sub,.sig{font-size:11.5px}
+  .sigbox{font-size:12.5px}
+  .cta{padding:28px 32px;gap:20px}
+  .cta h2{font-size:20px}
+  .cta p{font-size:14px}
+  .cta ul{font-size:12.5px}
+  .cta .btn{font-size:13.5px;padding:10px 18px}
+  .foot{font-size:12px}
+  footer.site{font-size:12px}
+  /* the start wizard keeps its larger type */
+  .hero{font-size:15px}
+}
+@media print{.rhead-in{display:grid;grid-template-columns:minmax(0,1fr) 190px;gap:24px;align-items:center}.rhead-in>.gauge{grid-column:2;grid-row:1;width:190px;height:112px}.rhead-in>div:nth-child(2){grid-column:1;grid-row:1}}
+@media screen and (max-width:950px){.report-layout{grid-template-columns:minmax(0,1fr);padding:16px 16px 0}.rnav{top:64px;margin-bottom:16px;border-radius:var(--rc);border-width:1px}}
+@media screen and (max-width:640px){.rhead{padding:18px}.rhead-in{grid-template-columns:1fr}.rhead-in>.gauge{grid-column:1;grid-row:auto;justify-self:start}.rhead-in>div:nth-child(2){grid-row:auto}}
 </style>
 </head>
 <body>
@@ -843,19 +1073,20 @@ footer.site .wrap{display:flex;justify-content:space-between;gap:12px;flex-wrap:
   <div class="brandrow"><a class="brand" href="/">Papermark<b>.</b></a>
     <span class="toptag" id="toptag">Free SEO &amp; AI search audit</span>
     <span class="bsite" id="bsite" hidden></span></div>
+  <div class="who" id="who" hidden><span id="whoEmail"></span><button id="signout">Disconnect Google</button></div></div></header>
+
+<section class="hero" id="hero"><div class="split">
+ <div class="wz" id="wizard"><div class="wz-scroll">
   <ol class="stepper" id="stepper" aria-label="Audit steps">
     <li class="on" aria-current="step"><span>Enter website</span></li><li><span>Add data sources</span></li><li><span>Run audit</span></li><li><span>Audit report</span></li>
   </ol>
-  <div class="who" id="who" hidden><span id="whoEmail"></span><button id="signout">Disconnect Google</button></div></div></header>
-
-<section class="hero" id="hero"><div class="wrap">
   <div id="stStart">
     <h1>Website audit</h1>
     <p class="lead">Check how search engines can crawl and index your website. Get the evidence, impact and recommended fix for each issue.</p>
     <div class="scan-field-label" aria-hidden="true">Website address</div>
-    <form class="scan" data-scan>
+    <form class="scan" id="scanForm" data-scan>
       <label for="url"><span id="urlPre" aria-hidden="true">https://</span><input name="url" id="url" type="text" inputmode="url" autocomplete="url" spellcheck="false" placeholder="yourwebsite.com" aria-label="Website address" required></label>
-      <button class="btn">Analyse website</button>
+      <p class="help">We read your pages the way search engines and AI crawlers do.</p>
     </form>
     <p class="err" data-err role="alert"></p>
     <div id="mySites" hidden><div class="sites" id="sites" aria-label="Your Search Console sites"></div></div>
@@ -897,49 +1128,6 @@ footer.site .wrap{display:flex;justify-content:space-between;gap:12px;flex-wrap:
     </div>
   </div>
   <button class="btn ghost" id="again" hidden>Audit another website</button>
-
-  <aside class="specimen-wrap">
-    <h2>What the audit checks</h2>
-    <p class="sub">Review crawlability, page content, mobile performance, structured data and AI crawler access.</p>
-    <div id="tierInfo" hidden></div>
-    <details class="scan-example"><summary>See example findings</summary>
-    <div class="specimen">
-      <div class="sq"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg><span id="specQuery">best services near me</span></div>
-      <div class="res">
-        <div class="site-line"><span class="fav" id="specFav">Y</span><div><span id="specName">Your Website</span><small id="specUrl">https://yourwebsite.com</small></div></div>
-        <h3 id="specTitle">Your Website | Home - Welcome to the Official Site of Your…</h3>
-        <p>No description provided. Search engines picked this text from your page…</p>
-      </div>
-      <div class="ai"><b>AI answer</b><p>Top options people recommend are listed below, based on the sources cited.</p>
-        <div class="cites"><span>competitor-one.com</span><span>competitor-two.com</span><span class="you" id="specCite">yourwebsite.com?</span></div></div>
-      <span class="mark m1">Title cut off</span>
-      <span class="mark m2">Missing description</span>
-      <span class="mark m3">Not cited by AI</span>
-    </div>
-    <p class="specimen-cap">Illustration of the kinds of problems the audit checks for</p>
-    </details>
-  </aside>
-</div></section>
-
-<section class="landing" id="landing"><div class="wrap">
-  <div class="sec-h"><div><p class="eyebrow">What the audit answers</p><h2>Five questions every site owner should be able to answer.</h2></div>
-    <p class="sub">Every finding is filed under one of these questions, ranked by how much it costs you, and comes with a plain-English fix.</p></div>
-  <div class="checks">
-    <article data-area="found"><span class="ico sm" aria-hidden="true"><svg><use href="#i-found"/></svg></span><span class="tag">Indexing</span><h3>Can Google find your pages?</h3><p>Crawl errors, blocked pages, broken links and sitemaps.</p></article>
-    <article data-area="click"><span class="ico sm" aria-hidden="true"><svg><use href="#i-click"/></svg></span><span class="tag">Click appeal</span><h3>Will people click your result?</h3><p>Titles, descriptions, content and rich-result markup.</p></article>
-    <article data-area="trust"><span class="ico sm" aria-hidden="true"><svg><use href="#i-trust"/></svg></span><span class="tag">Experience</span><h3>Is your site fast, safe and mobile-friendly?</h3><p>Core Web Vitals, HTTPS, security headers and mobile layout.</p></article>
-    <article data-area="ai"><span class="ico sm" aria-hidden="true"><svg><use href="#i-ai"/></svg></span><span class="tag">AI search</span><h3>Are you ready for AI answers?</h3><p>Whether ChatGPT, Perplexity and AI Overviews can read and cite you.</p></article>
-    <article data-area="results"><span class="ico sm" aria-hidden="true"><svg><use href="#i-results"/></svg></span><span class="tag">Results</span><h3>Is search bringing you results?</h3><p>Clicks, rankings and engagement, when you connect your data.</p></article>
-  </div>
-  <ol class="steps">
-    <li><h3>Enter your address</h3><p>We crawl up to 25 pages the way a search engine does, and test mobile speed.</p></li>
-    <li><h3>Add your data, if you like</h3><p>Connect Google, or add Bing, Ahrefs or Semrush keys. Each is checked live before the audit starts.</p></li>
-    <li><h3>Get a signed report</h3><p>Problems ranked by impact, the fix for each, and a server signature that proves the numbers weren't edited.</p></li>
-  </ol>
-  <p class="trustline"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 3l8 3v6c0 4.5-3.4 8.2-8 9-4.6-.8-8-4.5-8-9V6z"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>
-    <span>Read-only access only. API keys are used for this audit and never stored. Connected data is shown only in the browser that ran the audit, and you can delete it at any time.</span></p>
-</div></section>
-
 <dialog id="sourceDialog" aria-labelledby="sourceTitle">
   <form id="sourceForm" autocomplete="off">
     <div class="dlg-h">
@@ -984,7 +1172,7 @@ footer.site .wrap{display:flex;justify-content:space-between;gap:12px;flex-wrap:
     </div>
     <div class="dlg-f">
       <p class="err" id="sourceError" role="alert" hidden></p>
-      <div class="dialog-actions"><button type="button" class="gbtn" id="sourceCancel">Cancel</button>
+      <div class="dialog-actions"><button type="button" class="gbtn" id="sourceCancel"><span aria-hidden="true">‹</span> Back</button>
         <button class="btn" id="sourceRun" type="submit">Run audit</button></div>
       <p class="privacy"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>
         Keys are checked live with each provider, used for this audit only, and never stored or shown again.</p>
@@ -1004,12 +1192,41 @@ footer.site .wrap{display:flex;justify-content:space-between;gap:12px;flex-wrap:
     <div class="credentials" id="detailsFields"></div>
     <div class="dlg-f">
       <p class="err" id="detailsError" role="alert" hidden></p>
-      <div class="dialog-actions"><button type="button" class="gbtn" id="detailsCancel">Cancel</button>
+      <div class="dialog-actions"><button type="button" class="gbtn" id="detailsCancel"><span aria-hidden="true">‹</span> Back</button>
         <button class="btn" id="detailsRun" type="submit" disabled>Confirm and start audit</button></div>
       <p class="privacy" id="detailsNote">Your report is ready in about 1 to 1.5 hours. We email you the link.</p>
     </div>
   </form>
 </dialog>
+  <div class="wz-foot" id="startFoot"><button class="btn" type="submit" form="scanForm" id="scanGo">Continue <span aria-hidden="true">›</span></button></div>
+ </div></div>
+
+  <aside class="specimen-wrap" aria-label="Live preview">
+    <div class="engines"><span class="stack" data-engines></span><span>Google and every major AI engine</span></div>
+    <h2 class="pitch">Be the site Google ranks and AI recommends.</h2>
+    <p class="sub">We read your site the way search engines and AI crawlers do, then show what stops you being found, clicked and cited.</p>
+    <div class="specimen" aria-hidden="true">
+      <div class="sp-top"><span class="stack" data-engines="3"></span><span class="live-dot">Live preview</span></div>
+      <div class="sp-body">
+        <div class="sq"><span id="specQuery">best services near me</span></div>
+        <div class="res">
+          <div class="site-line"><span class="fav" id="specFav">Y</span><div><span id="specName">Your Website</span><small id="specUrl">https://yourwebsite.com</small></div></div>
+          <h3 id="specTitle">Your Website | Home - Welcome to the Official Site of Your…</h3>
+          <p>No description provided. Search engines picked this text from your page…</p>
+          <span class="mark">Title cut off</span><span class="mark">Missing description</span>
+        </div>
+        <div class="ai"><b>AI answer</b><p>Here's how the top options compare:</p>
+          <ol class="rank"><li><span class="fav">C</span>competitor-one.com</li><li><span class="fav">C</span>competitor-two.com</li>
+            <li class="you"><b id="specYou">Your Website</b><small>Where do you rank?</small></li></ol>
+          <div class="cites"><em>Sources</em><span>competitor-one.com</span><span>competitor-two.com</span><span class="you" id="specCite">yourwebsite.com?</span></div></div>
+      </div>
+    </div>
+    <p class="specimen-cap">Preview from what you type. Your real findings appear in the report.</p>
+    <div id="tierInfo" hidden></div>
+  </aside>
+</div></section>
+
+
 
 <div class="wrap" id="queuedWrap" hidden>
   <div class="qcard" aria-live="polite">
@@ -1021,7 +1238,8 @@ footer.site .wrap{display:flex;justify-content:space-between;gap:12px;flex-wrap:
 </div>
 
 <div class="wrap" id="progressWrap" hidden>
-  <div class="phead"><h2 id="pTitle">Auditing your website</h2>
+  <div class="phead"><span class="pmark" aria-hidden="true"><svg><use href="#i-ai"/></svg></span><h2 id="pTitle">Building your audit report</h2>
+    <span class="psite" id="pSite"></span>
     <p class="sub">We're reading your pages the way a search engine does, then checking every data source you added.</p></div>
   <div class="progress" aria-live="polite">
     <div class="pmain">
@@ -1045,7 +1263,14 @@ footer.site .wrap{display:flex;justify-content:space-between;gap:12px;flex-wrap:
 </div>
 
 <div id="report" hidden>
-  <section class="rhead" id="r-overview"><div class="wrap">
+
+  <div class="wrap report-layout">
+    <nav class="rnav" aria-label="Report sections">
+      <a href="#r-overview">Overview</a><a href="#r-health">Health by area</a><a href="#r-findings">Key findings</a><a href="#r-ai" id="aiLink">AI content</a><a href="#r-problems">Problems</a><a href="#r-data">Data</a><a href="#provSec" id="sourcesLink">Sources</a>
+    </nav>
+
+  <main class="report">
+  <section class="rhead" id="r-overview"><div class="rhead-in">
     <div class="gauge" id="ring">
       <svg viewBox="0 0 260 150" aria-hidden="true">
         <path class="track" d="M20 136 A110 110 0 0 1 240 136" fill="none" stroke-width="18" stroke-linecap="round"/>
@@ -1071,13 +1296,6 @@ footer.site .wrap{display:flex;justify-content:space-between;gap:12px;flex-wrap:
       </div>
     </div>
   </div></section>
-
-  <div class="wrap report-layout">
-    <nav class="rnav" aria-label="Report sections">
-      <a href="#r-overview">Overview</a><a href="#r-health">Health by area</a><a href="#r-findings">Key findings</a><a href="#r-ai" id="aiLink">AI content</a><a href="#r-problems">Problems</a><a href="#r-data">Data</a><a href="#provSec" id="sourcesLink">Sources</a>
-    </nav>
-
-  <main class="report">
     <section class="rsec report-priority" id="r-priority" hidden>
       <header class="report-section-heading"><h2><span class="ico sm" style="--c:var(--bad)" aria-hidden="true"><svg><use href="#i-flag"/></svg></span>Fix first</h2><span>Highest-priority findings</span></header>
       <div id="priorityFindings"></div>
@@ -1206,7 +1424,7 @@ async function api(path, opt){
 }
 
 // The landing (hero + explainer) shows until an audit starts; progress and the report replace it.
-function panel(show){ $('hero').hidden = $('landing').hidden = !show; $('again').hidden = true; setStep(show ? 1 : 3); if(show) setSite(''); }
+function panel(show){ $('hero').hidden = !show; $('again').hidden = true; setStep(show ? 1 : 3); if(show) setSite(''); }
 
 // Site logo: the site's favicon, with its first letter underneath in case the image can't load.
 const logo = h => `<span class="logo" data-l="${esc((h || '?')[0])}"><img src="https://www.google.com/s2/favicons?domain=${encodeURIComponent(h)}&sz=64" alt="" onerror="this.remove()"></span>`;
@@ -1227,13 +1445,14 @@ function specimen(){
   const name = h.split('.')[0].replace(/[-_]+/g, ' ').replace(/\b\w/g, c => c.toUpperCase()) || 'Your Website';
   $('specUrl').textContent = 'https://' + h; $('specName').textContent = name; $('specFav').textContent = name[0] || 'Y';
   $('specTitle').textContent = `${name} | Home - Welcome to the Official Site of ${name} and Everything…`;
-  $('specCite').textContent = h + '?';
+  $('specCite').textContent = h + '?'; $('specYou').textContent = name;
   const typed = host($('url').value);
   clearTimeout(preTimer);
   preTimer = setTimeout(() => { $('urlPre').innerHTML = /\.[a-z]{2,}$/.test(typed) ? logo(typed) : 'https://'; }, 350);
 }
 let preTimer;
 $('url').addEventListener('input', specimen);
+document.querySelectorAll('[data-engines]').forEach(e => { e.innerHTML = ['google.com','chatgpt.com','gemini.google.com','perplexity.ai','claude.ai','copilot.microsoft.com'].slice(0, +e.dataset.engines || 6).map(logo).join(''); });
 
 // Connect Google: Google's own authorization screen. Nobody types an API key; the URL survives the round trip.
 function connectGoogle(url, rerun){
@@ -1260,7 +1479,7 @@ async function init(){
       $('sourceRun').textContent = RUN_LABEL;
       $('lNote').textContent = 'The full audit takes a few minutes. You can leave this tab open.';
       if(SESSION.signed_in && !SESSION.paid){
-        document.querySelector('[data-scan] .btn').disabled = true;
+        $('scanGo').disabled = true;
         document.querySelector('[data-err]').innerHTML = 'The full audit isn\'t open for payment yet. <a href="/audit?tier=free">Start the free audit</a> instead.';
       }
     }
@@ -1304,8 +1523,6 @@ function tierContent(){
   document.querySelector('#stStart h1').textContent = paid ? 'Full website audit' : 'Free website audit';
   document.querySelector('.facts').innerHTML = (paid ? ['Up to 100 pages', 'Strict AI review', 'Connect your tools']
     : ['Up to 25 pages', 'AI fills in your details', 'Signed report']).map(t => `<li>${t}</li>`).join('');
-  document.querySelector('.specimen-wrap h2').textContent = 'What\'s included';
-  document.querySelector('.specimen-wrap > p.sub').hidden = true;
   if(!paid) document.querySelectorAll('.mini [data-full]').forEach(e => { e.hidden = true; });  // free audit: no Google data
   const incl = paid ? ['Up to 100 pages crawled', 'A strict AI review of every page for SEO, AEO and GEO', 'The full fix for every issue: steps, an example and a check', 'Everything in the free audit']
     : ['Up to 25 pages crawled the way a search engine reads them', 'Checks for indexing, titles, speed, mobile and AI crawlers', 'An AI agent fills in your business details for you to check',
@@ -1313,17 +1530,10 @@ function tierContent(){
   const ic = (id, c) => `<span class="ico xs${id === 'g' ? ' g' : ''}"${c ? ` style="--c:${c}"` : ''} aria-hidden="true"><svg><use href="#${id}"/></svg></span>`;
   const tools = [['Google Search Console', ic('g')], ['Google Analytics', ic('g')], ['PageSpeed Insights', ic('i-gauge', 'var(--green)')],
     ['Bing Webmaster Tools', ic('i-found', '#0E9384')], ['Ahrefs or Semrush', ic('i-link', '#EA580C')]];
-  $('tierInfo').innerHTML = `<ul class="incl">${incl.map(t => `<li>${t}</li>`).join('')}</ul>` + (paid
+  $('tierInfo').innerHTML = `<b class="incl-h">What's included</b><ul class="incl">${incl.map(t => `<li>${t}</li>`).join('')}</ul>` + (paid
     ? `<div class="tools"><b>Connect your tools</b><p>The step after you confirm your details. Optional and read-only.</p><ul>${tools.map(([t, i]) => `<li>${i}${t}</li>`).join('')}</ul></div>`
     : '<p class="upgrade">Want Search Console, Analytics and your SEO tools in the audit? <a href="/audit?tier=paid">That\'s the full audit \u2192</a></p>');
   $('tierInfo').hidden = false;
-  const steps = paid ? [['Enter your address', 'We crawl up to 100 pages the way a search engine does, and test mobile speed.'],
-      ['Confirm details, connect tools', 'Check what the AI filled in, then connect Search Console, Analytics and your SEO tools if you like.'],
-      ['Get the strict review', 'Every issue ranked by impact, with the evidence, the full fix and how to check it worked.']]
-    : [['Enter your address', 'We crawl up to 25 pages the way a search engine does, and test mobile speed.'],
-      ['Confirm your details', 'An AI agent fills in your business details from your site. You check them.'],
-      ['Get your report', SESSION.demo ? 'It opens on this page as soon as the audit is done.' : 'We email you the link in about 1 to 1.5 hours.']];
-  document.querySelectorAll('.steps li').forEach((li, i) => { li.querySelector('h3').textContent = steps[i][0]; li.querySelector('p').textContent = steps[i][1]; });
 }
 
 function showErr(msg){ document.querySelectorAll('[data-err]').forEach(e => e.textContent = msg); }
@@ -1336,7 +1546,7 @@ function openSources(url){
   $('dlgUrl').textContent = /^https?:/i.test(auditUrl) ? auditUrl : 'https://' + auditUrl;
   $('dlgLogo').innerHTML = logo(host(auditUrl));
   setStep(2); setSite(host(auditUrl));
-  $('sourceDialog').showModal();
+  $('sourceDialog').show();
 }
 
 const sourceForm = $('sourceForm');
@@ -1391,7 +1601,7 @@ async function openDetails(url){
   let step = 0; $('aiFillStep').textContent = steps[0]; $('aiFill').hidden = false; $('detailsRun').textContent = 'AI is filling in…';
   const ticker = setInterval(() => { $('aiFillStep').textContent = steps[step = Math.min(step + 1, steps.length - 1)]; }, 5000);
   setStep(2); setSite(host(auditUrl));
-  detailsDialog.showModal();
+  detailsDialog.show();
   try {
     const d = await api('/api/free-audit/details', {body:{url:auditUrl}});
     for(const [k] of DETAILS){
@@ -1494,7 +1704,7 @@ async function follow(id){
     $('queuedWrap').hidden = true;
     if(r.state === 'running'){
       setSite(r.domain);
-      $('pTitle').innerHTML = `${logo(r.domain)}<span>Auditing ${esc(r.domain)}</span>`;
+      $('pSite').innerHTML = `${logo(r.domain)}<span>${esc(r.domain)}</span>`;
       const sec = Math.round((Date.now() - t0) / 1000);
       $('pTime').textContent = sec < 60 ? sec + 's' : Math.floor(sec / 60) + 'm ' + sec % 60 + 's';
       drawProgress(r); await new Promise(res => setTimeout(res, 1500)); continue; }

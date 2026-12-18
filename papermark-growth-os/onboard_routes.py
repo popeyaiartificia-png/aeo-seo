@@ -185,10 +185,12 @@ def pick_llm(k: dict, model: str | None) -> tuple[str, str | None]:
 
 def parse_json(text: str) -> dict:
     t = re.sub(r"^```(?:json)?\s*|\s*```$", "", (text or "").strip())
-    try:  # first complete JSON object; models sometimes add text or a second object after it
-        return json.JSONDecoder().raw_decode(t[t.index("{"):])[0]
-    except ValueError:
-        raise HTTPException(502, "The AI's answer was not valid JSON. Click Fill again, or pick another model.") from None
+    for strict in (True, False):  # strict=False: models writing long Markdown often leave raw line breaks/tabs inside strings
+        try:  # first complete JSON object; models sometimes add text or a second object after it
+            return json.JSONDecoder(strict=strict).raw_decode(t[t.index("{"):])[0]
+        except ValueError:
+            pass
+    raise HTTPException(502, "The AI's answer was not valid JSON. Click Fill again, or pick another model.")
 
 
 def _s(v, n=600) -> str:

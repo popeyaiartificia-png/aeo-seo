@@ -40,8 +40,8 @@ html[data-skin] .navi.on svg,html[data-skin] .navi.on .gi{color:#4F46E5}
 #view .tabs.merge-tabs{display:flex;width:fit-content;max-width:100%;flex-wrap:wrap;gap:4px;padding:5px;border-radius:14px;
   background:color-mix(in srgb,var(--panel) 86%,transparent);border:1px solid var(--line);box-shadow:0 1px 2px rgba(16,24,40,.04),0 8px 24px -18px rgba(49,46,129,.35);backdrop-filter:blur(8px)}
 #view .tabs.merge-tabs .tab{border:0;background:transparent;color:var(--ink2);border-radius:10px;padding:8px 14px;font-weight:600;font-size:13px;box-shadow:none;transition:background .15s,color .15s}
-#view .tabs.merge-tabs .tab:hover{background:color-mix(in srgb,var(--pm-indigo) 8%,transparent);color:var(--ink)}
-#view .tabs.merge-tabs .tab.on{background:var(--pm-grad);color:#fff;box-shadow:0 6px 16px -8px rgba(99,102,241,.75)}
+#view .tabs.merge-tabs .tab:hover{background:var(--soft);color:var(--ink)}
+#view .tabs.merge-tabs .tab.on{background:var(--ink);color:#fff;box-shadow:0 1px 2px rgba(16,24,40,.12)}
 
 /* in-page sub tabs and filters: soft chips */
 #view .tabs:not(.merge-tabs){gap:6px;flex-wrap:wrap}
@@ -165,6 +165,7 @@ html[data-theme="dark"] #view .hd h1{background:linear-gradient(92deg,var(--ink)
 
 /* ---------------------------------------------------------------- fixes found in the page-by-page pass */
 /* dashboard widgets keep their own source colours: no tile tint inside them */
+#view .grid.kw-k4>.kpi:nth-child(n){--tone:#2B8A5E}#view .kw-k4>.kpi::after{display:none}
 #view .dashboard-layout .kpi{background:none;border:0;box-shadow:none;overflow:visible}
 #view .dashboard-layout .kpi::after{display:none}
 /* "highlighted" cards (inline 2px accent border, accent is near-black in this skin) → indigo glow ring */

@@ -13,17 +13,18 @@
     perf:      [['perf', 'Search performance'], ['traffic', 'Traffic loss'], ['competitors', 'Competitors']],
     onpage:    [['onpage', 'On-page fixes'], ['pages', 'Page 360'], ['schema', 'Schema by page'], ['vschema', 'Rich result previewer']],
     backlinks: [['backlinks', 'Backlinks'], ['rklinks', 'Link monitor'], ['linkintel', 'Internal links']],
-    social:    [['social', 'Social media'], ['sveleads', 'Leads & feeds']],
+    social:    [['social', 'Social media']],  // Leads & feeds is its own page now: Prospecting (portal.js PRIMARY)
     aichat:    [['aichat', 'Ask every AI'], ['chat', 'Task assistant']],
     svetools:  [['svetools', 'SEO & web toolbox'], ['svemigration', 'CMS & migration'], ['svefiles', 'File studio & OCR']],
     master:    [['master', 'Master report'], ['reports', 'Reports & plan'], ['dash', 'Custom dashboards'], ['vroi', 'Before & after']],
     agency:    [['agency', 'Agency admin'], ['org', 'Organization'], ['platform', 'Platform console']],
-    team:      [['team', 'Team: human + AI'], ['skills', 'Skills & prompts'], ['training', 'Training'], ['flowmap', 'How the flow works']],
-    gqauto:    [['gqauto', 'Automation & alerts'], ['svealerts', 'Alert channels']],
+    team:      [['team', 'Team: human + AI'], ['skills', 'Skills & prompts'], ['adskills', 'Adoptify SEO skills'], ['training', 'Training'], ['flowmap', 'How the flow works']],
+    gqauto:    [['gqauto', 'Automation & alerts'], ['adbg', 'Background skills'], ['svealerts', 'Alert channels']],
     setup:     [['setup', 'Setup & connections'], ['datahub', 'Data uploads'], ['apikeys', 'API keys'], ['siterepo', 'Website code & deploys'], ['svegov', 'Governance & security'], ['activity', 'Activity log']],
   };
-  // AI visibility has its own section bar; its old pages open the section that replaced them.
-  const AIV_SUB = {aisearch: 'strategy', vmatrix: 'prompts', gqvis: 'settings', aeotools: 'readiness'};
+  // AI visibility has its own section bar; its old pages, and the sidebar's Monitor + Answer engine links, open that section.
+  const AIV_SUB = {aisearch: 'strategy', vmatrix: 'prompts', gqvis: 'settings', aeotools: 'readiness',
+    aiv_overview: 'overview', ae_questions: 'prompts', ae_answers: 'answers', ae_strategy: 'strategy'};
   if(typeof vBlogPipe === 'function') VIEWS.aivblog = vBlogPipe;
   const HOST = {}, ORIG = {};
   Object.entries(MERGE).forEach(([host, tabs]) => tabs.forEach(([id]) => { if(id !== host) HOST[id] = host; ORIG[id] = VIEWS[id]; }));
@@ -52,12 +53,19 @@
       if(cur === view) return prevKit(view, html);
       return mfHead(view, 'tools', cur) + `<div class="mf-tool">${MFO[cur] ? html : prevKit(cur, html)}</div>`;
     }
-    const bar = `<div class="tabs merge-tabs" role="tablist" style="margin:0 0 14px;flex-wrap:wrap">${tabsOf(view).map(([id, l]) => `<button class="tab ${cur === id ? 'on' : ''}" role="tab" aria-selected="${cur === id}" data-a="mergeTab" data-x="${view}" data-id="${id}">${esc(l)}</button>`).join('')}</div>`;
+    // a page may draw its own header + tabs (window.gqTop[host], e.g. the Blog page in blog_studio.js)
+    const top = (window.gqTop || {})[view];
+    const bar = top ? top(cur, tabsOf(view)) : `<div class="tabs merge-tabs" role="tablist" style="margin:0 0 14px;flex-wrap:wrap">${tabsOf(view).map(([id, l]) => `<button class="tab ${cur === id ? 'on' : ''}" role="tab" aria-selected="${cur === id}" data-a="mergeTab" data-x="${view}" data-id="${id}">${esc(l)}</button>`).join('')}</div>`;
     const body = cur === view ? prevKit(view, html) : MFO[cur] ? html : prevKit(cur, html);
     return bar + body;
   };
 
   ACT.mergeTab = d => { mtab()[d.x] = d.id; render(); };
+  // a link to a tabbed page opens its first tab, also from another tab of the same page (sidebar: Settings while on Logs)
+  const go = ACT.go; ACT.go = d => { if(MERGE[d.x] && ORIG[d.x]) mtab()[d.x] = tabsOf(d.x)[0][0]; return go(d); };
+  // [page, tab] a link opens, and where the app is now: the sidebar marks the link that matches (portal.js teamPrimary)
+  window.gqWhere = id => AIV_SUB[id] ? ['aivis', AIV_SUB[id]] : HOST[id] ? [HOST[id], id] : [id, null];
+  window.gqHere = () => S.view === 'aivis' ? ['aivis', S.ui.aivTab || 'overview'] : MERGE[S.view] && ORIG[S.view] ? [S.view, curOf(S.view)] : [S.view, null];
   window.gqMergeTabs = host => MERGE[host] ? tabsOf(host) : null;
 
   // menu: drop merged pages everywhere NAV is read (sidebar, Ctrl+K, module list)
@@ -76,7 +84,7 @@
   // arriving at a host from another page (sidebar, dashboard card) opens its first tab
   const prev = render; let last = null;
   render = function(){
-    if(S && AIV_SUB[S.view]){ S.ui.aivTab = AIV_SUB[S.view]; S.view = 'aivis'; }
+    if(S && AIV_SUB[S.view]){ S.ui.aivTab = AIV_SUB[S.view]; S.ui.aivWorkflow = false; S.ui.aivOpen = null; S.view = 'aivis'; }
     if(S && HOST[S.view]){ mtab()[HOST[S.view]] = S.view; S.view = HOST[S.view]; }
     else if(S && MERGE[S.view] && last && S.view !== last) mtab()[S.view] = tabsOf(S.view)[0][0];
     if(S) last = S.view;

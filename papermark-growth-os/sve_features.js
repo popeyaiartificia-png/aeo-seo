@@ -420,7 +420,7 @@
     const faUrl = st().freeAuditSlug ? `${beUrl()}/free-audit/${encodeURIComponent(st().freeAuditSlug)}` : ''; // random per project, from the server
     const dirUrl = `${beUrl()}/directory`;
 
-    return `${pageHead('Leads, Directory & Social Feeds', 'Public consent-based free-audit lead capture, CRM routing & suppression, opt-in public agency directory, and authorized RSS/Atom/JSON social embeds.')}
+    return `${pageHead('Prospecting', 'Leads from your public free-audit page, scored and routed to your CRM, plus your directory listing and social feeds.')}
     <div class="tabs">
       ${[['leads', `Lead Capture & CRM (${leads.length})`], ['dir', 'Public Directory'], ['feeds', `Social Timeline Embeds (${feeds.length})`]].map(([k, l]) => `<button class="tab ${tab === k ? 'on' : ''}" data-a="ui" data-k="sveLeadTab" data-x="${k}">${l}</button>`).join('')}
     </div>

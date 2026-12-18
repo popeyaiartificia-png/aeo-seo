@@ -112,3 +112,9 @@ def test_before_audit(tmp_path, monkeypatch):
 
     monkeypatch.setattr(growth_routes, "llm_complete", lambda *a, **kw: {"text": '{"score": 3}'})
     assert TestClient(server.app).post("/api/before-audit", json={"website": "orkay.com"}).status_code == 502
+
+
+def test_parse_json_accepts_raw_newlines_in_strings():
+    """Long Markdown answers often carry raw line breaks inside JSON strings: still parsed, not a 502."""
+    import onboard_routes
+    assert onboard_routes.parse_json('```json\n{"title": "T", "markdown": "# H\n\nBody\tline"}\n```')["markdown"] == "# H\n\nBody\tline"
