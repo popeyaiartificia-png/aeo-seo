@@ -1,4 +1,4 @@
-"""Free audit without Google, plus the pure report rules. Run: ..\\.venv\\Scripts\\python -m pytest test_free_audit.py -q
+"""Free audit without Google, plus the pure report rules. Run: .venv\\Scripts\\python -m pytest test_free_audit.py -q
 Mocked site and PageSpeed: no network."""
 from types import SimpleNamespace
 

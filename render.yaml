@@ -4,9 +4,9 @@ services:
     name: papermark
     runtime: docker
     dockerfilePath: ./papermark-growth-os/Dockerfile
-    dockerContext: .
+    dockerContext: ./papermark-growth-os
     region: singapore          # nearest Render region to the Supabase database (ap-northeast-2, Seoul)
-    plan: starter              # not free: a free instance sleeps when idle, which stops scheduled audits and alerts
+    plan: free                 # $0. Sleeps after 15 min idle (scheduled audits/alerts pause); use starter for always-on
     numInstances: 1            # the scheduler runs in-process; more instances would run every job twice
     healthCheckPath: /healthz
     envVars:

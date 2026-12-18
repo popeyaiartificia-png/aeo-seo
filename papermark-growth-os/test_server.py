@@ -1,4 +1,4 @@
-"""Run: ..\\.venv\\Scripts\\python -m pytest test_server.py -q   (no real API calls)"""
+"""Run: .venv\\Scripts\\python -m pytest test_server.py -q   (no real API calls)"""
 import json
 
 import httpx

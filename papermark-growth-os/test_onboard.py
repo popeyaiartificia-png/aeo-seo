@@ -1,4 +1,4 @@
-"""Run: ..\\.venv\\Scripts\\python -m pytest test_onboard.py -q   (no real network or LLM calls)"""
+"""Run: .venv\\Scripts\\python -m pytest test_onboard.py -q   (no real network or LLM calls)"""
 import json
 from types import SimpleNamespace
 

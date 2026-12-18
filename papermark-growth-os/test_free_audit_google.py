@@ -1,4 +1,4 @@
-"""Sign-in-first free audit with Search Console + GA4. Run: ..\\.venv\\Scripts\\python -m pytest test_free_audit_google.py -q
+"""Sign-in-first free audit with Search Console + GA4. Run: .venv\\Scripts\\python -m pytest test_free_audit_google.py -q
 Google is mocked end to end: OAuth, userinfo, Search Console, URL Inspection, GA4 Admin and Data APIs."""
 import json
 from urllib.parse import parse_qs, quote, urlsplit

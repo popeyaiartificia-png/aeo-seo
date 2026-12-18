@@ -1,6 +1,6 @@
 """Papermark local backend: serves the app + Google Search Console, Semrush, Ahrefs, DataForSEO, and ASV (sve) engine.
 
-Run:  ..\\.venv\\Scripts\\python server.py   ->  http://127.0.0.1:8787
+Run:  .venv\\Scripts\\python server.py   ->  http://127.0.0.1:8787
 Server-wide keys can go in .env next to this file (same names as the app's API keys page).
 Free audit at /audit uses PSI_KEY for shared PageSpeed quota. Set FREE_AUDIT_SIGNING_KEY for deployments that share reports.
 """

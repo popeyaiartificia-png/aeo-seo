@@ -1,4 +1,4 @@
-"""Backend checks for growth_routes. Run: ..\\.venv\\Scripts\\python -m pytest test_growth.py -q
+"""Backend checks for growth_routes. Run: .venv\\Scripts\\python -m pytest test_growth.py -q
 Every provider and website is mocked: no network, no real publishing, no charges."""
 
 import base64
