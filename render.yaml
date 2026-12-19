@@ -18,3 +18,5 @@ services:
         sync: false
       - key: GEMINI_KEY
         sync: false
+      - key: PAPERMARK_REPLAN  # 0 on free: the server-side morning replan runs Chromium, which needs more than 512 MB
+        value: "0"

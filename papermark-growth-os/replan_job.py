@@ -78,6 +78,8 @@ def start(state_get, state_write) -> None:
     """Called by server.py. Checks every minute; a server started after AT catches up at once. PAPERMARK_SCHEDULER=0 disables."""
     if os.environ.get("PAPERMARK_SCHEDULER", os.environ.get("GENRANQ_SCHEDULER", "1")) == "0":
         return
+    if os.environ.get("PAPERMARK_REPLAN", "1") == "0":  # Chromium needs >512 MB; the browser's daily check replans instead
+        return
 
     def loop():
         last = None
